@@ -1,0 +1,14 @@
+.env
+.venv/
+profile/
+logs/
+__pycache__/
+*.pyc
+node_modules/
+package.json
+package-lock.json
+dashboard/dist/
+exports/
+output/
+.wrangler/
+Claude outputs/

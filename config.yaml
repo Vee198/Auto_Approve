@@ -1,0 +1,94 @@
+# Auto Approve Odoo — การตั้งค่า
+odoo_url: https://odoo.slc-group.com
+companies: [1, 9]      # บริษัทที่ต้อง approve: 1 = Aesthetic Answer Co., Ltd., 9 = Lumie House Co., Ltd.
+                       # (อื่นๆ: 2 Claire Aesthetic, 3 Aesthetic Solution, 4 SLC Inter Lab)
+ui_port: 8765
+dry_run: false         # true = ปุ่ม Dry-run ติ๊กไว้ตั้งแต่เปิด (แนะนำ true ตอนรันครั้งแรก)
+headless: false        # ต้องเป็น false เพื่อให้ login เองได้เมื่อ session หมด
+browser: auto          # auto = ลอง Edge → Chrome → Chromium ของ Playwright | หรือระบุ msedge / chrome / chromium
+
+so:                    # แท็บ "🛍️ Sale Order" — กด Confirm Sales Order (draft → sale)
+  enabled: true        # true = โชว์แท็บ SO · false = ซ่อนแท็บ SO (ถ้ายังไม่อยากใช้)
+  companies: [1, 9]    # บริษัทที่ต้อง confirm SO: ปกติเป็นตัวเดียวกับ `companies` ข้างบน (PO/PR) แต่ตั้งแยกได้ถ้า SO ที่รอเจ้าของอยู่คนละบริษัท
+
+po_dates:              # แท็บ "📦 PO ค้างรับ" + ปุ่ม Export ให้ dp + อีเมลสรุป (คนละเรื่องกับการ approve ข้างบน)
+  companies: [1]       # แสดงเฉพาะบริษัทนี้ — 1 = Aesthetic Answer (Lumie House id 9 ไม่เกี่ยวกับทีม Demand Planning)
+                       # ใส่ [1, 9] = ดูทั้ง 2 บริษัท | ลบบรรทัดนี้ / ใส่ [] = ทุกบริษัท
+                       # เปลี่ยนชั่วคราวได้ที่ dropdown "บริษัท" ในหน้าจอโดยไม่ต้องแก้ไฟล์นี้
+
+dp:                    # เว็บ Demand Planning Dashboard (Cloudflare) — ส่ง lot + วันที่ PO ขึ้นไปให้เอง
+  url: https://demand-planning.vee-vs.workers.dev   # URL ของเว็บ dp
+  pin: "187175"        # PIN ของทีม planner บนเว็บ dp — บอทใช้ login เพื่อส่งข้อมูล (ไม่ต้องตั้ง key อะไรเพิ่ม)
+                       #   = PIN ของทีม 'Sync Bot (Auto Approve)' ใน dp/src/pins.js (ตั้ง 21/09/2026 ห้ามแจกคน) · ถ้าเปลี่ยนที่นั่นต้องแก้ตรงนี้ด้วย · จะใส่ใน .env เป็น DP_PIN แทนก็ได้
+                       #   ทางเลือกที่ปลอดภัยกว่า: ตั้ง secret IMPORT_KEY บน Cloudflare แล้วใส่ DP_IMPORT_KEY ใน .env (ถ้ามีจะใช้อันนั้นก่อน)
+  auto_push: true      # true = พอเปิด RUN.bat แล้วส่ง lot + วันที่ PO ขึ้น dp ให้เองในพื้นหลัง (ไม่ต้องกดปุ่ม 🚀)
+  auto_push_delay: 5   # หน่วงกี่วินาทีหลังหน้า UI พร้อม ค่อยเริ่มส่ง (ให้หน้าจอโหลดเสร็จก่อน)
+  auto_push_once_a_day: true
+                       # true = ส่งอัตโนมัติ "วันละครั้ง" เท่านั้น เปิดโปรแกรมรอบที่ 2 ของวันจะข้ามให้
+                       #   เหตุผล: ชุดนี้ส่ง Master ~2,500 แถว + lot หลักหมื่นแถวทุกครั้ง เปิดวันละหลายรอบ
+                       #   เคยทำให้ Cloudflare D1 ชนโควตา (อ่าน 6.99 ล้านแถว/วัน) จน dp ใช้ไม่ได้ทั้งวัน (18/09/2026)
+                       #   ข้อมูลใน Odoo ไม่ได้เปลี่ยนทุกชั่วโมง วันละครั้งพอ · ต้องการส่งซ้ำระหว่างวันให้กดปุ่ม 🔄 เอง
+                       # false = ส่งทุกครั้งที่เปิดโปรแกรมแบบเดิม
+
+master_sync:           # ดึง "ข้อมูล Master" (SOH ทุกที่เก็บ + การใช้ต่อเดือน + PO ค้าง) จาก Odoo ส่งขึ้น dp
+                       #   แทนการอัปโหลดไฟล์ Excel รายวัน — ส่งพร้อมกับ lot/วันที่ PO ตอนเปิดโปรแกรม
+  enabled: true        # false = ไม่ส่ง Master (ยังส่ง lot + วันที่ PO ตามปกติ)
+  months: 12           # ดึงการใช้ย้อนหลังกี่เดือนที่ปิดแล้ว (ไม่รวมเดือนปัจจุบัน) — dp ใช้ 12 เดือนเป็นค่าเริ่มต้น
+  companies: []        # [] = ทุกบริษัทใน Odoo (เจ้าของเลือกเอง 17/09/2026) · ระบุ id ได้ เช่น [1, 9]
+                       #   การใช้ต่อเดือน = ของที่ออกไปหาลูกค้า (ยืนยันกับไฟล์ Master จริงแล้ว ตรง 92.6% รายเดือน)
+
+
+# ประวัติ PR/PO รายใบ → แท็บ "🤝 ผู้ขาย" ของ dp (เพิ่ม 18 ก.ย. 2569)
+#   enabled   : false = ไม่ต้องส่งชุดนี้ (ส่วนอื่นยังส่งปกติ)
+#   months    : ย้อนหลังกี่เดือน (24 = 2 ปี พอสำหรับดูแนวโน้มการส่งของ)
+#   companies : [] = ทุกบริษัทใน Odoo · ใส่ [1] ถ้าอยากได้เฉพาะ Aesthetic Answer
+vendor_sync:
+  enabled: true
+  months: 24
+  companies: []
+pr_queue:              # คิวใบขอซื้อจากเว็บ dp (หน้าเสนอซื้อ (AI) / ปุ่ม 🛒 เปิด PR ในหน้า SKU / โปรพิเศษ / งานพิเศษ) — เพิ่ม 22/09/2026
+  auto_create: true    # true = บอทเปิดใบขอซื้อ + ส่งขออนุมัติให้เองทันทีที่เห็นแถวใหม่ในคิว (เจ้าของสั่ง "ให้มันวิ่งลง Odoo เลย") · false = รอคนกดปุ่ม 🛒 เปิดใบ เอง
+                       #   **ไม่ approve ให้** — เจ้าของกด Approve ในตารางรอ approve เองเหมือนเดิม · แถวหนึ่งถูกเปิดอัตโนมัติได้ครั้งเดียว (จำใน logs\prq_auto_done.json)
+  poll_seconds: 60     # เช็คคิวทุกกี่วินาที (ต่ำสุด 30)
+  first_delay: 20      # หน่วงหลังเปิดโปรแกรมกี่วินาทีก่อนเริ่มรอบแรก
+  # location: {SLC: EKW-WHS}   # (ไม่บังคับ) Delivery Location ของบรรทัด PR ต่อบริษัท (ชื่อเต็มของ stock.location) — ไม่ใส่ = บอทเอาจากใบที่คนเปิดล่าสุดของบริษัทนั้น
+                       #   ปุ่ม "ส่งขออนุมัติ" ของ Odoo นับเฉพาะบรรทัดที่มี Delivery Location (บทเรียน PR2609-0248/0250/0251 22/09/2026)
+price_sync:            # ราคาซื้อรายบรรทัด PO ต่อสินค้า/ผู้ขาย → แท็บ "🤝 ผู้ขาย" ของ dp (ราคาขึ้น/ลง/คงที่ · เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) — เพิ่ม 22/09/2026
+  enabled: true
+  months: 12           # รอบแรกดึงย้อนหลังกี่เดือน (หลังจากนั้นส่งเฉพาะบรรทัดที่ใหม่/แก้ตั้งแต่รอบก่อน — ประหยัดโควตาเขียน D1)
+  companies: []        # [] = ทุกบริษัทที่ map ไว้ · [1] = เฉพาะ Aesthetic Answer
+image_sync:            # รูปสินค้าจาก Odoo → กล่องรูปในหน้ารายละเอียด SKU ของ dp — เพิ่ม 23/09/2026 (เจ้าของ: "ใน odoo มันมีรูปด้วย เอามาใส่ได้ไหม")
+  enabled: true        # ทำเฉพาะ SKU ที่ dp ยังไม่มีรูป · ไม่ทับรูปที่ทีมอัปโหลดเอง
+  companies: []        # [] = ทุกบริษัทที่ map ไว้ (SLC/Lumie/…) · [1] = เฉพาะ Aesthetic Answer
+  max_per_run: 150     # ดึงไม่เกินกี่รูปต่อรอบ (กันโควตาเขียน D1 + เวลารอบเช้า) — รอบแรกทยอยจนครบเอง
+  receipts: true       # ถ้าสินค้าไม่มีรูปเอง ให้เอารูปที่แนบในใบรับของ (stock.picking) ล่าสุดมาแทน (อาจเป็นรูปเอกสาร — dp ติดป้ายบอก ทีมเปลี่ยนทับได้)
+expiry:                # แท็บ "⏳ วันหมดอายุ" (สต็อกคงเหลือรายล็อตจาก Inventory > Stock on hand) + Export Excel + อีเมลสรุป
+  companies: [1]       # แสดงเฉพาะบริษัทนี้ — 1 = Aesthetic Answer (ทุก location: คลัง EKW, สาขา, รพ. TLH) · [1, 9] = รวม Lumie · [] = ทุกบริษัท
+  warn_days: 90        # เหลือไม่เกินกี่วัน = "ใกล้หมดอายุ" (ส้ม ตัวหนา ทั้งในตารางและอีเมล) — เจ้าของเลือก 90 (10/09/2026)
+  watch_days: 180      # เหลือไม่เกินกี่วัน = "เฝ้าระวัง" (เหลือง) — ค่าเริ่มต้นของช่อง "ช่วง" ในหน้าจอ
+                       # ของที่หมดอายุแล้วแต่ยังมีในระบบ แสดงแยกกลุ่ม "หมดอายุแล้ว" (แดง) ด้านบนเสมอ
+
+flags:                 # กฎ "เตือน" — ไม่บล็อกการ approve แค่ขึ้น flag ให้ดู
+  amount_threshold: 100000   # PO ยอดรวม ≥ ค่านี้ → flag
+  stale_days: 14             # เอกสารค้างนานเกินกี่วัน → flag
+  new_vendor: true           # vendor ที่ไม่เคยมี PO สำเร็จ → flag
+
+mail:                  # ส่งผ่าน mail server ของ Odoo (ไม่ต้องตั้ง SMTP) reply-to = อีเมลคุณ
+  summary:             # อีเมลสรุปหลัง approve — จะมีหน้าต่างพรีวิวให้กดส่งทุกครั้ง ไม่ส่งเองอัตโนมัติ
+    enabled: true
+    to: [reen.ns@slc-group.com, hongte.jb@slc-group.com, jum.ps@slc-group.com]
+    cc: [louis.ns@slc-group.com, katai.su@slc-group.com, king.ap@slc-group.com, vee.vs@slc-group.com]
+  ask:                 # ปุ่ม ❓ ถาม — โพสต์ลง chatter ของใบนั้น + tag คนเหล่านี้ (Odoo ส่งอีเมลแจ้งให้)
+    to: [reen.ns@slc-group.com, hongte.jb@slc-group.com]
+    templates:
+      - "รายการนี้ซื้อทำไม / ใช้ที่ไหนครับ"
+      - "ทำไมจำนวนเท่านี้ มี stock เหลือเท่าไรครับ"
+      - "มี PR ต้นทางหรือ demand plan รองรับไหมครับ"
+      - "ราคานี้เทียบกับ vendor อื่น / ครั้งก่อนหรือยังครับ"
+      - "ด่วนแค่ไหน ถ้ารอรอบหน้าได้ไหมครับ"
+
+dashboard:             # Dashboard สาธารณะ (static, ข้อมูลเข้ารหัสด้วย user+PIN) → Cloudflare Pages
+  title: SLC Approve Dashboard
+  users:               # ใครเปิดดูได้บ้าง — เพิ่ม/ลบได้ แล้วกด Publish ใหม่ (ชื่อจะขึ้นเป็น dropdown หน้า login)
+    - {user: Demand Planning Management, pin: "123456"}
+  # ค่าสำหรับ deploy อยู่ใน .env: CF_API_TOKEN, CF_ACCOUNT_ID, CF_PAGES_PROJECT (ดู README)

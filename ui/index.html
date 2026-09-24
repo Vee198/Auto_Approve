@@ -1,0 +1,1119 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Auto Approve Odoo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --line:#e3e6ea; --txt:#1f2430; --mut:#6b7280; --pri:#2563eb; --ok:#16a34a; --warn:#d97706; --bad:#dc2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Segoe UI", Tahoma, system-ui, sans-serif; background:var(--bg); color:var(--txt); font-size:14px; }
+  header { position:sticky; top:0; z-index:5; background:var(--card); border-bottom:1px solid var(--line); padding:10px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; }
+  header .meta { color:var(--mut); font-size:12px; }
+  .spacer { flex:1; }
+  button { border:1px solid var(--line); background:var(--card); border-radius:6px; padding:7px 14px; cursor:pointer; font-size:13px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.primary { background:var(--pri); color:#fff; border-color:var(--pri); font-weight:600; }
+  button.danger { color:var(--bad); }
+  tr.qrow td { background:#eef6ff; }   /* แถวจากคิว dp ที่ยังไม่เป็นใบขอซื้อจริง (22/09/2026) */
+  tr.qrow .name { color:#1d4ed8; }
+  /* เต็มความกว้างจอทุกแท็บ — เจ้าของสั่งไว้ 17/09/2026 และ **สั่งซ้ำ 19/09/2026 เพราะ max-width:1500px โผล่กลับมา**
+     ห้ามใส่ max-width กลับเข้า main อีก: จอ 1920 จะเหลือขอบว่างข้างละ 200px+ และตาราง PO ค้างรับ/วันหมดอายุ
+     ซึ่งมีสิบกว่าคอลัมน์จะโดนบีบจนอ่านไม่ออก */
+  main { padding:16px 16px 80px; max-width:none; margin:0; width:100%; }
+  /* ตารางที่ยาวเกินจอให้เลื่อนในกล่องตัวเอง ไม่ดันทั้งหน้าให้เลื่อนซ้ายขวา */
+  .section > div[id^="tbl-"], .section > #xp-table, .section > #prq-table, .tblwrap { overflow-x:auto; }
+  .section { background:var(--card); border:1px solid var(--line); border-radius:10px; margin-bottom:18px; overflow:hidden; }
+  .section h2 { font-size:15px; margin:0; padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; }
+  .section h2 .cnt { color:var(--mut); font-weight:400; font-size:13px; }
+  .dp-auto { font-size:12px; color:var(--mut); font-weight:400; margin-right:6px; white-space:nowrap; }
+  .dp-auto.run { color:#2563eb; } .dp-auto.ok { color:#15803d; } .dp-auto.err { color:#b91c1c; cursor:help; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:8px 10px; text-align:left; vertical-align:top; border-bottom:1px solid var(--line); }
+  th { font-size:12px; color:var(--mut); font-weight:600; background:#fafbfc; white-space:nowrap; }
+  td.num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  tr.notready { background:#fff8f0; }
+  tr.notready td { color:#7c5a1e; }
+  /* ใบที่เพิ่งเปิดจากคิว dp รอบนี้ — ติ๊กไว้ให้แล้ว รอคนกด Approve (19/09/2026) */
+  tr.just-made { background:#eef9f1; box-shadow:inset 3px 0 0 var(--ok); }
+  tr.just-made .name::after { content:"ใหม่"; background:var(--ok); color:#fff; border-radius:4px; padding:1px 6px; font-size:10px; margin-left:6px; vertical-align:middle; }
+  .name { font-weight:600; white-space:nowrap; }
+  .name a { color:var(--pri); text-decoration:none; font-size:12px; margin-left:6px; }
+  .sub { color:var(--mut); font-size:12px; }
+  .flag { display:inline-block; background:#fef3c7; color:#92400e; border-radius:4px; padding:1px 6px; font-size:11px; margin:1px 2px 1px 0; }
+  .flag.bad { background:#fee2e2; color:#991b1b; }
+  .ask { font-size:12px; padding:4px 8px; white-space:nowrap; }
+  /* ปุ่มตีกลับ — สีแดงจาง ๆ ให้ต่างจาก "❓ ถาม" ชัดเจน แต่ไม่เด่นจนกดพลาด */
+  .rej { font-size:12px; padding:4px 8px; white-space:nowrap; margin-top:4px; color:var(--bad); border-color:#fecaca; }
+  .rej:hover { background:#fee2e2; }
+  .thr { font-size:11px; margin-top:4px; max-width:260px; white-space:normal; font-weight:400; }
+  .thr.q { color:#92400e; } .thr.a { color:#065f46; }
+  .thr .t { display:block; color:#374151; }
+  textarea { width:100%; min-height:90px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:6px; resize:vertical; }
+  .tpl { display:inline-block; margin:3px 4px 3px 0; padding:3px 8px; border:1px solid var(--line); border-radius:12px; font-size:12px; cursor:pointer; background:#f9fafb; }
+  .tpl:hover { background:#eef2ff; }
+  .mailprev { border:1px solid var(--line); border-radius:6px; padding:10px; background:#fafbfc; max-height:45vh; overflow:auto; font-size:12px; }
+  .mailprev table { width:auto; }
+  .tiles { display:flex; gap:12px; flex-wrap:wrap; }
+  .tile { border:1px solid var(--line); border-radius:8px; padding:10px 14px; min-width:220px; background:#fafbfc; }
+  .tile b { display:block; font-size:13px; margin-bottom:4px; }
+  .tile .big { font-size:18px; font-weight:700; color:var(--pri); }
+  .tile.total { background:#eef2ff; }
+  select, input[type=date] { font:inherit; font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; }
+  .co { display:inline-block; border-radius:4px; padding:1px 6px; font-size:11px; background:#ecfdf5; color:#065f46; white-space:nowrap; }
+  .badge { display:inline-block; border-radius:4px; padding:1px 6px; font-size:11px; background:#e0e7ff; color:#3730a3; }
+  .lines { font-size:12px; color:#374151; }
+  .lines div { padding:1px 0; }
+  .lines .more { color:var(--pri); cursor:pointer; }
+  .empty { padding:24px; color:var(--mut); text-align:center; }
+  /* ผลการเปิดใบขอซื้อ (แท็บ 🛒 PR รอเปิด) */
+  .res { padding:6px 10px; border-radius:6px; margin-bottom:6px; font-size:13px; border-left:3px solid var(--mut); background:rgba(0,0,0,.03); white-space:pre-wrap; }
+  .res.ok { border-left-color:var(--ok); } .res.err { border-left-color:var(--bad); }
+  #status { color:var(--mut); font-size:12px; }
+  .results { padding:12px 16px; }
+  .results .r { padding:6px 0; border-bottom:1px dashed var(--line); font-size:13px; }
+  .ok { color:var(--ok); font-weight:600; } .bad { color:var(--bad); font-weight:600; } .warn { color:var(--warn); font-weight:600; }
+  footer { position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--line); padding:10px 20px; display:flex; gap:12px; align-items:center; }
+  label.chk { display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .filterbar { display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:10px 16px 0; }
+  .filterbar label { display:flex; align-items:center; gap:6px; white-space:nowrap; font-size:13px; color:var(--mut); cursor:pointer; }
+  .filterbar select { color:var(--txt); }
+  .st { display:inline-block; border-radius:4px; padding:1px 7px; font-size:11px; font-weight:600; white-space:nowrap; }
+  .st.expired { background:#fee2e2; color:#991b1b; } .st.soon { background:#ffedd5; color:#9a3412; }
+  .st.watch { background:#fef9c3; color:#854d0e; } .st.ok { background:#ecfdf5; color:#065f46; }
+  tr.xp-expired { background:#fff5f5; } tr.xp-soon { background:#fffaf3; }
+  tr.xp-group td { background:#f3f4f6; font-weight:700; font-size:13px; padding:6px 10px; }
+  .overlay { position:fixed; inset:0; background:rgba(255,255,255,.7); display:none; align-items:center; justify-content:center; font-size:16px; z-index:20; }
+  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:center; justify-content:center; z-index:30; }
+  .modal { background:var(--card); border-radius:10px; padding:20px 22px; width:min(760px, 92vw); max-height:80vh; overflow:auto; box-shadow:0 10px 40px rgba(0,0,0,.2); }
+  .modal h3 { margin:0 0 10px; font-size:16px; }
+  .modal .list { font-size:13px; color:#374151; margin:8px 0 14px; max-height:40vh; overflow:auto; }
+  .modal .btns { display:flex; gap:10px; justify-content:flex-end; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Auto Approve Odoo</h1>
+  <span class="meta" id="who">กำลังเชื่อมต่อ…</span>
+  <span class="spacer"></span>
+  <span id="status"></span>
+  <button id="tab-review" class="primary">📋 รอ approve</button>
+  <button id="tab-history">📜 ประวัติ</button>
+  <button id="tab-podates">📦 PO ค้างรับ</button>
+  <button id="tab-expiry">⏳ วันหมดอายุ</button>
+  <button id="daily">📧 สรุปวันนี้</button>
+  <button id="publish">🌐 Publish Dashboard</button>
+  <button id="refresh">⟳ โหลดใหม่</button>
+  <button id="quit" class="danger">ปิดโปรแกรม</button>
+</header>
+
+<main>
+    <!-- 22/09/2026: กล่อง "ใบขอซื้อที่รอเปิด" ถูกยุบเข้าไปเป็นแถวในตาราง Purchase Request แล้ว (เจ้าของ: "อยากให้มันไปอยู่ใน tab Purchase Request เลย")
+         #prq-table เก็บไว้ซ่อนเพื่อให้ loadPrQueue() เดิมเขียนข้อความได้โดยไม่พัง — ตัวที่ผู้ใช้เห็นคือ queueRowsHtml() ใน table('pr') -->
+    <div id="sec-prq" style="display:none"><div id="prq-table"></div></div>
+  <div class="section" id="sec-po">
+    <h2>Purchase Order <span class="cnt" id="cnt-po"></span>
+      <span class="spacer"></span>
+      <label class="chk"><input type="checkbox" id="all-po"> เลือกทั้งหมดที่พร้อม</label></h2>
+    <div id="tbl-po"></div>
+  </div>
+  <div class="section" id="sec-pr">
+    <h2>Purchase Request <span class="cnt" id="cnt-pr"></span> <span class="cnt" id="prq-cnt" title="รายการจากเว็บ dp ที่รอเปิดเป็นใบขอซื้อ — แสดงเป็นแถวสีฟ้าบนสุดของตารางนี้"></span> <span id="prq-new" class="cnt" style="display:none;background:#e8f7ee;color:#1a7f4b;font-weight:600"></span>
+      <span class="spacer"></span>
+      <span id="pr-qbar" style="display:none">
+        <label class="chk" title="ติ๊กไว้ = คำนวณให้ดูอย่างเดียว ไม่เขียนอะไรลง Odoo"><input type="checkbox" id="prq-dry"> ตรวจก่อน</label>
+        <button id="prq-go" class="primary" title="เปิดใบขอซื้อจากแถว 🛒 ที่ติ๊ก แล้วส่งขออนุมัติต่อให้ (ไม่ approve ให้) — ปกติบอทเปิดให้เองทุก 1 นาทีอยู่แล้ว ปุ่มนี้ไว้กดเองทันที/กรณีบอทเคยลองแล้วไม่ผ่าน">🛒 เปิดใบที่ติ๊ก</button>
+        <button id="prq-cancel" class="danger" title="ยกเลิกแถว 🛒 ที่ติ๊กออกจากคิวของเว็บ dp (ไม่แตะ Odoo)">✖ ยกเลิกที่ติ๊ก</button>
+        <button id="prq-fields" title="ดูว่าใบขอซื้อในระบบจริงบังคับกรอกฟิลด์อะไรบ้าง — ใช้ตอนเปิดใบไม่ผ่าน">🔍</button>
+        <button id="prq-buttons" title="ดูปุ่มที่มีจริงตอนใบยังเป็นร่าง — อ่านอย่างเดียว">🔎</button>
+      </span>
+      <label class="chk"><input type="checkbox" id="all-pr"> เลือกทั้งหมดที่พร้อม</label></h2>
+    <div id="prq-auto" class="sub" style="padding:0 16px 6px"></div>
+    <div id="prq-err" class="sub" style="display:none;padding:0 16px 6px;color:#b42318"></div>
+    <div id="tbl-pr"></div>
+  </div>
+  <div class="section" id="sec-so">
+    <h2>Sale Order <span class="cnt" id="cnt-so"></span>
+      <span class="spacer"></span>
+      <label class="chk"><input type="checkbox" id="all-so"> เลือกทั้งหมดที่พร้อม</label></h2>
+    <div id="tbl-so"></div>
+  </div>
+  <div class="section" id="sec-res" style="display:none">
+    <h2>ผลการทำงานล่าสุด</h2>
+    <div class="results" id="results"></div>
+  </div>
+
+  <div id="view-history" style="display:none">
+    <div class="section">
+      <h2>ประวัติการ approve
+        <span class="spacer"></span>
+        <select id="h-company"><option value="">ทุกบริษัท</option></select>
+        <select id="h-kind"><option value="">PO + PR</option><option value="PO">PO</option><option value="PR">PR</option></select>
+        <select id="h-result"><option value="">ทุกผล</option><option value="ok">สำเร็จ</option><option value="error">error</option><option value="skipped">skipped</option></select>
+        <input type="date" id="h-from"> – <input type="date" id="h-to">
+        <button id="h-apply">กรอง</button>
+      </h2>
+      <div id="h-summary" class="results"></div>
+    </div>
+    <div class="section">
+      <h2>รายละเอียด <span class="cnt" id="h-cnt"></span>
+        <span class="spacer"></span>
+        <button id="h-xlsx">📗 Export Excel</button>
+        <button id="h-csv">📄 Export CSV</button>
+        <button id="h-print">🖨 พิมพ์ / PDF</button>
+        <button id="h-folder">📂 เปิดโฟลเดอร์ exports</button>
+      </h2>
+      <div id="h-table"></div>
+    </div>
+  </div>
+
+  <div id="view-podates" style="display:none">
+    <div class="section">
+      <h2>PO ที่ยังค้างรับ <span class="cnt" id="pd-cnt"></span>
+        <span class="spacer"></span>
+        <button id="pd-mail">📧 ส่งอีเมลสรุป</button>
+        <span id="pd-auto" class="dp-auto"></span>
+        <button id="pd-push" class="primary" title="ดึงจาก Odoo แล้วส่งวันที่ PO เข้าเว็บ dp ทันที (ปกติโปรแกรมส่งให้เองตอนเปิดอยู่แล้ว — ปุ่มนี้ไว้ส่งซ้ำระหว่างวัน)">🚀 ส่งขึ้น dp อีกครั้ง</button>
+        <button id="pd-export">📤 Export ให้ dp</button>
+        <button id="pd-reload">⟳ โหลดใหม่</button></h2>
+      <div class="filterbar">
+        <label title="เลือกบริษัทที่จะดู — ค่าเริ่มต้นตั้งไว้ที่ config.yaml (po_dates.companies) ปัจจุบันคือเฉพาะ Aesthetic Answer">บริษัท
+          <select id="pd-co"></select></label>
+        <label title="กรองจากวันที่สั่งของ PO — ค่าเริ่มต้นคือปีปัจจุบัน เพื่อไม่ให้ PO เก่าค้างจากปีก่อนๆ ปนมา">ปีของ PO
+          <select id="pd-year"></select></label>
+        <label title="รหัส EX* คือรายการค่าใช้จ่ายใน Odoo (Miscellaneous, Ad. Media, ซ่อมบำรุง, ครุภัณฑ์ ฯลฯ) ไม่ใช่สินค้าคงคลัง — ปกติซ่อนไว้เพราะไม่เกี่ยวกับทีม Demand Planning"><input type="checkbox" id="pd-ex"> รวมรหัส EX (ค่าใช้จ่าย)</label>
+      </div>
+      <div class="sub" style="padding:10px 16px 0">ดึงสดจาก Odoo ทุกครั้งที่เปิดแท็บนี้ (read-only) — บรรทัดที่ "รับของแล้ว" (มี Effective Date) จะไม่แสดงในนี้แล้ว · ปุ่ม Export และอีเมลใช้ปีเดียวกับที่เลือกไว้</div>
+      <div id="pd-table"></div>
+    </div>
+  </div>
+
+  <div id="view-expiry" style="display:none">
+    <div class="section">
+      <h2>วันหมดอายุของสต็อก (รายล็อต) <span class="cnt" id="xp-cnt"></span>
+        <span class="spacer"></span>
+        <button id="xp-mail">📧 ส่งอีเมลสรุป</button>
+        <button id="xp-export">📗 Export Excel</button>
+        <span id="xp-auto" class="dp-auto"></span>
+        <button id="xp-pushall" class="primary" title="ดึงจาก Odoo ใหม่ทั้งชุด (Master: SOH ทุกที่เก็บ + การใช้ 12 เดือน + PO ค้าง · lot/วันหมดอายุ · วันที่ PO · ประวัติ PR/PO 24 เดือนสำหรับแท็บผู้ขาย) แล้วส่งขึ้น dp — ชุดเดียวกับตอนเปิดโปรแกรม ใช้เวลาหลายนาที">🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง</button>
+        <button id="xp-push" title="ส่งเฉพาะ lot / วันหมดอายุ ของบริษัทที่เลือก (เร็วกว่า)">🚀 ส่งเฉพาะ lot</button>
+        <button id="xp-dp" title="ไฟล์ .csv ทุกล็อตของบริษัทที่เลือก ให้ลากเข้าเว็บ dp หน้า &quot;อัปเดตข้อมูล&quot; (สำรองไว้ กรณีส่งตรงไม่ได้)">📤 Export ให้ dp</button>
+        <button id="xp-reload">⟳ โหลดใหม่</button></h2>
+      <div class="filterbar">
+        <label title="ค่าเริ่มต้นตั้งไว้ที่ config.yaml (expiry.companies)">บริษัท
+          <select id="xp-co"></select></label>
+        <label title="หมดอายุแล้ว = วันหมดอายุผ่านไปแล้ว · ≤N วัน = จะหมดอายุภายใน N วัน (รวมที่หมดแล้วด้วย) · ทั้งหมด = ทุกล็อตที่มีของ (หลายพันแถว โหลดช้า)">ช่วง
+          <select id="xp-horizon"></select></label>
+        <label title="กรองเฉพาะ location เดียว">Location
+          <select id="xp-loc"><option value="">ทุก location</option></select></label>
+        <label>ค้นหา <input type="search" id="xp-q" placeholder="รหัส / ชื่อสินค้า / เลข lot" style="font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;width:220px"></label>
+      </div>
+      <div class="sub" style="padding:10px 16px 0" id="xp-note">ดึงสดจาก Odoo Inventory › Stock on hand (read-only) — 1 แถว = สินค้า × location × lot · วันหมดอายุมาจาก lot (stock.lot.expiration_date เวลาไทย) · แสดงเฉพาะแถวที่มีของจริง (จำนวน > 0)</div>
+      <div id="xp-table"></div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <label class="chk"><input type="checkbox" id="dry"> Dry-run (ไม่กดจริง แค่จำลอง)</label>
+  <button id="sel-all">☑ เลือกทั้งหมดที่พร้อม</button>
+  <button id="sel-none">☐ ล้างที่เลือก</button>
+  <span class="spacer"></span>
+  <span id="selcount" class="sub">เลือก 0 รายการ</span>
+  <button id="approve" class="primary" disabled>✔ Approve Selected</button>
+</footer>
+<div class="overlay" id="overlay">กำลังทำงาน… กรุณาอย่าปิดหน้าต่าง</div>
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <h3 id="modal-title"></h3>
+    <div class="list" id="modal-body"></div>
+    <div class="btns"><button id="modal-cancel">ยกเลิก</button><button id="modal-ok" class="primary">ยืนยัน</button></div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let DATA = {po: [], pr: [], so: []};
+let PRQ_N = 0;   // จำนวนใบที่รอเปิดจากคิว dp — 0 = ซ่อนกล่อง "ใบขอซื้อที่รอเปิด" ในหน้า รอ approve
+const fmt = n => n == null ? '' : Number(n).toLocaleString('th-TH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function lineHtml(l) {
+  return `<div>• ${esc(l.product)} × ${fmt(l.qty)} ${esc(l.uom)}${l.price_unit != null ? ' @ ' + fmt(l.price_unit) : ''}${l.remark ? ' <span class="sub">(' + esc(l.remark) + ')</span>' : ''}</div>`;
+}
+function linesHtml(d) {
+  if (!d.lines.length) return '<span class="sub">—</span>';
+  const first = d.lines.slice(0, 3).map(lineHtml).join('');
+  if (d.lines.length <= 3) return `<div class="lines">${first}</div>`;
+  const rest = d.lines.slice(3).map(lineHtml).join('');
+  return `<div class="lines">${first}<div class="more" onclick="this.style.display='none';this.nextElementSibling.style.display=''">…อีก ${d.lines.length - 3} รายการ</div><div style="display:none">${rest}</div></div>`;
+}
+
+// หน้าต่างยืนยันในหน้าเว็บ — ห้ามใช้ confirm()/alert() เพราะ browser ที่ Playwright ควบคุมจะปิดทิ้งอัตโนมัติ
+function ask(title, bodyHtml, okLabel = 'ยืนยัน', showCancel = true) {
+  return new Promise(resolve => {
+    $('#modal-title').textContent = title; $('#modal-body').innerHTML = bodyHtml;
+    $('#modal-ok').textContent = okLabel; $('#modal-cancel').style.display = showCancel ? '' : 'none';
+    $('#modal-bg').style.display = 'flex';
+    const done = v => { $('#modal-bg').style.display = 'none'; $('#modal-ok').onclick = $('#modal-cancel').onclick = null; resolve(v); };
+    $('#modal-ok').onclick = () => done(true); $('#modal-cancel').onclick = () => done(false);
+  });
+}
+const notify = (title, msg) => ask(title, esc(msg), 'ตกลง', false);
+// ใช้เมื่อ "ประกอบ HTML เองแล้ว" (ต้อง esc() ส่วนที่มาจากข้อมูลก่อนเสมอ)
+const notifyHtml = (title, html) => ask(title, html, 'ตกลง', false);
+
+const coShort = n => n.replace(/\s*Co\.,?\s*Ltd\.?$/i, '').trim();
+let META = {mail: {}};
+const dt = s => s ? s.replace('T', ' ').slice(5, 16) : '';
+function threadHtml(d) {
+  const t = d.thread; if (!t || !t.asked) return '';
+  if (t.answered) return `<div class="thr a">💬 ตอบแล้ว ${dt(t.answered.date)} โดย ${esc(t.answered.by)}<span class="t">${esc(t.answered.text)}</span></div>`;
+  return `<div class="thr q">❓ ถามแล้ว ${dt(t.asked.date)} — รอคำตอบ<span class="t">${esc(t.asked.text.slice(0, 80))}</span></div>`;
+}
+
+async function askDialog(kind, id) {
+  const d = DATA[kind].find(x => x.id == id);
+  const tpls = (META.mail.ask_templates || []).map(t => `<span class="tpl" onclick="document.getElementById('ask-text').value=this.textContent">${esc(t)}</span>`).join('');
+  const body = `<div class="sub">ถึง: ${esc((META.mail.ask_to || []).join(', '))} — โพสต์ลง chatter ของ ${esc(d.name)} ใน Odoo (Odoo ส่งอีเมลแจ้งให้)</div>
+    <div style="margin:8px 0">${tpls}</div>
+    <textarea id="ask-text" placeholder="พิมพ์คำถาม… เช่น รายการนี้ซื้อทำไม ใช้ที่ไหน"></textarea>`;
+  const ok = await ask(`❓ ถามเรื่อง ${d.name} (${esc(d.partner)})`, body, 'ส่งคำถาม');
+  if (!ok) return;
+  const text = $('#ask-text') ? $('#ask-text').value.trim() : '';
+  if (!text) return notify('ยังไม่ได้พิมพ์คำถาม', 'กรุณาพิมพ์คำถามก่อนส่ง');
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/ask', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({model: d.model, id: d.id, text})});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    await load();
+  } catch (e) { await notify('ส่งคำถามไม่สำเร็จ', e.message); }
+  $('#overlay').style.display = 'none';
+}
+
+// ตีกลับทีละใบพร้อมเหตุผล (เจ้าของเลือกแบบนี้ 19/09/2026 — ไม่ทำแบบติ๊กหลายใบ เพราะเหตุผลต้องตรงกับแต่ละใบ)
+// 2 จังหวะเสมอ: กรอกเหตุผล → ยืนยันอีกรอบพร้อมสรุปว่าจะทำอะไรกับใบไหน · ตีกลับแล้วย้อนยากกว่า approve
+async function rejectDialog(kind, id) {
+  const d = DATA[kind].find(x => x.id == id);
+  if (!d) return;
+  const body = `<div class="sub">ตีกลับ <b>${esc(d.name)}</b> (${esc(d.partner)}) — ${esc(coShort(d.company))} · สถานะตอนนี้: ${esc(d.state_label)}</div>
+    <div class="sub" style="margin:6px 0">เหตุผลจะถูกบันทึกใน Odoo และโพสต์ลง chatter ของใบนี้ ให้คนขอได้รับอีเมลแจ้ง</div>
+    <textarea id="rej-text" placeholder="พิมพ์เหตุผล… เช่น ราคาสูงกว่าที่เคยซื้อ ขอใบเสนอราคาเปรียบเทียบ 3 เจ้า"></textarea>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="rej-dry"> ลองก่อน (dry-run — ไม่แตะ Odoo จริง)</label>`;
+  const ok = await ask(`✖ ตีกลับ ${d.name}`, body, 'ต่อไป');
+  if (!ok) return;
+  const reason = $('#rej-text') ? $('#rej-text').value.trim() : '';
+  const dry = $('#rej-dry') && $('#rej-dry').checked;
+  if (!reason) return notify('ยังไม่ได้กรอกเหตุผล', 'ต้องกรอกเหตุผลก่อนตีกลับ — คนที่ถูกตีกลับจะได้รู้ว่าต้องแก้อะไร');
+  const sure = await ask(dry ? 'ลองตีกลับ (dry-run)' : '⚠ ยืนยันการตีกลับ',
+    `${dry ? 'จำลองการตีกลับ' : '<b style="color:var(--bad)">จะตีกลับจริงใน Odoo</b>'} <b>${esc(d.name)}</b>`
+    + `<div class="sub" style="margin-top:8px">เหตุผล:</div><div style="white-space:pre-wrap;border:1px solid var(--line);border-radius:6px;padding:8px;margin-top:4px">${esc(reason)}</div>`
+    + (dry ? '' : '<div class="sub" style="margin-top:8px">การตีกลับย้อนกลับเองไม่ได้จากโปรแกรมนี้ — ถ้ากดผิดต้องไปแก้ในหน้า Odoo</div>'),
+    dry ? 'ลองเลย' : 'ตีกลับ');
+  if (!sure) return;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/reject', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({model: d.model, id: d.id, reason, dry_run: dry})});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#overlay').style.display = 'none';
+    const st = (j.result.steps || [])[0] || {};
+    const okRes = j.result.ok;
+    const head = okRes ? (dry ? 'ลองแล้ว (ยังไม่ได้แตะ Odoo)' : 'ตีกลับแล้ว ✓') : 'ตีกลับไม่สำเร็จ';
+    let msg = `<b>${esc(d.name)}</b> — ${esc(st.detail || st.result || '')}`;
+    if (okRes && !dry) {
+      msg += j.post_error ? `<br><span class="sub" style="color:var(--warn)">ตีกลับใน Odoo สำเร็จแล้ว แต่โพสต์ chatter ไม่ได้: ${esc(j.post_error)}</span>`
+                          : '<br><span class="sub">โพสต์เหตุผลลง chatter ของใบนี้แล้ว — Odoo จะส่งอีเมลแจ้งให้เอง</span>';
+    }
+    await notifyHtml(head, msg);
+    if (!dry) await load();
+  } catch (e) { $('#overlay').style.display = 'none'; await notify('ตีกลับไม่สำเร็จ', e.message); }
+}
+
+async function summaryDialog(sm) {
+  const body = `<div class="sub">ถึง: ${esc(sm.to.join(', '))}${sm.cc.length ? ' &nbsp;|&nbsp; CC: ' + esc(sm.cc.join(', ')) : ''}</div>
+    <div class="sub" style="margin:4px 0 8px">เรื่อง: <b>${esc(sm.subject)}</b></div>
+    <div class="mailprev">${sm.html}</div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="mail-self"> ส่งถึงตัวเองก่อน (ทดสอบ) — ${esc(META.mail.my_email || '')}</label>`;
+  const ok = await ask('📧 ส่งอีเมลสรุปการ approve?', body, 'ส่งอีเมล');
+  if (!ok) return;
+  const toSelf = $('#mail-self') && $('#mail-self').checked;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/mail/summary', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({to_self: toSelf})});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#status').textContent = `ส่งอีเมลสรุปแล้ว → ${j.to.join(', ')}` + (toSelf ? ' (ทดสอบ)' : '');
+    if (toSelf) { $('#overlay').style.display = 'none'; await summaryDialog(sm); }   // ทดสอบเสร็จ → ถามอีกรอบว่าจะส่งจริงไหม
+  } catch (e) { await notify('ส่งอีเมลไม่สำเร็จ', e.message); }
+  $('#overlay').style.display = 'none';
+}
+function stepsLabel(d) {
+  if (d.kind === 'PO') return 'Confirm';
+  return d.steps.length === 2 ? 'Approved ×2 (Dept + Head)' : d.steps[0] === 'action_approve_head_manager' ? 'Approved (Head)' : 'Approved (Dept)';
+}
+
+// แถวจากคิวเว็บ dp (22/09/2026) — โชว์ในตาราง Purchase Request เลย (เจ้าของ: "อยากให้มันไปอยู่ใน tab Purchase Request เลย")
+// ยังไม่ใช่ใบใน Odoo · บอทเปิดให้เองทุก 1 นาที (pr_queue.auto_create) หรือกด 🛒 เอง · ✖ = ยกเลิกออกจากคิว dp
+function queueRowsHtml() {
+  const rows = PRQ.rows || [];
+  return rows.map(r => `<tr class="qrow"><td><input type="checkbox" class="qsel" data-id="${r.id}" checked title="ติ๊ก = รวมในปุ่ม 🛒 เปิดใบที่ติ๊ก / ✖ ยกเลิกที่ติ๊ก"></td>
+    <td class="name">🛒 รอเปิดใบ<div class="sub">${esc(r.batch || '')}</div></td>
+    <td><span class="co">${esc(r.company || '')}</span></td>
+    <td>${esc(r.created_by || 'เว็บ dp')}</td><td class="sub">เว็บ dp</td><td>${esc(String(r.created_at || '').slice(0, 10))}</td>
+    <td>• [${esc(r.code || '')}] ${esc(r.name || '')} × ${Number(r.qty || 0).toLocaleString('en-US')} ${esc(r.uom || '')}${r.inv_id ? `<div class="sub">${esc(r.inv_id)}</div>` : ''}</td>
+    <td class="sub">${esc(r.reason || '')}</td>
+    <td><span class="badge" style="background:#e8f1ff;color:#1d4ed8">${PRQ_AUTO_ON ? 'รอบอทเปิดใบ (~1 นาที)' : 'รอกดเปิดใบ'}</span></td>
+    <td><span class="flag">จากเว็บ dp</span></td><td class="sub">—</td>
+    <td><button class="qgo" data-id="${r.id}" title="เปิดใบขอซื้อจากแถวนี้เดี๋ยวนี้ + ส่งขออนุมัติ (ไม่ approve ให้)">🛒 เปิดใบ</button><br>
+      <button class="qx" data-id="${r.id}" data-name="${esc(r.name || r.code || '')}" title="ยกเลิกแถวนี้ออกจากคิว dp (ไม่แตะ Odoo)">✖ ยกเลิก</button></td></tr>`).join('');
+}
+function table(kind, docs) {
+  const qrows = kind === 'pr' ? queueRowsHtml() : '';
+  if (!docs.length && !qrows) return '<div class="empty">ไม่มีรายการรอ</div>';
+  const isPO = kind === 'po';
+  const isSO = kind === 'so';
+  const head = isPO
+    ? '<th></th><th>เลขที่</th><th>บริษัท</th><th>Vendor</th><th>Buyer</th><th>วันที่</th><th>รายการ</th><th class="num">ยอดรวม</th><th>สถานะ</th><th>Flag</th><th>จะกด</th><th></th>'
+    : isSO
+    ? '<th></th><th>เลขที่</th><th>บริษัท</th><th>Customer</th><th>Salesperson</th><th>วันที่</th><th>รายการ</th><th class="num">ยอดรวม</th><th>สถานะ</th><th>Flag</th><th>จะกด</th><th></th>'
+    : '<th></th><th>เลขที่</th><th>บริษัท</th><th>ผู้ขอ</th><th>แผนก</th><th>วันที่</th><th>รายการ</th><th>วัตถุประสงค์</th><th>สถานะ</th><th>Flag</th><th>จะกด</th><th></th>';
+  const rows = docs.map(d => {
+    const flags = d.flags.map(f => `<span class="flag">${esc(f)}</span>`).join('') + (d.reason ? `<span class="flag bad">${esc(d.reason)}</span>` : '');
+    const chk = d.ready ? `<input type="checkbox" class="sel" data-kind="${kind}" data-id="${d.id}">` : '';
+    const mid = isPO || isSO
+      ? `<td>${esc(d.partner)}</td><td>${esc(d.owner)}</td><td>${esc(d.date)}</td><td>${linesHtml(d)}${d.notes ? '<div class="sub">' + esc(d.notes.slice(0, 120)) + '</div>' : ''}</td><td class="num">${fmt(d.amount)} ฿</td>`
+      : `<td>${esc(d.partner)}</td><td class="sub">${esc(d.department.split(' / ').slice(-1)[0])}</td><td>${esc(d.date)}</td><td>${linesHtml(d)}</td><td class="sub">${esc(d.notes.slice(0, 160))}</td>`;
+    return `<tr class="${d.ready ? '' : 'notready'}"><td>${chk}</td>
+      <td class="name">${esc(d.name)}<a href="${d.url}" target="_blank" title="เปิดใน Odoo">↗</a>${d.has_activity ? '' : '<div class="sub">no activity</div>'}${threadHtml(d)}</td>
+      <td><span class="co">${esc(coShort(d.company))}</span></td>
+      ${mid}<td><span class="badge">${esc(d.state_label)}</span></td><td>${flags}</td><td class="sub">${d.ready ? stepsLabel(d) : '—'}</td>
+      <td><button class="ask" data-kind="${kind}" data-id="${d.id}" title="ถามทีม Demand Planning ผ่าน chatter ของใบนี้">❓ ถาม</button>
+        ${d.can_reject ? `<br><button class="rej" data-kind="${kind}" data-id="${d.id}" title="ตีกลับใบนี้พร้อมเหตุผล — ต้องกรอกเหตุผล และยืนยันอีกครั้งก่อนกดจริง">✖ ตีกลับ</button>` : ''}</td></tr>`;
+  }).join('');
+  return `<table><thead><tr>${head}</tr></thead><tbody>${qrows}${rows}</tbody></table>`;
+}
+
+function render() {
+  for (const k of ['po', 'pr', 'so']) {
+    const docs = DATA[k];
+    const ready = docs.filter(d => d.ready).length;
+    $(`#cnt-${k}`).textContent = `พร้อม ${ready} / ทั้งหมด ${docs.length}`;
+    $(`#tbl-${k}`).innerHTML = table(k, docs);
+    $(`#all-${k}`).checked = false;
+  }
+  document.querySelectorAll('.sel').forEach(c => c.addEventListener('change', updateSel));
+  document.querySelectorAll('.ask').forEach(b => b.onclick = () => askDialog(b.dataset.kind, b.dataset.id));
+  document.querySelectorAll('.rej').forEach(b => b.onclick = () => rejectDialog(b.dataset.kind, b.dataset.id));
+  document.querySelectorAll('.qgo').forEach(b => b.onclick = () => prqRun([+b.dataset.id]));
+  document.querySelectorAll('.qx').forEach(b => b.onclick = () => prqCancel([+b.dataset.id], b.dataset.name));
+  $('#pr-qbar').style.display = (PRQ.rows || []).length ? '' : 'none';
+  updateSel();
+}
+
+function selected() {
+  return [...document.querySelectorAll('.sel:checked')].map(c => {
+    const d = DATA[c.dataset.kind].find(x => x.id == c.dataset.id);
+    return {model: d.model, id: d.id, steps: d.steps, name: d.name};
+  });
+}
+function updateSel() {
+  const n = selected().length;
+  $('#selcount').textContent = `เลือก ${n} รายการ`;
+  $('#approve').disabled = n === 0;
+}
+
+async function load() {
+  $('#status').textContent = 'กำลังดึงข้อมูลจาก Odoo…';
+  $('#refresh').disabled = true;
+  try {
+    const r = await fetch('/api/pending'); const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    DATA = j; render();
+    $('#status').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
+  } catch (e) { $('#status').textContent = 'ผิดพลาด: ' + e.message; }
+  $('#refresh').disabled = false;
+}
+
+async function approve() {
+  const items = selected();
+  const dry = $('#dry').checked;
+  if (!dry) {
+    const ok = await ask(`ยืนยัน approve ${items.length} รายการใน Odoo?`,
+      items.map(i => `• <b>${esc(i.name)}</b> <span class="sub">(${i.model === 'purchase.order' ? 'Confirm' : 'Approved ×' + i.steps.length})</span>`).join('<br>'),
+      `✔ Approve ${items.length} รายการ`);
+    if (!ok) return;
+  }
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/approve', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({items, dry_run: dry})});
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    showResults(j);
+    if (!dry) await load();
+    if (j.summary) { $('#overlay').style.display = 'none'; await summaryDialog(j.summary); }
+  } catch (e) { await notify('ผิดพลาด', e.message); }
+  $('#overlay').style.display = 'none';
+}
+
+function showResults(j) {
+  const cls = r => r === 'ok' ? 'ok' : r === 'dry_run' ? 'warn' : r === 'skipped' ? 'warn' : 'bad';
+  $('#results').innerHTML = (j.dry_run ? '<div class="warn">DRY-RUN — ไม่มีการเปลี่ยนแปลงใน Odoo</div>' : '') +
+    j.results.map(r => `<div class="r"><b>${esc(r.name)}</b> ${r.steps.map(s =>
+      `<span class="${cls(s.result)}">${s.result}</span> <span class="sub">${esc(s.method)}: ${esc(s.detail)}</span>`).join(' → ')}</div>`).join('');
+  $('#sec-res').style.display = '';
+  $('#sec-res').scrollIntoView({behavior: 'smooth'});
+}
+
+// ---------------- ประวัติ ----------------
+function hFilters() {
+  return {company: $('#h-company').value, kind: $('#h-kind').value, result: $('#h-result').value, from: $('#h-from').value, to: $('#h-to').value};
+}
+function hQuery() { return new URLSearchParams(Object.fromEntries(Object.entries(hFilters()).filter(([, v]) => v))).toString(); }
+async function loadHistory() {
+  $('#status').textContent = 'กำลังโหลดประวัติ…';
+  const j = await (await fetch('/api/history?' + hQuery())).json();
+  const sel = $('#h-company'); const cur = sel.value;
+  sel.innerHTML = '<option value="">ทุกบริษัท</option>' + j.companies.map(c => `<option value="${esc(c)}" ${c === cur ? 'selected' : ''}>${esc(coShort(c))}</option>`).join('');
+  $('#h-summary').innerHTML = '<div class="tiles">' + j.summary.map(s => `<div class="tile ${s.company === 'รวมทุกบริษัท' ? 'total' : ''}"><b>${esc(coShort(s.company))}</b>
+    <span class="big">${fmt(s.po_amount)} ฿</span><div class="sub">PO ${s.po} ใบ · PR ${s.pr} ใบ${s.failed ? ' · ไม่สำเร็จ ' + s.failed : ''}</div></div>`).join('') + '</div>'
+    + (j.summary.length ? '' : '<div class="empty">ยังไม่มีประวัติ</div>');
+  $('#h-cnt').textContent = `${j.records.length} ใบ`;
+  const rows = j.records.map(r => `<tr><td class="sub" style="white-space:nowrap">${esc(r.ts.replace('T', ' '))}</td>
+    <td><span class="co">${esc(coShort(r.company || '-'))}</td><td><span class="badge">${r.kind}</span></td>
+    <td class="name">${esc(r.name)}</td><td>${esc(r.partner || '')}</td><td class="sub">${esc(r.owner || '')}</td>
+    <td class="num">${r.amount != null ? fmt(r.amount) + ' ฿' : ''}</td>
+    <td class="lines">${(r.lines || []).slice(0, 3).map(l => `<div>• ${esc(l.product)} × ${fmt(l.qty)}</div>`).join('')}${(r.lines || []).length > 3 ? '<div class="sub">…+' + (r.lines.length - 3) + '</div>' : ''}</td>
+    <td><span class="${r.result === 'ok' ? 'ok' : 'bad'}">${esc(r.result)}</span><div class="sub">${esc((r.steps || []).map(s => s.result).join(' → '))}</div></td>
+    <td class="sub">${esc(r.user || '')}</td></tr>`).join('');
+  $('#h-table').innerHTML = j.records.length
+    ? `<table><thead><tr><th>เวลา</th><th>บริษัท</th><th></th><th>เลขที่</th><th>Vendor / ผู้ขอ</th><th>Buyer / แผนก</th><th class="num">ยอด</th><th>รายการ</th><th>ผล</th><th>ผู้กด</th></tr></thead><tbody>${rows}</tbody></table>`
+    : '<div class="empty">ไม่มีรายการตามเงื่อนไข</div>';
+  $('#status').textContent = 'ประวัติอัปเดต ' + new Date().toLocaleTimeString('th-TH');
+}
+async function exportHistory(format) {
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/history/export', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({format, filters: hFilters()})});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#overlay').style.display = 'none';
+    const open = await ask('Export สำเร็จ', `บันทึก ${j.count} ใบ ที่<br><code>${esc(j.path)}</code>`, '📂 เปิดโฟลเดอร์');
+    if (open) await fetch('/api/history/open_folder', {method: 'POST'});
+  } catch (e) { $('#overlay').style.display = 'none'; await notify('Export ไม่สำเร็จ', e.message); }
+}
+function showView(v) {
+  const hist = v === 'history', pd = v === 'podates', xp = v === 'expiry', away = hist || pd || xp;
+  $('#view-history').style.display = hist ? '' : 'none';
+  $('#view-podates').style.display = pd ? '' : 'none';
+  $('#view-expiry').style.display = xp ? '' : 'none';
+  for (const id of ['sec-po', 'sec-pr']) $('#' + id).style.display = away ? 'none' : '';
+  $('#sec-res').style.display = away ? 'none' : ($('#results').innerHTML ? '' : 'none');
+  document.querySelector('footer').style.display = away ? 'none' : '';
+  $('#tab-review').className = away ? '' : 'primary';
+  $('#tab-history').className = hist ? 'primary' : '';
+  $('#tab-podates').className = pd ? 'primary' : '';
+  $('#tab-expiry').className = xp ? 'primary' : '';
+  if (hist) loadHistory();
+  if (pd) loadPoDates();
+  if (xp) loadExpiry();
+  if (!away) loadPrQueue();
+}
+// ---------------- สรุปรายวัน + ส่งเมล ----------------
+async function dailyDialog(date) {
+  date = date || new Date().toLocaleDateString('sv-SE');   // YYYY-MM-DD ตามเวลาเครื่อง
+  $('#overlay').style.display = 'flex';
+  let j;
+  try { j = await (await fetch('/api/daily?date=' + date)).json(); if (j.error) throw new Error(j.error); }
+  catch (e) { $('#overlay').style.display = 'none'; return notify('โหลดสรุปไม่ได้', e.message); }
+  $('#overlay').style.display = 'none';
+  const st = j.stats;
+  const body = `<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px">
+      <label class="chk">วันที่ <input type="date" id="daily-date" value="${j.date}"></label>
+      <button id="daily-reload">โหลดใหม่</button>
+      <span class="sub">PO ${st.po} ใบ · ${fmt(st.total)} ฿ · PR ${st.pr} ใบ${st.failed ? ' · ไม่สำเร็จ ' + st.failed : ''}</span></div>
+    <div class="sub">ถึง: ${esc(j.to.join(', '))}${j.cc.length ? ' &nbsp;|&nbsp; CC: ' + esc(j.cc.join(', ')) : ''}</div>
+    <div class="sub" style="margin:4px 0 8px">เรื่อง: <b>${esc(j.subject)}</b></div>
+    <div class="mailprev">${j.html}</div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="mail-self"> ส่งถึงตัวเองก่อน (ทดสอบ) — ${esc(META.mail.my_email || '')}</label>`;
+  const p = ask(`📧 สรุปการ approve ประจำวัน`, body, 'ส่งอีเมล');
+  $('#daily-reload').onclick = () => { $('#modal-cancel').click(); dailyDialog($('#daily-date').value); };
+  const ok = await p;
+  if (!ok) return;
+  const toSelf = $('#mail-self') && $('#mail-self').checked;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/mail/daily', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({date: j.date, to_self: toSelf})});
+    const k = await r.json(); if (k.error) throw new Error(k.error);
+    $('#status').textContent = `ส่งสรุปวันที่ ${j.date} แล้ว → ${k.to.join(', ')}` + (toSelf ? ' (ทดสอบ)' : '');
+    $('#overlay').style.display = 'none';
+    if (toSelf) await dailyDialog(j.date);
+  } catch (e) { $('#overlay').style.display = 'none'; await notify('ส่งอีเมลไม่สำเร็จ', e.message); }
+}
+$('#daily').onclick = () => dailyDialog();
+// ---------------- PO ค้างรับ ----------------
+let PD_ROWS = [], PD_HIDDEN_EX = 0, PD_HIDDEN_CO = 0;
+// ปีที่เลือกอยู่ = ตัวกรอง "วันที่สั่งของ PO" ใช้ร่วมกันทั้งตาราง / ปุ่ม Export / อีเมลสรุป
+// ค่าเริ่มต้น = ปีปัจจุบัน (เจ้าของขอ: PO เก่าค้างจากปีก่อนๆ ใน Odoo มีเยอะ ถ้าโชว์หมดทีมจะตกใจ)
+const pdYear = () => ($('#pd-year') && $('#pd-year').value) || String(new Date().getFullYear());
+// ติ๊ก = รวมรายการค่าใช้จ่าย (รหัส EX*) ด้วย · ไม่ติ๊ก (ค่าเริ่มต้น) = เห็นเฉพาะสินค้าคงคลังจริง
+const pdEx = () => !!($('#pd-ex') && $('#pd-ex').checked);
+// บริษัทที่เลือกอยู่ — '' = ยังไม่เคยโหลด (ให้ server ตัดสินจาก config), 'all' = ทุกบริษัท, ตัวเลข = company id
+let PD_CO = '';
+const pdQuery = () => 'year=' + encodeURIComponent(pdYear()) + '&include_ex=' + (pdEx() ? '1' : '0')
+  + (PD_CO === '' ? '' : '&company=' + encodeURIComponent(PD_CO));
+function pdYearInit() {
+  const sel = $('#pd-year'); if (!sel || sel.options.length) return;
+  const y = new Date().getFullYear();
+  sel.innerHTML = [y, y - 1, y - 2].map(v => `<option value="${v}">${v}</option>`).join('') + '<option value="all">ทั้งหมด</option>';
+  sel.value = String(y);
+  sel.onchange = loadPoDates;
+  $('#pd-ex').onchange = loadPoDates;
+  $('#pd-co').onchange = e => { PD_CO = e.target.value; loadPoDates(); };
+}
+// เติมรายชื่อบริษัทจากข้อมูลจริงที่ server ส่งมา (คงค่าที่ผู้ใช้เลือกไว้)
+function pdCoRender(companies, active) {
+  const sel = $('#pd-co'); if (!sel) return;
+  if (PD_CO === '') PD_CO = (active && active.length) ? active.join(',') : 'all';
+  sel.innerHTML = (companies || []).map(c => `<option value="${c.id}">${esc(coShort(c.name))}</option>`).join('')
+    + '<option value="all">ทุกบริษัท</option>';
+  if (![...sel.options].some(o => o.value === PD_CO)) sel.insertAdjacentHTML('afterbegin', `<option value="${esc(PD_CO)}">${esc(PD_CO)}</option>`);
+  sel.value = PD_CO;
+}
+function poDatesRow(r) {
+  const days = r.days;
+  let overdue = days == null ? '<span class="sub">—</span>' : (days < 0 ? String(-days) : '0');
+  if (days != null && days < 0 && -days > 3) overdue = `<b style="color:var(--bad)">${overdue}</b>`;
+  const code = r.code ? `<span class="sub">(${esc(r.code)})</span>` : '<span class="flag bad">ไม่มีรหัส</span>';
+  return `<tr class="${r.late ? 'notready' : ''}"><td class="name">${esc(r.po)}</td>
+    <td><span class="co">${esc(coShort(r.company || ''))}</span></td><td>${esc(r.partner || '')}</td>
+    <td>${esc(r.product || '')} ${code}</td><td class="num">${fmt(r.qty)}</td>
+    <td>${esc(r.order_date || '')}</td><td>${esc(r.eta || '—')}</td><td class="num">${overdue}</td></tr>`;
+}
+function renderPoDates() {
+  const late = PD_ROWS.filter(r => r.late).length;
+  const gt3 = PD_ROWS.filter(r => r.days != null && r.days < 0 && -r.days > 3).length;
+  const scope = pdYear() === 'all' ? 'ทุกปี' : 'ปี ' + pdYear();
+  $('#pd-cnt').textContent = `${scope} · ทั้งหมด ${PD_ROWS.length} บรรทัด` + (late ? ` · เกินกำหนด ${late}` : '') + (gt3 ? ` · เกิน 3 วัน ${gt3}` : '')
+    + (PD_HIDDEN_EX ? ` · ซ่อนค่าใช้จ่าย (EX) ${PD_HIDDEN_EX}` : '')
+    + (PD_HIDDEN_CO ? ` · ซ่อนบริษัทอื่น ${PD_HIDDEN_CO}` : '');
+  $('#pd-table').innerHTML = PD_ROWS.length
+    ? `<table><thead><tr><th></th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th class="num">จำนวน</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th class="num">เกินกำหนด (วัน)</th></tr></thead>
+       <tbody>${PD_ROWS.map(poDatesRow).join('')}</tbody></table>`
+    : '<div class="empty">ไม่มี PO ที่ยังค้างรับตอนนี้ 🎉</div>';
+}
+async function loadPoDates() {
+  pdYearInit();
+  $('#status').textContent = 'กำลังดึง PO ค้างรับจาก Odoo…';
+  try {
+    const r = await fetch('/api/po_dates?' + pdQuery()); const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    PD_ROWS = j.rows; PD_HIDDEN_EX = j.hidden_ex || 0; PD_HIDDEN_CO = j.hidden_company || 0;
+    pdCoRender(j.companies, j.company); renderPoDates();
+    $('#status').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
+  } catch (e) {
+    $('#status').textContent = 'ผิดพลาด: ' + e.message;
+    $('#pd-table').innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(e.message)}</div>`;
+  }
+}
+async function poDatesMailDialog() {
+  $('#overlay').style.display = 'flex';
+  let j;
+  try { j = await (await fetch('/api/po_dates_summary?' + pdQuery())).json(); if (j.error) throw new Error(j.error); }
+  catch (e) { $('#overlay').style.display = 'none'; return notify('โหลดสรุปไม่ได้', e.message); }
+  $('#overlay').style.display = 'none';
+  const st = j.stats;
+  const body = `<div class="sub" style="margin-bottom:8px">ทั้งหมด ${st.lines} บรรทัด${st.late ? ' · เกินกำหนด ' + st.late : ''}${st.late_gt3 ? ` · <b style="color:var(--bad)">เกิน 3 วัน ${st.late_gt3}</b>` : ''}</div>
+    <div class="sub">ถึง: ${esc(j.to.join(', '))}${j.cc.length ? ' &nbsp;|&nbsp; CC: ' + esc(j.cc.join(', ')) : ''}</div>
+    <div class="sub" style="margin:4px 0 8px">เรื่อง: <b>${esc(j.subject)}</b></div>
+    <div class="mailprev">${j.html}</div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="mail-self"> ส่งถึงตัวเองก่อน (ทดสอบ) — ${esc(META.mail.my_email || '')}</label>`;
+  const ok = await ask('📧 ส่งอีเมลสรุป PO ค้างรับ?', body, 'ส่งอีเมล');
+  if (!ok) return;
+  const toSelf = $('#mail-self') && $('#mail-self').checked;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/mail/po_dates', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({to_self: toSelf, year: pdYear(), include_ex: pdEx(), company: PD_CO})});
+    const k = await r.json(); if (k.error) throw new Error(k.error);
+    $('#status').textContent = `ส่งอีเมลสรุป PO ค้างรับแล้ว → ${k.to.join(', ')}` + (toSelf ? ' (ทดสอบ)' : '');
+    if (toSelf) { $('#overlay').style.display = 'none'; await poDatesMailDialog(); return; }
+  } catch (e) { await notify('ส่งอีเมลไม่สำเร็จ', e.message); }
+  $('#overlay').style.display = 'none';
+}
+$('#publish').onclick = async () => {
+  const ok = await ask('🌐 Publish Dashboard', `สร้าง dashboard จากประวัติทั้งหมด (ข้อมูลถูกเข้ารหัสด้วย user + PIN ใน config.yaml) แล้ว deploy ขึ้น Cloudflare Pages<br><span class="sub">ถ้ายังไม่ได้ตั้งค่า Cloudflare ใน .env จะสร้างไฟล์ไว้ที่ dashboard\\dist\\index.html ให้ลากไปวางใน Cloudflare เองได้</span>`, 'Publish');
+  if (!ok) return;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/dashboard/publish', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({deploy: true})});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#overlay').style.display = 'none';
+    const msg = `สร้างแล้ว ${j.records} รายการ → <code>${esc(j.path)}</code><br>ผู้ใช้ที่เปิดได้: ${esc(j.users.join(', '))}<br><br>` +
+      (j.url ? `✅ Deploy สำเร็จ: <a href="${j.url}" target="_blank">${j.url}</a>` : `⚠️ ยังไม่ได้ deploy: ${esc(j.deploy_error || '')}`);
+    await ask('Dashboard', msg, 'ตกลง', false);
+  } catch (e) { $('#overlay').style.display = 'none'; await notify('Publish ไม่สำเร็จ', e.message); }
+};
+$('#pd-export').onclick = async () => {
+  const coName = ($('#pd-co') && $('#pd-co').selectedOptions[0]) ? $('#pd-co').selectedOptions[0].textContent : 'ทุกบริษัท';
+  const scope = (pdYear() === 'all' ? 'ทุกปี' : 'ปี ' + pdYear()) + ' · ' + coName;
+  const ok = await ask('📤 Export วันที่ PO ให้ dp',
+    `ดึงวันที่ส่งของ PO ที่ยังค้างส่งจริงจาก Odoo <b>เฉพาะ ${esc(scope)}</b> (read-only — ไม่กด/ไม่แก้อะไรใน Odoo เลย) แล้วสร้างไฟล์ .csv ให้ลากเข้าเว็บ dp ต่อ` +
+    '<br><span class="sub">ใช้เวลาไม่กี่วินาที ถ้ามี PO ค้างส่งเยอะอาจนานขึ้นหน่อย · เปลี่ยนปีได้ที่ช่อง "ปีของ PO" ด้านบน</span>', 'Export');
+  if (!ok) return;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/export_po_dates', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({year: pdYear(), include_ex: pdEx(), company: PD_CO})});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#overlay').style.display = 'none';
+    if (!j.path) { await notify('ไม่มี PO ค้างส่ง', 'ตอนนี้ไม่มี PO ที่ยังค้างส่งเลยใน Odoo — ไม่ต้องสร้างไฟล์'); return; }
+    const skip = (j.skipped_no_code || j.skipped_no_eta || j.skipped_ex)
+      ? `<br><span class="sub">ข้าม ${j.skipped_no_code} บรรทัด (สินค้าไม่มีรหัส SLC-MASTER-INV), ${j.skipped_no_eta} บรรทัด (ไม่มีวันที่คาดว่าของเข้า)`
+        + (j.skipped_ex ? `, ${j.skipped_ex} บรรทัด (รหัส EX = ค่าใช้จ่าย)` : '') + '</span>' : '';
+    const msg = `ได้ <b>${j.codes}</b> รหัสสินค้า (จาก ${j.lines} บรรทัด PO ที่ยังค้างส่ง)` +
+      (j.late ? ` — <b style="color:var(--bad)">${j.late} รหัสเกินกำหนดส่งแล้ว</b>` : '') +
+      `${skip}<br>ไฟล์: <code>${esc(j.path)}</code>` +
+      `<br><br>ขั้นต่อไป: ลากไฟล์นี้ไปวางที่หน้า "อัปเดตข้อมูล" ของเว็บ dp ช่อง "③ อัปเดตวันที่ PO จาก Odoo"`;
+    const open = await ask('Export สำเร็จ ✓', msg, '📂 เปิดโฟลเดอร์ exports');
+    if (open) await fetch('/api/history/open_folder', {method: 'POST'});
+  } catch (e) { $('#overlay').style.display = 'none'; await notify('Export ไม่สำเร็จ', e.message); }
+};
+$('#pd-reload').onclick = loadPoDates;
+$('#pd-mail').onclick = poDatesMailDialog;
+// ---------------- ⏳ วันหมดอายุ (stock.quant รายล็อต + stock.lot.expiration_date) ----------------
+let XP = {rows: [], meta: {warn_days: 90, watch_days: 180}, co: '', loaded: false};
+const XP_LABEL = {expired: 'หมดอายุแล้ว', soon: 'ใกล้หมดอายุ', watch: 'เฝ้าระวัง', ok: 'ปกติ'};
+const XP_MAX_ROWS = 2500;   // กันหน้าเว็บค้างถ้าเลือก "ทั้งหมด" (หลักหมื่นแถว) — ที่เหลือดูใน Excel
+const xpHorizon = () => ($('#xp-horizon') && $('#xp-horizon').value) || 'watch';
+const xpLoc = () => ($('#xp-loc') && $('#xp-loc').value) || '';
+const xpQ = () => ($('#xp-q') && $('#xp-q').value.trim()) || '';
+// ตัวกรองชุดเดียวกันใช้ทั้งตาราง / Export / อีเมล (server กรองเองจากข้อมูลสด)
+const xpParams = () => ({horizon: xpHorizon(), location: xpLoc(), q: xpQ(), company: XP.co});
+const xpQuery = () => Object.entries(xpParams()).filter(([, v]) => v !== '').map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+function xpInit() {
+  const sel = $('#xp-horizon'); if (!sel || sel.options.length) return;
+  const w = XP.meta.warn_days, w2 = XP.meta.watch_days;
+  sel.innerHTML = `<option value="expired">หมดอายุแล้ว</option><option value="soon">≤ ${w} วัน (+หมดแล้ว)</option>
+    <option value="watch">≤ ${w2} วัน (+หมดแล้ว)</option><option value="all">ทั้งหมด (ทุกล็อต)</option>`;
+  sel.value = 'watch';
+  sel.onchange = loadExpiry;
+  $('#xp-loc').onchange = loadExpiry;
+  $('#xp-co').onchange = e => { XP.co = e.target.value; loadExpiry(); };
+  let t; $('#xp-q').oninput = () => { clearTimeout(t); t = setTimeout(loadExpiry, 450); };
+  $('#xp-q').onkeydown = e => { if (e.key === 'Enter') { clearTimeout(t); loadExpiry(); } };
+}
+function xpFillSelects(meta) {
+  const co = $('#xp-co');
+  if (XP.co === '') XP.co = (meta.company && meta.company.length) ? meta.company.join(',') : 'all';
+  co.innerHTML = (meta.companies || []).map(c => `<option value="${c.id}">${esc(coShort(c.name))}</option>`).join('') + '<option value="all">ทุกบริษัท</option>';
+  if (![...co.options].some(o => o.value === XP.co)) co.insertAdjacentHTML('afterbegin', `<option value="${esc(XP.co)}">${esc(XP.co)}</option>`);
+  co.value = XP.co;
+  const loc = $('#xp-loc'), cur = xpLoc();
+  loc.innerHTML = '<option value="">ทุก location</option>' + (meta.locations || []).map(l => `<option value="${esc(l.name)}">${esc(l.name)} (${l.n})</option>`).join('');
+  if ([...loc.options].some(o => o.value === cur)) loc.value = cur;
+  // ตัวเลือก "ช่วง" ใช้เกณฑ์วันจาก config — ถ้าเปลี่ยน config ให้ป้ายตามด้วย
+  const hz = $('#xp-horizon');
+  if (hz.options.length === 4) { hz.options[1].textContent = `≤ ${meta.warn_days} วัน (+หมดแล้ว)`; hz.options[2].textContent = `≤ ${meta.watch_days} วัน (+หมดแล้ว)`; }
+}
+function xpRow(r) {
+  const d = r.days;
+  let left = d == null ? '<span class="sub">—</span>' : d < 0 ? `<b style="color:var(--bad)">-${-d}</b>` : d <= XP.meta.warn_days ? `<b style="color:var(--warn)">${d}</b>` : String(d);
+  const code = r.product_code || r.code ? `<span class="sub">(${esc(r.product_code || r.code)})</span>` : '';
+  return `<tr class="xp-${r.status}"><td><span class="st ${r.status}">${XP_LABEL[r.status] || r.status}</span></td>
+    <td>${esc(r.product || '')} ${code}</td><td class="name">${esc(r.lot || '')}</td>
+    <td>${esc(r.location || '')}</td><td><span class="co">${esc(coShort(r.company || ''))}</span></td>
+    <td class="num">${fmt(r.qty)}</td><td>${esc(r.mfg || '—')}</td><td>${esc(r.exp || '—')}</td><td class="num">${left}</td><td class="sub">${esc(r.in_date || '')}</td></tr>`;
+}
+function renderExpiry() {
+  const s = XP.summary || {by_status: {}}, b = s.by_status || {};
+  const n = k => (b[k] && b[k].rows) || 0, q = k => (b[k] && b[k].qty) || 0;
+  const hzLbl = {expired: 'หมดอายุแล้ว', soon: `≤${XP.meta.warn_days} วัน`, watch: `≤${XP.meta.watch_days} วัน`, all: 'ทุกล็อต'}[xpHorizon()];
+  $('#xp-cnt').textContent = `${hzLbl}${xpLoc() ? ' · ' + xpLoc() : ''} · ${XP.rows.length} แถว`
+    + (n('expired') ? ` · หมดอายุแล้ว ${n('expired')} (${fmt(q('expired')).replace(/\.00$/, '')} ชิ้น)` : '')
+    + (n('soon') ? ` · ใกล้หมดอายุ ${n('soon')}` : '') + (n('watch') ? ` · เฝ้าระวัง ${n('watch')}` : '')
+    + (XP.meta.hidden_company ? ` · ซ่อนบริษัทอื่น ${XP.meta.hidden_company}` : '');
+  if (!XP.rows.length) { $('#xp-table').innerHTML = '<div class="empty">ไม่มีล็อตในช่วงที่เลือก 🎉</div>'; return; }
+  const head = `<thead><tr><th>สถานะ</th><th>สินค้า</th><th>Lot</th><th>Location</th><th>บริษัท</th><th class="num">จำนวน</th><th>วันผลิต</th><th>วันหมดอายุ</th><th class="num">เหลือ (วัน)</th><th>รับเข้า</th></tr></thead>`;
+  const groups = [['expired', '🔴 หมดอายุแล้ว'], ['soon', `🟠 ใกล้หมดอายุ (≤${XP.meta.warn_days} วัน)`], ['watch', `🟡 เฝ้าระวัง (≤${XP.meta.watch_days} วัน)`], ['ok', '🟢 ปกติ']];
+  let body = '', shown = 0;
+  for (const [st, label] of groups) {
+    const rs = XP.rows.filter(r => r.status === st); if (!rs.length) continue;
+    body += `<tr class="xp-group"><td colspan="10">${label} — ${rs.length} แถว</td></tr>`;
+    for (const r of rs) { if (shown >= XP_MAX_ROWS) break; body += xpRow(r); shown++; }
+  }
+  const more = XP.rows.length > shown ? `<div class="empty">แสดง ${shown} จาก ${XP.rows.length} แถว — กด "📗 Export Excel" เพื่อดูทั้งหมด</div>` : '';
+  $('#xp-table').innerHTML = `<table>${head}<tbody>${body}</tbody></table>${more}`;
+}
+async function loadExpiry() {
+  xpInit();
+  $('#status').textContent = 'กำลังดึงสต็อกรายล็อตจาก Odoo… (หลายพันแถว ใช้เวลาสักครู่)';
+  $('#xp-table').innerHTML = '<div class="empty">กำลังโหลด…</div>';
+  try {
+    const r = await fetch('/api/expiry?' + xpQuery()); const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    XP.rows = j.rows; XP.summary = j.summary; XP.meta = j; XP.loaded = true;
+    xpFillSelects(j); renderExpiry();
+    $('#status').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
+  } catch (e) {
+    $('#status').textContent = 'ผิดพลาด: ' + e.message;
+    $('#xp-table').innerHTML = `<div class="empty">โหลดไม่สำเร็จ: ${esc(e.message)}</div>`;
+  }
+}
+async function expiryMailDialog() {
+  $('#overlay').style.display = 'flex';
+  let j;
+  try { j = await (await fetch('/api/expiry_summary?' + xpQuery())).json(); if (j.error) throw new Error(j.error); }
+  catch (e) { $('#overlay').style.display = 'none'; return notify('โหลดสรุปไม่ได้', e.message); }
+  $('#overlay').style.display = 'none';
+  const st = j.stats;
+  const body = `<div class="sub" style="margin-bottom:8px"><b style="color:var(--bad)">หมดอายุแล้ว ${st.expired}</b> · <b style="color:var(--warn)">ใกล้หมดอายุ ${st.soon}</b> · เฝ้าระวัง ${st.watch}${st.truncated ? ` · <span class="sub">(ตัดแสดงในอีเมล ${st.truncated} แถว)</span>` : ''}</div>
+    <div class="sub">ถึง: ${esc(j.to.join(', '))}${j.cc.length ? ' &nbsp;|&nbsp; CC: ' + esc(j.cc.join(', ')) : ''}</div>
+    <div class="sub" style="margin:4px 0 8px">เรื่อง: <b>${esc(j.subject)}</b></div>
+    <div class="mailprev">${j.html}</div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="mail-self"> ส่งถึงตัวเองก่อน (ทดสอบ) — ${esc(META.mail.my_email || '')}</label>`;
+  const ok = await ask('📧 ส่งอีเมลสรุปวันหมดอายุ?', body, 'ส่งอีเมล');
+  if (!ok) return;
+  const toSelf = $('#mail-self') && $('#mail-self').checked;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/mail/expiry', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({to_self: toSelf, ...xpParams()})});
+    const k = await r.json(); if (k.error) throw new Error(k.error);
+    $('#status').textContent = `ส่งอีเมลสรุปวันหมดอายุแล้ว → ${k.to.join(', ')}` + (toSelf ? ' (ทดสอบ)' : '');
+    if (toSelf) { $('#overlay').style.display = 'none'; await expiryMailDialog(); return; }
+  } catch (e) { await notify('ส่งอีเมลไม่สำเร็จ', e.message); }
+  $('#overlay').style.display = 'none';
+}
+$('#xp-export').onclick = async () => {
+  const ok = await ask('📗 Export Excel วันหมดอายุ', `สร้างไฟล์ Excel จากตัวกรองที่เลือกอยู่ (<b>${esc($('#xp-cnt').textContent)}</b>) — 3 ชีต: รายการ / สรุปต่อ location / สรุปต่อสินค้า<br><span class="sub">ดึงสดจาก Odoo อีกครั้งตอนกด (read-only)</span>`, 'Export');
+  if (!ok) return;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/export_expiry', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(xpParams())});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#overlay').style.display = 'none';
+    if (!j.path) { await notify('ไม่มีข้อมูล', 'ไม่มีล็อตในช่วงที่เลือก — ไม่ได้สร้างไฟล์'); return; }
+    const msg = `บันทึก <b>${j.rows}</b> แถว (หมดอายุแล้ว ${j.expired} · ใกล้หมดอายุ ${j.soon} · เฝ้าระวัง ${j.watch})<br>ไฟล์: <code>${esc(j.path)}</code>` + (j.format === 'csv' ? '<br><span class="sub">ไม่มี openpyxl จึงได้ .csv แทน — รัน RUN.bat ใหม่จะติดตั้งให้</span>' : '');
+    const open = await ask('Export สำเร็จ ✓', msg, '📂 เปิดโฟลเดอร์ exports');
+    if (open) await fetch('/api/history/open_folder', {method: 'POST'});
+  } catch (e) { $('#overlay').style.display = 'none'; await notify('Export ไม่สำเร็จ', e.message); }
+};
+$('#xp-dp').onclick = async () => {
+  const coName = ($('#xp-co') && $('#xp-co').selectedOptions[0]) ? $('#xp-co').selectedOptions[0].textContent : 'ตาม config';
+  const ok = await ask('📤 Export Lot / วันหมดอายุ ให้ dp', `สร้างไฟล์ .csv <b>ทุกล็อตที่มีของ</b> ของบริษัท <b>${esc(coName)}</b> (ไม่สนช่วง/location/คำค้นที่เลือกอยู่ — เว็บ dp ต้องการภาพรวมทั้งหมด) แล้วลากไปวางที่หน้า "อัปเดตข้อมูล" ของ dp ช่อง "④ Lot / วันหมดอายุ จาก Odoo"<br><span class="sub">ดึงสดจาก Odoo อีกครั้งตอนกด (read-only)</span>`, 'Export');
+  if (!ok) return;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/export_expiry_dp', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({company: XP.co})});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#overlay').style.display = 'none';
+    if (!j.path) { await notify('ไม่มีข้อมูล', 'ไม่มีล็อตที่มีของเลย — ไม่ได้สร้างไฟล์'); return; }
+    const cos = Object.entries(j.companies || {}).map(([k, v]) => `${k} ${v}`).join(' · ');
+    const msg = `บันทึก <b>${j.rows}</b> แถว (${cos})${j.no_code ? `<br><span class="sub">${j.no_code} แถวไม่มีรหัสสินค้าเลย dp จะจับคู่ไม่ได้</span>` : ''}<br>ไฟล์: <code>${esc(j.path)}</code><br><br>ขั้นต่อไป: ลากไฟล์นี้ไปวางที่หน้า "อัปเดตข้อมูล" ของเว็บ dp ช่อง "④ Lot / วันหมดอายุ จาก Odoo"`;
+    const open = await ask('Export สำเร็จ ✓', msg, '📂 เปิดโฟลเดอร์ exports');
+    if (open) await fetch('/api/history/open_folder', {method: 'POST'});
+  } catch (e) { $('#overlay').style.display = 'none'; await notify('Export ไม่สำเร็จ', e.message); }
+};
+// ---------------- ส่งขึ้น dp อัตโนมัติ (ตอนเปิดโปรแกรม) — โชว์สถานะข้างปุ่ม 🚀 ----------------
+let dpAutoTimer = null, dpAutoTold = false;
+async function dpAutoRefresh() {
+  let j; try { j = await (await fetch('/api/dp/auto')).json(); } catch (e) { return; }
+  const mas = j.master ? `Master ${Number(j.master.rows || 0).toLocaleString()} สินค้า` : '';
+  const lot = j.lots ? `lot ${Number(j.lots.rows || 0).toLocaleString()} แถว` : '';
+  const po = j.po ? `PO ${Number(j.po.codes || 0).toLocaleString()} รหัส` : '';
+  const [cls, txt] = {
+    idle: ['', ''],
+    off: ['', 'ไม่ได้ตั้งให้ส่งอัตโนมัติ'],
+    skipped: ['ok', '✓ วันนี้ส่งขึ้น dp ไปแล้ว — ข้ามรอบนี้'],
+    running: ['run', `⏳ กำลังส่งขึ้น dp … (${j.step === 'vendor' ? 'ประวัติ PR/PO (ผู้ขาย)' : j.step === 'po' ? 'วันที่ PO' : j.step === 'lot' ? 'lot / วันหมดอายุ' : 'Master: SOH + การใช้ + PO ค้าง'})`],
+    ok: ['ok', `✓ ส่งขึ้น dp แล้ว ${j.ts} — ${[mas, lot, po].filter(Boolean).join(' · ')}`],
+    error: ['err', `✗ ส่งขึ้น dp ไม่สำเร็จ ${j.ts} (ชี้เมาส์ดูสาเหตุ)`],
+  }[j.status] || ['', ''];
+  for (const id of ['#xp-auto', '#pd-auto']) {
+    const el = $(id); if (!el) continue;
+    el.className = 'dp-auto ' + cls;
+    el.textContent = txt;
+    el.title = j.status === 'error' ? j.error
+             : j.status === 'ok' ? `ส่งเข้า ${((j.lots || j.po || {}).url) || ''} · เข้าระบบด้วย ${j.auth === 'key' ? 'key ลับ' : 'PIN ของทีม planner'}`
+             : j.status === 'off' ? 'เปิดได้ที่ config.yaml → dp.auto_push: true'
+             : j.status === 'skipped' ? 'ส่งอัตโนมัติวันละครั้งเพื่อไม่ให้ชนโควตาของ Cloudflare D1 — กดปุ่ม 🔄 ถ้าต้องการส่งซ้ำระหว่างวัน (ปิดได้ที่ config.yaml → dp.auto_push_once_a_day)' : '';
+  }
+  if (j.status === 'error' && !dpAutoTold) {
+    dpAutoTold = true;
+    await notifyHtml('ส่งข้อมูลขึ้น dp อัตโนมัติไม่สำเร็จ', esc(j.error).replace(/\n/g, '<br>') + '<br><br><span class="sub">แก้ตามข้อความข้างบนแล้วกดปุ่ม "🚀 ส่งขึ้น dp อีกครั้ง" ได้เลย ไม่ต้องปิดโปรแกรม</span>');
+  }
+  if (j.status !== 'running' && j.status !== 'idle' && dpAutoTimer) { clearInterval(dpAutoTimer); dpAutoTimer = null; }
+}
+dpAutoRefresh(); dpAutoTimer = setInterval(dpAutoRefresh, 3000);
+
+// ---------------- 🚀 ส่งขึ้น dp โดยตรง (lot + วันที่ PO) ----------------
+async function dpReady() {
+  const j = await (await fetch('/api/dp/status')).json();
+  if (!j.ok) { await ask('ยังส่งขึ้น dp ไม่ได้', `${esc(j.error)}<br><br><span class="sub">วิธีตั้งค่า (ทำครั้งเดียว): ดูหัวข้อ "🚀 ส่งขึ้น dp" ใน README.md</span>`, 'ตกลง', false); return null; }
+  return j.url;
+}
+$('#xp-push').onclick = async () => {
+  const url = await dpReady(); if (!url) return;
+  const coName = ($('#xp-co') && $('#xp-co').selectedOptions[0]) ? $('#xp-co').selectedOptions[0].textContent : 'ตาม config';
+  const ok = await ask('🚀 ส่ง Lot / วันหมดอายุ ขึ้น dp', `ดึง<b>ทุกล็อตที่มีของ</b>ของบริษัท <b>${esc(coName)}</b> จาก Odoo แล้วส่งเข้า <code>${esc(url)}</code> ทันที — ข้อมูล lot เดิมของบริษัทนั้นใน dp จะถูกแทนที่ทั้งชุด (ไม่แตะ SOH/ค่าที่ทีมตั้ง)<br><span class="sub">ใช้เวลาราว 10–30 วินาที (หลายพันแถว)</span>`, 'ส่งเลย');
+  if (!ok) return;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/dp/push_lots', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({company: XP.co})});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#overlay').style.display = 'none';
+    const cos = Object.entries(j.companies || {}).map(([k, v]) => `${k} ${v.toLocaleString()} แถว`).join(' · ') || 'ไม่มีแถว';
+    $('#status').textContent = `ส่ง lot ขึ้น dp แล้ว ${j.rows} แถว`; dpAutoRefresh();
+    await notify('ส่งขึ้น dp สำเร็จ ✓', `${cos}${j.no_code ? ` (ข้าม ${j.no_code} แถวที่ไม่มีรหัส)` : ''} — เปิดเว็บ dp แล้วกด F5 จะเห็นคอลัมน์ "หมดอายุ (lot)" อัปเดต`);
+  } catch (e) { $('#overlay').style.display = 'none'; await notify('ส่งขึ้น dp ไม่สำเร็จ', e.message); }
+};
+$('#pd-push').onclick = async () => {
+  const url = await dpReady(); if (!url) return;
+  const coName = ($('#pd-co') && $('#pd-co').selectedOptions[0]) ? $('#pd-co').selectedOptions[0].textContent : 'ทุกบริษัท';
+  const scope = (pdYear() === 'all' ? 'ทุกปี' : 'ปี ' + pdYear()) + ' · ' + coName;
+  const ok = await ask('🚀 ส่งวันที่ PO ขึ้น dp', `ดึง PO ค้างรับ <b>${esc(scope)}</b> จาก Odoo แล้วส่งวันที่คาดว่าของเข้า/เลข PO/จำนวน ต่อรหัสสินค้า เข้า <code>${esc(url)}</code> ทันที — อัปเดตเฉพาะคอลัมน์วันที่ PO ใน dp ไม่แตะอย่างอื่น`, 'ส่งเลย');
+  if (!ok) return;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/dp/push_po_dates', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({year: pdYear(), include_ex: pdEx(), company: PD_CO})});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#overlay').style.display = 'none';
+    $('#status').textContent = `ส่งวันที่ PO ขึ้น dp แล้ว ${j.codes} รหัส`; dpAutoRefresh();
+    await notify('ส่งขึ้น dp สำเร็จ ✓', `${j.codes} รหัสสินค้า (จาก ${j.lines} บรรทัด PO) — แก้ ${j.rowsUpdated} แถวใน dp (รหัสที่ไม่มีใน dp จะไม่ถูกนับ) · เปิดเว็บ dp แล้วกด F5`);
+  } catch (e) { $('#overlay').style.display = 'none'; await notify('ส่งขึ้น dp ไม่สำเร็จ', e.message); }
+};
+$('#xp-pushall').onclick = async () => {
+  const url = await dpReady(); if (!url) return;
+  const ok = await ask('🔄 ส่งข้อมูลทั้งหมดขึ้น dp', `ดึงจาก Odoo ใหม่ทั้งชุดแล้วส่งเข้า <code>${esc(url)}</code>:<br>• <b>Master</b> — SOH ทุกที่เก็บ + การใช้ย้อนหลัง 12 เดือน + PO ค้าง (ทุกบริษัท)<br>• <b>lot / วันหมดอายุ</b><br>• <b>วันที่ PO</b><br><span class="sub">ค่าที่ทีมตั้งเองในเว็บ dp (Class, Type, LT, MOQ, Remark) ไม่ถูกแตะ · ใช้เวลาหลายนาที</span>`, 'ส่งเลย');
+  if (!ok) return;
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/dp/push_all', {method: 'POST'});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#overlay').style.display = 'none'; dpAutoRefresh();
+    const per = Object.entries((j.master || {}).companies || {}).map(([k, v]) => `${k} ${Number(v.rows).toLocaleString()} สินค้า`).join(' · ');
+    await notify('ส่งขึ้น dp สำเร็จ ✓', `Master: ${per || '-'}<br>lot ${Number((j.lots || {}).rows || 0).toLocaleString()} แถว · วันที่ PO ${Number((j.po || {}).codes || 0).toLocaleString()} รหัส<br><span class="sub">เปิดเว็บ dp แล้วกด F5</span>`);
+  } catch (e) { $('#overlay').style.display = 'none'; dpAutoRefresh(); await notify('ส่งขึ้น dp ไม่สำเร็จ', e.message); }
+};
+$('#xp-reload').onclick = loadExpiry;
+$('#xp-mail').onclick = expiryMailDialog;
+$('#tab-review').onclick = () => showView('review');
+// ---------------- 🛒 PR รอเปิด (คิวจากเว็บ dp) ----------------
+// เจ้าของสั่ง 18/09/2026 · โมเดล AI คัดของที่ "ขายแน่นอน" ในเว็บ dp → คนส่งเข้าคิว → ที่นี่คนกดเปิด PR ร่างใน Odoo
+// หลักการเดียวกับ approve: บอทไม่กดเองโดยไม่มีคน · และไฟล์ odoo/pr_create.py สร้างได้อย่างเดียว ไม่ approve ต่อ
+let PRQ = {rows: [], groups: []};
+let PRQ_SEEN_ONCE = false;                    // โหลดครั้งแรกไม่ต้องเด้ง "ใหม่" (ของที่ค้างอยู่ก่อนเปิดโปรแกรม)
+const BASE_TITLE = document.title;
+const prqAway = () => ['#view-history', '#view-podates', '#view-expiry'].some(id => $(id).style.display !== 'none');
+// 22/09/2026 — เจ้าของกด "เปิด PR" จากเว็บ dp แล้วบอกว่า "ไม่เห็นเด้งมาหา Auto Approve" ทั้งที่แถวอยู่ในคิว dp แล้ว
+// สาเหตุ: กล่องนี้โหลดเฉพาะตอนเปิดหน้า/สลับแท็บ/กด ⟳ — เปิดโปรแกรมค้างไว้ทั้งวันจะไม่รู้เลยว่ามีของใหม่ → ให้เช็คเองทุก 1 นาที
+// (อ่านคิวจาก dp อย่างเดียว ไม่แตะ Odoo · ไม่เปิด/ไม่ approve อะไรให้ — คนยังต้องกดปุ่มเอง)
+let prqPollTimer = null;
+function prqStartPoll() { clearInterval(prqPollTimer); prqPollTimer = setInterval(() => { if (!prqAway() && $('#modal-bg').style.display !== 'flex') { loadPrQueue(); prqAutoStatus(); } }, 60000); }
+// 22/09/2026 — เจ้าของสั่ง "ให้มันวิ่งลง Odoo เลย": ฝั่ง server (ui/server.py → _prq_auto_loop) เปิดใบ + ส่งขออนุมัติให้เองทุก 1 นาที
+// ที่นี่แค่ "ดู" สถานะ แล้วติ๊กใบที่เพิ่งเปิดในตารางรอ approve ให้พร้อมกด (tickJustMade) — **ไม่ approve ให้**
+let PRQ_AUTO_SEEN = null;
+let PRQ_AUTO_ON = false;   // โหมดเปิดใบอัตโนมัติเปิดอยู่ไหม (จาก /api/prq_auto) — ใช้เลือกข้อความสถานะของแถว 🛒
+async function prqAutoStatus() {
+  let j; try { j = await (await fetch('/api/prq_auto')).json(); } catch { return; }
+  const box = $('#prq-auto'); if (!box) return;
+  if (j.enabled === undefined) { PRQ_AUTO_ON = false; box.innerHTML = 'ℹ️ โปรแกรมที่เปิดอยู่เป็นรุ่นก่อน 22/09/2026 — <b>ปิดแล้วเปิด RUN.bat ใหม่</b> ถึงจะเปิดใบให้เองได้ (ตอนนี้กดปุ่ม 🛒 เปิดใบ เองไปก่อน)'; return; }
+  PRQ_AUTO_ON = !!j.enabled;
+  const names = j.names || [];
+  box.innerHTML = j.enabled
+    ? `🤖 แถวสีฟ้า 🛒 = รายการจากเว็บ dp ที่ยังไม่เป็นใบใน Odoo — <b>ระบบเปิดใบ + ส่งขออนุมัติให้เองทุก ${j.poll_seconds} วิ</b> (ไม่ approve ให้) · รอบล่าสุด ${esc(j.ts || '-')} · เปิดแล้ว ${j.n_ok} · ล้ม ${j.n_fail}${j.status === 'error' ? ` · <span style="color:#b42318">ล้ม: ${esc(j.error || '')}</span>` : ''}${names.length ? ` · ล่าสุด ${esc(names.slice(-3).join(', '))}` : ''} · แถวที่ค้างเกิน 2–3 นาที = เคยลองแล้วไม่ผ่าน (ดูเหตุผลใน dp แท็บคิว) กด 🛒 เปิดใบ เองได้`
+    : `แถวสีฟ้า 🛒 = รายการจากเว็บ dp ที่ยังไม่เป็นใบใน Odoo · การเปิดใบอัตโนมัติ<b>ปิดอยู่</b> (config.yaml → pr_queue.auto_create) — กดปุ่ม 🛒 เปิดใบ เอง`;
+  if (DATA && (PRQ.rows || []).length) render();   // ข้อความสถานะของแถว 🛒 ขึ้นกับโหมดอัตโนมัติ
+  if (PRQ_AUTO_SEEN !== null) {
+    const fresh = names.filter(n => !PRQ_AUTO_SEEN.has(n));
+    if (fresh.length && !prqAway()) { await load(); tickJustMade(fresh); }
+  }
+  PRQ_AUTO_SEEN = new Set(names);
+}
+async function loadPrQueue() {
+  $('#prq-table').innerHTML = '<div class="empty">กำลังโหลดคิวจากเว็บ dp…</div>';
+  let j;
+  try { j = await (await fetch('/api/pr_queue')).json(); if (j.error) throw new Error(j.error); }
+  catch (e) {
+    // 22/09/2026: เดิมกล่องถูกซ่อน (PRQ_N = 0) ข้อความ error จึงไม่มีใครเห็น → ผู้ใช้เข้าใจว่า "ไม่มีอะไรเด้งมา" — ต้องโชว์กล่องพร้อมสาเหตุ
+    PRQ_N = 0; $('#prq-cnt').textContent = 'ต่อเว็บ dp ไม่ได้';
+    const er = $('#prq-err'); er.style.display = ''; er.textContent = `โหลดคิวจากเว็บ dp ไม่สำเร็จ — ${e.message} · เช็ค config.yaml → dp.url / dp.pin แล้วกด ⟳ โหลดใหม่ · ระบบลองใหม่เองทุก 1 นาที`; return;
+  }
+  $('#prq-err').style.display = 'none';
+  const seen = new Set((PRQ.rows || []).map(r => r.id)), fresh = (j.rows || []).filter(r => !seen.has(r.id));
+  PRQ = j;
+  $('#prq-cnt').textContent = j.rows.length ? `🛒 จาก dp ${j.rows.length} รายการ · ${j.ts}` : '';
+  PRQ_N = j.rows.length || 0;
+  if (DATA) render();   // แถว 🛒 อยู่ในตาราง Purchase Request — วาดใหม่ทุกครั้งที่คิวเปลี่ยน
+  document.title = (PRQ_N ? `(${PRQ_N}) ` : '') + BASE_TITLE;
+  if (fresh.length && PRQ_SEEN_ONCE) {   // มีของใหม่โผล่ระหว่างที่เปิดหน้าอยู่ → เด้งบอก (คนยังต้องกดเอง)
+    const b = $('#prq-new'); b.textContent = `🆕 มีรายการใหม่จาก dp ${fresh.length} รายการ`; b.style.display = '';
+    clearTimeout(b._t); b._t = setTimeout(() => b.style.display = 'none', 60000);
+    if (!prqAway()) $('#sec-pr').scrollIntoView({behavior: 'smooth', block: 'start'});
+  }
+  PRQ_SEEN_ONCE = true;
+  if (!j.rows.length) {
+    $('#prq-table').innerHTML = '<div class="empty">ยังไม่มีอะไรในคิว — ไปที่เว็บ dp หน้า “เสนอซื้อ (AI)” เพื่อเลือกของที่จะสั่ง</div>';
+    return;
+  }
+  const head = (j.groups || []).map(g => `<b>${esc(g.company)}</b> ${g.n} รายการ${g.value ? ' · ฿' + Math.round(g.value).toLocaleString('en-US') : ''} → PR 1 ใบ (ส่งขออนุมัติให้เลย)`).join(' &nbsp;|&nbsp; ');
+  $('#prq-table').innerHTML = `<div class="sub" style="padding:8px 16px">${head}</div>
+  <table><thead><tr><th style="width:34px"><input type="checkbox" id="prq-all" checked></th>
+    <th>บริษัท</th><th>รหัส</th><th>สินค้า</th><th class="num">จำนวน</th><th>หน่วย</th><th>เหตุผลที่ AI เสนอ</th><th>ชุด</th><th style="width:40px"></th></tr></thead>
+  <tbody>${j.rows.map(r => `<tr><td><input type="checkbox" class="prq-sel" data-id="${r.id}" checked></td>
+    <td>${esc(r.company)}</td><td><code>${esc(r.code || '')}</code>${r.inv_id ? `<div class="sub">${esc(r.inv_id)}</div>` : ''}</td>
+    <td>${esc(r.name || '')}</td><td class="num">${Number(r.qty || 0).toLocaleString('en-US')}</td><td>${esc(r.uom || '')}</td>
+    <td class="sub">${esc(r.reason || '')}</td><td class="sub">${esc(r.batch || '')}</td>
+    <td><button class="prq-x" data-id="${r.id}" data-name="${esc(r.name || r.code || '')}" title="ยกเลิกรายการนี้ออกจากคิว dp">✖</button></td></tr>`).join('')}</tbody></table>`;
+  $('#prq-all').onchange = e => document.querySelectorAll('.prq-sel').forEach(c => c.checked = e.target.checked);
+  document.querySelectorAll('.prq-x').forEach(b => b.onclick = () => prqCancel([+b.dataset.id], b.dataset.name));
+}
+// ✖ ยกเลิกรายการในคิว (22/09/2026 เจ้าของ: "ไม่มีปุ่มยกเลิกอ่ะ") — ยกเลิกที่ฝั่ง dp (สถานะ cancelled) ไม่แตะ Odoo · ต้องยืนยันก่อน
+async function prqCancel(ids, label) {
+  if (!ids.length) return notify('ยังไม่ได้เลือก', 'ติ๊กรายการที่จะยกเลิกก่อน');
+  const okc = await ask('ยกเลิกออกจากคิว?', `<p>จะยกเลิก <b>${ids.length}</b> รายการ${label ? ` (${esc(label)})` : ''} ออกจากคิวของเว็บ dp — ไม่มีอะไรเกิดขึ้นใน Odoo · รายการที่ยกเลิกจะไม่ถูกเปิดใบให้เอง และดูย้อนได้ที่ dp แท็บคิว (สถานะ "ยกเลิก")</p>`, 'ยกเลิกรายการ');
+  if (!okc) return;
+  let j;
+  try { j = await (await fetch('/api/prq_cancel', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({ids})})).json(); }
+  catch (e) { return notify('ไม่สำเร็จ', String(e)); }
+  if (j.error) return notify('ยกเลิกไม่สำเร็จ', j.error);
+  $('#status').textContent = `ยกเลิกในคิว dp แล้ว ${ids.length} รายการ`;
+  await loadPrQueue();
+}
+function prqSelected() { return [...document.querySelectorAll('.qsel')].filter(c => c.checked).map(c => +c.dataset.id); }
+function prqResultHtml(j) {
+  const head = j.dry_run
+    ? '<b>โหมดตรวจก่อน — ยังไม่มีอะไรถูกเขียนลง Odoo</b>'
+    : `<b>เปิดใบขอซื้อแล้ว</b> สำเร็จ ${j.created} รายการ${j.failed ? ` · ไม่สำเร็จ ${j.failed}` : ''}${j.reported ? ` · แจ้งกลับเว็บ dp แล้ว ${j.reported} แถว` : ''}`;
+  const rows = (j.batches || []).map(b => {
+    if (!b.ok) {
+      const detail = (b.unmatched || []).length
+        ? `<ul class="mini-list">${b.unmatched.map(u => `<li>#${u.id} — ref_old_id: <code>${esc(u.code || '-')}</code> · default_code: <code>${esc(u.inv_id || '-')}</code></li>`).join('')}</ul>`
+        : '';
+      return `<div class="res err">${esc(b.company || '-')} — ${esc(b.error || 'ไม่สำเร็จ')}${detail}</div>`;
+    }
+    const un = (b.unmatched || []).length;
+    const who = b.dry_run ? `จะเปิด PR 1 ใบ · ${b.lines} บรรทัด` : `${esc(b.pr_name || '')} (${esc(b.state || '?')}) · ส่ง ${b.lines} บรรทัด · Odoo นับได้ ${b.lines_odoo === undefined ? '? (รุ่นเก่า — รีสตาร์ท RUN.bat)' : b.lines_odoo} บรรทัด`;
+    const sd = b.submit_detail ? `<div class="sub">${b.submitted ? '✓ ' : '⚠ '}${esc(b.submit_detail)}</div>` : '';
+    const dg = b.line_diag ? `<div class="sub" style="opacity:.8">ฟิลด์บรรทัดบนใบ: ${esc(b.line_diag)}</div>` : '';
+    const lc = b.location ? `<div class="sub" style="opacity:.8">${b.location.startsWith('⚠') ? '' : '📍 '}${esc(b.location)}</div>` : '';   // 22/09: Delivery Location ที่เติมให้บรรทัด (ปุ่มส่งขออนุมัติของ Odoo นับเฉพาะบรรทัดที่มี)
+    const dt = b.detail ? `<div class="sub" style="opacity:.8">📋 ${esc(b.detail)}</div>` : '';   // 23/09: Urgency/Impact/Target date/Note ที่คนกรอกในเว็บ dp แล้วบอทใส่ให้บนใบ
+    return `<div class="res ok">${esc(b.company)} — ${who}${un ? ` · <span class="warn">จับคู่สินค้าไม่ได้ ${un} รายการ: ${esc((b.unmatched || []).map(u => u.code).join(', ')).slice(0, 120)}</span>` : ''}${b.note ? ' ' + esc(b.note) : ''}${sd}${lc}${dt}${dg}</div>`;
+  }).join('');
+  return `<div>${head}</div><div style="margin-top:8px">${rows}</div>`;
+}
+async function prqRun(idsIn) {
+  const ids = Array.isArray(idsIn) ? idsIn : prqSelected();
+  if (!ids.length) return notify('ยังไม่ได้เลือก', 'ติ๊กรายการที่จะเปิดใบขอซื้ออย่างน้อย 1 รายการ');
+  const dry = $('#prq-dry').checked;
+  const okGo = await ask(dry ? 'ตรวจก่อนเปิดใบขอซื้อ' : 'เปิดใบขอซื้อจริงใน Odoo',
+    dry ? `จะคำนวณค่าทั้งหมดของ ${ids.length} รายการให้ดู <b>โดยไม่เขียนอะไรลง Odoo</b>`
+        : `จะสร้างใบขอซื้อใน Odoo จาก ${ids.length} รายการ แล้ว<b>กด “ส่งขออนุมัติ” ต่อให้เลย</b><br>
+           <span class="sub">ใบจะไม่ค้างเป็นร่าง และมาโผล่ในตาราง Purchase Request ข้างล่างนี้ ·
+           “ส่งขออนุมัติ” ไม่ใช่การอนุมัติ — ยังต้องมีคนกด Approve ตามปกติ</span>`,
+    dry ? 'ตรวจเลย' : 'เปิดใบ + ส่งขออนุมัติ');
+  if (!okGo) return;
+  $('#overlay').style.display = 'flex';
+  let j;
+  try { j = await (await fetch('/api/pr_create', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ids, dry_run: dry, submit: true})})).json(); }
+  catch (e) { $('#overlay').style.display = 'none'; return notify('ไม่สำเร็จ', e.message); }
+  $('#overlay').style.display = 'none';
+  if (j.error) return notify('ไม่สำเร็จ', j.error);
+  await ask(dry ? 'ผลการตรวจ' : 'ผลการเปิดใบขอซื้อ', prqResultHtml(j), 'ตกลง', false);
+  if (dry) return;
+  await loadPrQueue(); await load();   // รีเฟรชทั้งคิวและตารางรอ approve — ใบใหม่ควรมาโผล่เอง
+  // เจ้าของเป็นทั้งคนเปิดใบและคน approve (19/09/2026) → ติ๊กใบที่เพิ่งเปิดไว้ให้เลย
+  // จะได้กด "✔ Approve Selected" ทีเดียวจบ **แต่ยังต้องเป็นคนกดเอง** (กฎเหล็กข้อ 1 ไม่เปลี่ยน)
+  tickJustMade((j.batches || []).filter(b => b.ok && b.pr_name).map(b => b.pr_name));
+}
+
+/**
+ * ติ๊ก checkbox ของใบที่เพิ่งเปิดในตาราง Purchase Request + เลื่อนจอไปให้เห็น
+ * ไม่ approve ให้ — แค่เลือกไว้รอคนกด · ใบที่ยังไม่ขึ้นในตาราง/ยังไม่พร้อม จะบอกเหตุผลตรงๆ ไม่เงียบ
+ */
+function tickJustMade(names) {
+  if (!names.length) return;
+  const ticked = [], notReady = [], missing = [];
+  for (const nm of names) {
+    const d = (DATA.pr || []).find(x => x.name === nm);
+    if (!d) { missing.push(nm); continue; }
+    const box = document.querySelector(`.sel[data-kind="pr"][data-id="${d.id}"]`);
+    if (!box) { notReady.push(nm); continue; }
+    box.checked = true;
+    box.closest('tr').classList.add('just-made');
+    ticked.push(nm);
+  }
+  updateSel();
+  if (ticked.length) {
+    document.querySelector('#sec-pr').scrollIntoView({behavior: 'smooth', block: 'start'});
+    notifyHtml('ติ๊กใบใหม่ไว้ให้แล้ว',
+      `${ticked.map(n => `<b>${esc(n)}</b>`).join(', ')} ถูกเลือกไว้ในตาราง Purchase Request แล้ว<br>
+       <span class="sub">ตรวจรายการอีกรอบแล้วกด <b>✔ Approve Selected</b> ด้านล่างได้เลย — ระบบไม่ approve ให้เอง</span>` +
+      (notReady.length ? `<br><span class="sub">⚠ ${esc(notReady.join(', '))} ขึ้นในตารางแล้วแต่ยังกดไม่ได้ (ยังไม่ถึงคิวของคุณ)</span>` : '') +
+      (missing.length ? `<br><span class="sub">⚠ ${esc(missing.join(', '))} ยังไม่ขึ้นในตาราง — อาจไปรอที่ approver คนอื่น หรือส่งขออนุมัติไม่ผ่าน (ดูผลด้านบน)</span>` : ''));
+    return;
+  }
+  notifyHtml('เปิดใบแล้ว แต่ยังกด Approve ที่นี่ไม่ได้',
+    `${esc(names.join(', '))} — ${notReady.length ? 'ใบขึ้นในตารางแล้วแต่ยังไม่ถึงคิวของคุณ' : 'ใบยังไม่ขึ้นในตารางรอ approve'}<br>
+     <span class="sub">เป็นไปได้ 2 อย่าง: ใบไปรอที่ approver คนอื่นตามแผนกของใบนั้น หรือ “ส่งขออนุมัติ” ไม่ผ่าน (ใบยังเป็นร่าง — ดูบรรทัดผลด้านบน) · กด ⟳ โหลดใหม่ อีกครั้งได้</span>`);
+}
+async function prqFields() {
+  $('#overlay').style.display = 'flex';
+  let j;
+  try { j = await (await fetch('/api/pr_fields')).json(); }
+  catch (e) { $('#overlay').style.display = 'none'; return notify('ไม่สำเร็จ', e.message); }
+  $('#overlay').style.display = 'none';
+  if (j.error) return notify('อ่านโครงสร้างไม่ได้', j.error);
+  const li = (ks, labels) => ks.length ? ks.map(k => `<div>• <code>${esc(k)}</code> ${esc(labels[k] || '')}</div>`).join('') : '<div class="sub">— ไม่มี —</div>';
+  await ask('โครงสร้างใบขอซื้อในระบบจริง',
+    `<div>ฟิลด์บรรทัดบนหัวใบ: <code>${esc(j.line_field || '(หาไม่เจอ)')}</code></div>
+     <div style="margin-top:8px"><b>หัวใบที่บังคับกรอก</b></div>${li(j.pr_required, j.pr_labels)}
+     <div style="margin-top:8px"><b>บรรทัดที่บังคับกรอก</b></div>${li(j.line_required, j.line_labels)}`, 'ตกลง', false);
+}
+async function prqButtons() {
+  $('#overlay').style.display = 'flex';
+  let j;
+  try { j = await (await fetch('/api/pr_buttons')).json(); }
+  catch (e) { $('#overlay').style.display = 'none'; return notify('ไม่สำเร็จ', e.message); }
+  $('#overlay').style.display = 'none';
+  if (j.error) return notify('อ่านปุ่มไม่ได้', j.error);
+  const rows = (j.buttons || []).map(b => `<div style="margin-bottom:6px">
+    • <code>${esc(b.name)}</code>${b.forbidden ? ' <span class="warn">⛔ อยู่ใน FORBIDDEN แล้ว</span>' : ''}
+    <div class="sub">ป้าย: "${esc(b.string || '(ไม่มี)')}" · โชว์ตอน: ${esc(b.states)}</div></div>`).join('');
+  await ask('ปุ่มที่มีจริงตอนใบยังเป็นร่าง (draft)',
+    `<div class="sub" style="margin-bottom:10px">อ่านอย่างเดียว — ยังไม่เรียกอะไรทั้งนั้น ใช้หาว่าปุ่ม "ส่งขออนุมัติ" ชื่อเมธอดจริงว่าอะไร
+     ก่อนจะทำให้กดครั้งเดียวจบ (สร้าง PR + ส่งขออนุมัติเลย) — ส่งภาพนี้ให้ Claude ดูเพื่อยืนยันว่าตัวไหนคือปุ่มส่งขออนุมัติ</div>
+     ${rows || '<div class="sub">ไม่เจอปุ่มเลย — ลองแคปหน้าจอ Odoo ตอนเปิดใบร่างแทน</div>'}`,
+    'ตกลง', false);
+}
+$('#prq-go').onclick = () => prqRun();
+$('#prq-cancel').onclick = () => prqCancel(prqSelected(), '');
+$('#prq-fields').onclick = prqFields;
+$('#prq-buttons').onclick = prqButtons;
+
+$('#tab-history').onclick = () => showView('history');
+$('#tab-podates').onclick = () => showView('podates');
+$('#tab-expiry').onclick = () => showView('expiry');
+$('#h-apply').onclick = loadHistory;
+$('#h-xlsx').onclick = () => exportHistory('xlsx');
+$('#h-csv').onclick = () => exportHistory('csv');
+$('#h-print').onclick = () => window.open('/history/print?' + hQuery() + '&autoprint=1', '_blank');
+$('#h-folder').onclick = () => fetch('/api/history/open_folder', {method: 'POST'});
+$('#refresh').onclick = () => $('#view-history').style.display !== 'none' ? loadHistory()
+  : $('#view-podates').style.display !== 'none' ? loadPoDates()
+  : $('#view-expiry').style.display !== 'none' ? loadExpiry()
+  : (loadPrQueue(), load());
+$('#approve').onclick = approve;
+$('#quit').onclick = async () => { if (await ask('ปิดโปรแกรม?', '', 'ปิด')) { await fetch('/api/quit', {method: 'POST'}); document.body.innerHTML = '<div class="empty">ปิดแล้ว — ปิดหน้าต่างนี้ได้เลย</div>'; } };
+$('#sel-all').onclick = () => { document.querySelectorAll('.sel').forEach(c => c.checked = true); document.querySelectorAll('#all-po,#all-pr,#all-so').forEach(c => c.checked = true); updateSel(); };
+$('#sel-none').onclick = () => { document.querySelectorAll('.sel,#all-po,#all-pr,#all-so').forEach(c => c.checked = false); updateSel(); };
+for (const k of ['po', 'pr', 'so']) $(`#all-${k}`).onchange = e => { document.querySelectorAll(`.sel[data-kind=${k}]`).forEach(c => c.checked = e.target.checked); updateSel(); };
+
+(async () => {
+  const m = await (await fetch('/api/meta')).json(); META = m;
+  $('#who').textContent = `${m.user} (uid ${m.uid}) · ${m.odoo_url}`;
+  $('#dry').checked = m.dry_run_default;
+  load();
+  // คิว PR รอเปิดอยู่ในหน้านี้แล้ว (19/09/2026) — โหลดทันทีเพื่อให้กล่องโผล่เองถ้ามีของรอ · 22/09/2026 เช็คซ้ำเองทุก 1 นาที (ดู prqStartPoll)
+  loadPrQueue(); prqAutoStatus(); prqStartPoll();
+})();
+</script>
+</body>
+</html>

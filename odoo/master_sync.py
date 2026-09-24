@@ -1,0 +1,414 @@
+"""
+odoo/master_sync.py — ดึง "ข้อมูล Master" จาก Odoo แล้วส่งขึ้นเว็บ dp โดยตรง (แทนการอัปโหลดไฟล์ Excel รายวัน)
+
+ทำไมถึงทำแบบนี้ได้: 17 ก.ย. 2569 รัน `discover_master_from_odoo.py` กับ Odoo จริงแล้วยืนยันว่า
+ตัวเลขในไฟล์ Master ที่ทีมใช้อยู่ ดึงมาจาก Odoo ได้ครบ — ที่สำคัญคือ **"การใช้ต่อเดือน"**:
+
+    นิยามที่ถูกคือ "ของที่ออกไปหาลูกค้า" = stock.move.line ที่ location_dest_id.usage = 'customer'
+    (เทียบ 24 SKU × 13 เดือนกับไฟล์ Master จริง: มัธยฐานอัตราส่วน 1.0000 · ตรงเป๊ะรายเดือน 289/312 ช่อง = 92.6%
+     ส่วนนิยาม "ออกจาก internal ทั้งหมด" เพี้ยนขึ้นเพราะรวมการตัดจ่าย/ปรับสต็อก · "โอนคลัง→สาขา" เพี้ยน 10 เท่า)
+
+**สิ่งที่ Odoo ไม่มี และห้ามส่งไปทับของทีม**: Class (A/B/C/M/AR) ไม่มีใน Odoo เลย · MOQ ที่มีคือ
+`product.supplierinfo.min_qty` ซึ่งเป็น 0/1 แทบทั้งหมด ไม่ใช่ของที่ทีมตั้ง · Type (EKW/TLH/Both/ยาควบคุม),
+Remark, ACTIVE/INACTIVE ก็เป็นของทีม → endpoint ฝั่ง dp (`/api/import/odoo-master`) จึงแตะเฉพาะคอลัมน์ที่ Odoo
+เป็นเจ้าของ ส่วน LT ใช้ `supplierinfo.delay` เป็น**ค่าตั้งต้นของสินค้าใหม่เท่านั้น** (ตรงกับไฟล์ Master 11/12 ตัว
+ที่มีข้อมูล แต่ครึ่งหนึ่งของ SKU ไม่มีผู้ขายผูกไว้ จึงเชื่อทั้งหมดไม่ได้)
+
+**รหัสสินค้าซ้ำข้ามบริษัทจริง** (IN000000034 = Dexamethasone ที่ Aesthetic Answer แต่เป็น Individual Single
+Lashes ที่ Claire) → ทุกอย่างในไฟล์นี้แยกตามบริษัทเสมอ ห้ามรวมรหัสข้ามบริษัทเด็ดขาด
+
+ทั้งหมด read-only ต่อ Odoo (search_read / read / read_group เท่านั้น)
+"""
+from __future__ import annotations
+
+import asyncio
+import re
+from datetime import datetime, timedelta, timezone
+from typing import Callable
+
+from .dp_sync import DpSyncError, _client
+
+TH = timezone(timedelta(hours=7))
+MASTER_CHUNK = 120        # แถวต่อ request เข้า dp (D1 จำกัด bound parameter ต่อ statement)
+DEFAULT_MONTHS = 12       # จำนวนเดือนที่ปิดแล้วที่ส่งให้ dp (dp ใช้ avgWindow 12 เดือนเป็นค่าเริ่มต้น)
+
+# Odoo company id → ชื่อบริษัทใน dp (คอลัมน์ items.company) · ชื่อพวกนี้โผล่ในแถบเลือกบริษัทของหน้าเว็บ
+DP_COMPANY = {1: "SLC", 2: "Claire", 3: "AAS", 4: "InterLab", 9: "Lumie"}
+
+
+def dp_company_name(company_id: int, odoo_name: str = "") -> str:
+    """ชื่อที่ dp ใช้ — ถ้าเจอบริษัทใหม่ที่ยังไม่ได้ map ให้ใช้คำแรกของชื่อใน Odoo กัน key ชนกัน"""
+    if company_id in DP_COMPANY:
+        return DP_COMPANY[company_id]
+    return (odoo_name or f"CO{company_id}").split()[0][:12] or f"CO{company_id}"
+
+
+def bucket_of(complete_name: str) -> str:
+    """
+    location หนึ่งแห่ง → ช่อง SOH ของ dp · กฎนี้เจ้าของยืนยันเองเมื่อ 17 ก.ย. 2569 จากรายชื่อ location จริง
+      ชื่อขึ้นต้น EKW  → คลัง (soh_ekw)        เช่น EKW-CNI, EKW-WHS, EKW/Stock
+      TLH-PHM         → ห้องยา (soh_phm)
+      ชื่อขึ้นต้น TLH  → โรงพยาบาล (soh_tlh)   เช่น TLH-OPD, TLH-IPD
+      ที่เหลือ         → สาขา (soh_branch)     เช่น CPK-CNI, CLP-CNI, 1BK-CNI
+    ถ้ามีสาขาใหม่เพิ่มใน Odoo จะตกมาเป็น "สาขา" อัตโนมัติ ไม่ต้องแก้โค้ด
+    """
+    n = (complete_name or "").upper()
+    tail = n.split("/")[-1]                      # complete_name อาจเป็น "EKW-CNI/PRO"
+    head = n.split("/")[0]
+    if "TLH-PHM" in n:
+        return "soh_phm"
+    if head.startswith("EKW") or tail.startswith("EKW"):
+        return "soh_ekw"
+    if head.startswith("TLH") or tail.startswith("TLH"):
+        return "soh_tlh"
+    return "soh_branch"
+
+
+def closed_months(n: int = DEFAULT_MONTHS) -> list[str]:
+    """n เดือนที่ปิดแล้ว เรียงเก่า→ใหม่ (ไม่รวมเดือนปัจจุบันที่ยังไม่จบ) เช่น ['2025-10', …, '2026-08']"""
+    today = datetime.now(TH)
+    y, m = today.year, today.month
+    out = []
+    for _ in range(n):
+        m -= 1
+        if m == 0:
+            m, y = 12, y - 1
+        out.append(f"{y:04d}-{m:02d}")
+    return list(reversed(out))
+
+
+def _utc_range(ym: str) -> tuple[str, str]:
+    """'2026-01' → ช่วง UTC ที่ตรงกับเดือนนั้นตามเวลาไทย (Odoo เก็บ datetime เป็น UTC)"""
+    y, m = int(ym[:4]), int(ym[5:7])
+    a = datetime(y, m, 1, tzinfo=TH)
+    b = datetime(y + (m == 12), (m % 12) + 1, 1, tzinfo=TH)
+    f = lambda d: d.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return f(a), f(b)
+
+
+# 23/09/2026 — เจ้าของ: "ชื่อมันยังไม่ขึ้นเลย มันต้องขึ้นเป็น Needle Microfine (Size: 33G, Length: 4 mm)"
+#   product.product.`name` ของ Odoo = ชื่อ template ล้วน ("Needle Microfine") ไม่มีค่า variant (Size/Length)
+#   ค่า variant อยู่ใน `display_name` = "[IN000001955] [FM2-80-F02001-04] Needle Microfine (Size: 33G, Length: 4 mm)"
+#   (ระบบนี้ใส่ทั้ง default_code และ ref_old_id ใน [] นำหน้า) → ตัด [...] ที่นำหน้าออกให้เหลือชื่อ + variant
+#   ⚠ ชื่อที่มาจากไฟล์ Excel เดิม (seed) มี variant อยู่แล้ว จึงเคยเข้าใจผิดว่าข้อมูลครบ — ของที่บอทส่งไม่ครบ
+_LEAD_CODES = re.compile(r"^(\s*\[[^\]]*\]\s*)+")
+
+
+def full_product_name(p: dict) -> str:
+    """ชื่อเต็มสำหรับ dp: display_name ตัด [รหัส] นำหน้าออก · ถ้า display_name ว่าง/สั้นกว่า name ให้ใช้ name"""
+    name = (p.get("name") or "").strip()
+    dn = (p.get("display_name") or "").strip()
+    if dn:
+        stripped = _LEAD_CODES.sub("", dn).strip()
+        if stripped and len(stripped) >= len(name):
+            return stripped
+    return name
+
+
+def _gid(v):
+    """ค่า many2one ที่ read_group คืนมา ([id, name] หรือ False) → id"""
+    return v[0] if isinstance(v, (list, tuple)) and v else None
+
+
+async def _read_chunked(rpc, model: str, ids: list[int], fields: list[str], size: int = 400) -> list[dict]:
+    out: list[dict] = []
+    for i in range(0, len(ids), size):
+        out.extend(await rpc.read(model, ids[i:i + size], fields))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
+#  ต้นทุนต่อหน่วย (21 ก.ย. 2569) — เจ้าของ: "รายการ SKU ใส่ต้นทุนต่อหน่วยลงไปด้วยได้ไหม ใน Odoo น่าจะมี"
+#  ตรวจ backup 6 ก.ย.: SKU ที่ใช้งานอยู่ **275/1,246 (SLC) และ 68/150 (Lumie) ไม่มีต้นทุน** เพราะ Odoo `standard_price` = 0
+#  ลำดับที่ใช้ (บอกที่มาใน cost_src เสมอ — กฎที่มาที่ไป):
+#     std    = product.standard_price  (ช่อง Cost บนฟอร์มสินค้า ต่อบริษัท)
+#     avg    = product.avg_cost        (ต้นทุนเฉลี่ยจาก stock valuation)
+#     po     = purchase.order.line ล่าสุดที่ยืนยันแล้ว: price_subtotal ÷ product_uom_qty = ต่อ 1 หน่วยสินค้า (ไม่รวม VAT
+#              และไม่ขึ้นกับหน่วยซื้อ เช่น ซื้อเป็นกล่องแต่ระบบนับเป็นชิ้น) ← ของจริงที่จ่ายล่าสุด
+#     vendor = product.supplierinfo.price เฉพาะเมื่อหน่วยของผู้ขายตรงกับหน่วยสินค้า (ไม่งั้นราคาต่อกล่องจะกลายเป็นต่อชิ้น)
+#  read-only ทั้งหมด · ล้มส่วนไหนก็ข้ามส่วนนั้น ไม่ให้ Master ทั้งรอบล้ม
+# ---------------------------------------------------------------------------------------------
+async def fetch_last_po_cost(rpc, pids: list[int], company_id: int, say) -> dict[int, dict]:
+    """คืน {pid: {unit, date, ref}} จากบรรทัด PO ล่าสุด (state purchase/done) ต่อสินค้า — หน่วย = หน่วยสินค้า"""
+    out: dict[int, dict] = {}
+    if not pids:
+        return out
+    try:
+        lines: list[dict] = []
+        for i in range(0, len(pids), 500):
+            lines.extend(await rpc.search_read(
+                "purchase.order.line",
+                [["product_id", "in", pids[i:i + 500]], ["state", "in", ["purchase", "done"]],
+                 ["company_id", "=", company_id], ["product_uom_qty", ">", 0]],
+                ["product_id", "price_subtotal", "product_uom_qty", "order_id"], limit=20000, order="id desc"))
+        first: dict[int, dict] = {}
+        for l in lines:                                   # id desc → บรรทัดแรกที่เจอ = ล่าสุด
+            pid = _gid(l.get("product_id"))
+            if pid and pid not in first and (l.get("product_uom_qty") or 0) > 0:
+                first[pid] = l
+        oids = sorted({_gid(l.get("order_id")) for l in first.values() if _gid(l.get("order_id"))})
+        odate: dict[int, str] = {}
+        oname: dict[int, str] = {}
+        for o in await _read_chunked(rpc, "purchase.order", oids, ["date_order", "name"]):
+            odate[o["id"]] = (o.get("date_order") or "")[:10]
+            oname[o["id"]] = o.get("name") or ""
+        for pid, l in first.items():
+            unit = round(float(l["price_subtotal"]) / float(l["product_uom_qty"]), 4)
+            if unit > 0:
+                oid = _gid(l.get("order_id"))
+                out[pid] = {"unit": unit, "date": odate.get(oid) or None, "ref": oname.get(oid) or None}
+        say(f"ต้นทุนจาก PO ล่าสุด {len(out):,} สินค้า (จาก {len(lines):,} บรรทัด)")
+    except Exception as e:  # noqa: BLE001
+        say(f"อ่านราคาจาก PO ไม่ได้ (ข้ามไป): {str(e)[:120]}")
+    return out
+
+
+def pick_cost(p: dict, po: dict | None, vprice: tuple | None) -> tuple[float, str]:
+    """เลือกต้นทุนตามลำดับ std → avg → po → vendor · คืน (cost, cost_src) · ไม่มีเลย = (0, '')"""
+    std = float(p.get("standard_price") or 0)
+    if std > 0:
+        return std, "std"
+    avg = float(p.get("avg_cost") or 0)
+    if avg > 0:
+        return round(avg, 4), "avg"
+    if po and (po.get("unit") or 0) > 0:
+        return po["unit"], "po"
+    if vprice and vprice[0] > 0 and (not vprice[1] or vprice[1] == (p.get("uom_name") or "")):
+        return vprice[0], "vendor"
+    return 0, ""
+
+
+async def fetch_company_master(rpc, company_id: int, months: list[str],
+                               progress: Callable[[str], None] | None = None) -> list[dict]:
+    """
+    ดึง Master ของบริษัทเดียว — สลับ rpc.company_ids เป็นบริษัทนั้นชั่วคราว แล้ว **คืนค่าเดิมเสมอ** (try/finally)
+
+    ⚠️ บั๊ก 21/09/2026: เดิมตั้ง `rpc.company_ids = [company_id]` แล้วไม่คืน · rpc ตัวนี้ใช้ร่วมกับหน้ารอ Approve
+       หลัง auto-push ขึ้น dp ตอนเปิดโปรแกรม rpc จึงค้างอยู่ที่บริษัทสุดท้าย (Lumie House) →
+       หน้ารอ Approve เห็นแค่เอกสาร Lumie และกด Approve PR บริษัทอื่นแล้วโดน
+       "purchase.request.read: Due to security restrictions … multi-company issue"
+    """
+    prev = list(getattr(rpc, "company_ids", None) or [])
+    rpc.company_ids = [company_id]        # กัน context หลุดไปเห็นของบริษัทอื่น
+    try:
+        return await _fetch_company_master(rpc, company_id, months, progress)
+    finally:
+        rpc.company_ids = prev
+
+
+async def _fetch_company_master(rpc, company_id: int, months: list[str],
+                                progress: Callable[[str], None] | None = None) -> list[dict]:
+    """
+    ดึงข้อมูล Master ของบริษัทเดียวจาก Odoo → list ของแถวที่พร้อมส่งเข้า dp
+    แต่ละแถว: {code, inv_id, name, uom, supplier, cost, soh_ekw, soh_branch, soh_tlh, soh_phm,
+               po_out_ekw, po_out_tlh, usage:[…ตาม months], whs_guess, lt_guess}
+    """
+    say = progress or (lambda _m: None)
+    # (rpc.company_ids ถูกตั้งเป็น [company_id] โดย fetch_company_master แล้ว — ห้ามตั้งเองในนี้)
+
+    # ---------- 1) location → ช่อง SOH ----------
+    locs = await rpc.search_read("stock.location",
+                                 [["usage", "=", "internal"], ["company_id", "=", company_id]],
+                                 ["complete_name"], limit=5000, order="id asc")
+    buckets: dict[str, list[int]] = {"soh_ekw": [], "soh_branch": [], "soh_tlh": [], "soh_phm": []}
+    for l in locs:
+        buckets[bucket_of(l.get("complete_name") or "")].append(l["id"])
+    say(f"location {len(locs)} แห่ง (คลัง {len(buckets['soh_ekw'])} · สาขา {len(buckets['soh_branch'])} · รพ. {len(buckets['soh_tlh'])} · ห้องยา {len(buckets['soh_phm'])})")
+
+    # ---------- 2) SOH ต่อช่อง (stock.quant = Inventory › Report › Stock on hand) ----------
+    # 23/09/2026 — เจ้าของ: "ใน Odoo Available แค่ 2 แต่โปรแกรมโชว์ 6 ควรโชว์แค่ Available" (Motiva Ergonomix: On hand 6 · Reserved 4 · Available 2)
+    #   เดิมส่ง `quantity` = On Hand (รวมของที่ถูกจองไว้ในใบเบิก/ใบส่งที่ยังไม่เสร็จ) → ตัวเลข "เหลือ" สูงกว่าของที่หยิบได้จริง
+    #   ใหม่: soh_* = quantity − reserved_quantity = **Available** ตามที่หน้า Stock on hand ของ Odoo โชว์ (ไม่ต่ำกว่า 0 ต่อสินค้า)
+    #   และส่ง `reserved` (Σ reserved_quantity ทุกที่เก็บ) แยกไป ให้ dp โชว์ "จองแล้ว" ไว้เทียบกลับเป็น On hand ได้ (ที่มาที่ไป)
+    soh: dict[int, dict[str, float]] = {}
+    reserved: dict[int, float] = {}
+    for key, loc_ids in buckets.items():
+        if not loc_ids:
+            continue
+        try:
+            g = await rpc.read_group("stock.quant", [["location_id", "in", loc_ids], ["quantity", "!=", 0]],
+                                     ["quantity", "reserved_quantity"], ["product_id"])
+        except Exception as e:  # noqa: BLE001 — โมดูลไม่มี reserved_quantity → ถอยไป On hand แบบเดิม (บอกใน log)
+            say(f"อ่าน reserved_quantity ไม่ได้ ({str(e)[:80]}) — ใช้ On hand แทน Available")
+            g = await rpc.read_group("stock.quant", [["location_id", "in", loc_ids], ["quantity", "!=", 0]],
+                                     ["quantity"], ["product_id"])
+        for row in g:
+            pid = _gid(row.get("product_id"))
+            if pid:
+                q = row.get("quantity") or 0
+                rsv = row.get("reserved_quantity") or 0
+                soh.setdefault(pid, {})[key] = max(0.0, q - rsv)
+                if rsv:
+                    reserved[pid] = reserved.get(pid, 0) + rsv
+    say(f"SOH (Available = On hand − จอง) {len(soh):,} สินค้า · มีของถูกจอง {len(reserved):,} สินค้า")
+
+    # ---------- 3) การใช้ต่อเดือน = ของที่ออกไปหาลูกค้า · แยกตาม "ที่เบิกออก" (สาขา) ด้วย ----------
+    # 21 ก.ย. 2569 เจ้าของขอ "ดู demand จากการเบิกของแต่ละสาขา" → group เพิ่มด้วย location_id (ต้นทางของ move)
+    # move ที่ปลายทางเป็นลูกค้า ต้นทางคือ location ของสาขาที่ให้บริการ (CLP-CNI, 1BK-HCN, …) จึงได้รายสาขาโดยไม่ต้องดึงเพิ่ม
+    # ยอดรวมต่อสินค้า = Σ ทุก location → ตัวเลข "การใช้" เดิม**ต้องไม่เปลี่ยน**เลย (เทสต์คุมไว้)
+    loc_name = {l["id"]: (l.get("complete_name") or f"LOC-{l['id']}") for l in locs}
+    usage: dict[int, dict[str, float]] = {}
+    by_loc: dict[int, dict[str, dict[str, float]]] = {}     # pid → loc_name → {ym: qty}
+    for ym in months:
+        a, b = _utc_range(ym)
+        g = await rpc.read_group("stock.move.line",
+                                 [["state", "=", "done"], ["location_dest_id.usage", "=", "customer"],
+                                  ["date", ">=", a], ["date", "<", b], ["company_id", "=", company_id]],
+                                 ["qty_done"], ["product_id", "location_id"])
+        n_pid = set()
+        for row in g:
+            pid = _gid(row.get("product_id"))
+            if not pid:
+                continue
+            q = row.get("qty_done") or 0
+            n_pid.add(pid)
+            u = usage.setdefault(pid, {})
+            u[ym] = u.get(ym, 0) + q
+            lid = _gid(row.get("location_id"))
+            lname = loc_name.get(lid) or (row.get("location_id")[1] if isinstance(row.get("location_id"), (list, tuple)) and len(row["location_id"]) > 1 else f"LOC-{lid}")
+            bl = by_loc.setdefault(pid, {}).setdefault(lname, {})
+            bl[ym] = bl.get(ym, 0) + q
+        say(f"การใช้ {ym}: {len(n_pid):,} สินค้า ({len(g):,} สินค้า×สาขา)")
+
+    # ---------- 4) PO ค้างรับ (จำนวนที่สั่งแล้วแต่ของยังไม่เข้า) ----------
+    po_out: dict[int, float] = {}
+    try:
+        g = await rpc.read_group("purchase.order.line",
+                                 [["state", "in", ["purchase", "done"]], ["company_id", "=", company_id]],
+                                 ["product_qty", "qty_received"], ["product_id"])
+        for row in g:
+            pid = _gid(row.get("product_id"))
+            if pid:
+                left = (row.get("product_qty") or 0) - (row.get("qty_received") or 0)
+                if left > 0:
+                    po_out[pid] = left
+    except Exception as e:  # noqa: BLE001 — ไม่มี PO ก็ยังส่ง SOH/การใช้ได้ ไม่ต้องล้มทั้งรอบ
+        say(f"อ่าน PO ค้างรับไม่ได้ (ข้ามไป): {e}")
+    say(f"PO ค้างรับ {len(po_out):,} สินค้า")
+
+    # ---------- 5) รายละเอียดสินค้า ----------
+    pids = sorted(set(soh) | set(usage) | set(po_out))
+    if not pids:
+        return []
+    # standard_price = "Cost" บนฟอร์มสินค้า (ต่อบริษัท) · avg_cost = ต้นทุนเฉลี่ยจาก stock valuation (มีในระบบนี้ — ตรวจ discovery 17 ก.ย.)
+    # ถ้าอ่าน avg_cost ไม่ได้ (โมดูลเปลี่ยน) ถอยไปอ่านแค่ standard_price — ห้ามให้ Master ทั้งรอบล้มเพราะต้นทุน
+    try:
+        prods = await _read_chunked(rpc, "product.product", pids,
+                                    ["ref_old_id", "default_code", "name", "display_name", "uom_name", "standard_price", "avg_cost"])
+    except Exception as e:  # noqa: BLE001
+        say(f"อ่าน avg_cost ไม่ได้ ({str(e)[:80]}) — ใช้ standard_price อย่างเดียว")
+        prods = await _read_chunked(rpc, "product.product", pids,
+                                    ["ref_old_id", "default_code", "name", "display_name", "uom_name", "standard_price"])
+    say(f"อ่านรายละเอียดสินค้า {len(prods):,} รายการ")
+    po_cost = await fetch_last_po_cost(rpc, pids, company_id, say)
+
+    # LT + ผู้ขาย (ใช้เป็นค่าตั้งต้นของสินค้าใหม่เท่านั้น)
+    lt_of: dict[int, int] = {}
+    vendor_of: dict[int, str] = {}
+    vprice_of: dict[int, float] = {}          # ราคาในรายการผู้ขาย (ใช้เป็นต้นทุนสำรองลำดับสุดท้าย — ต้องหน่วยเดียวกับสินค้า)
+    try:
+        si = await rpc.search_read("product.supplierinfo",
+                                   [["product_id", "in", pids], ["company_id", "in", [company_id, False]]],
+                                   ["product_id", "partner_id", "delay", "sequence", "price", "product_uom"], limit=20000, order="sequence asc, id asc")
+        for s in si:
+            pid = _gid(s.get("product_id"))
+            if pid and pid not in lt_of:            # แถวแรก = ผู้ขายลำดับแรก
+                if s.get("delay"):
+                    lt_of[pid] = int(s["delay"])
+                if s.get("partner_id"):
+                    vendor_of[pid] = s["partner_id"][1]
+                if (s.get("price") or 0) > 0:
+                    vprice_of[pid] = (float(s["price"]), s.get("product_uom")[1] if isinstance(s.get("product_uom"), (list, tuple)) else "")
+    except Exception as e:  # noqa: BLE001
+        say(f"อ่านผู้ขาย/LT ไม่ได้ (ข้ามไป): {e}")
+
+    rows = []
+    for p in prods:
+        pid = p["id"]
+        code = (p.get("ref_old_id") or "").strip() or (p.get("default_code") or "").strip()
+        if not code:
+            continue                                  # ไม่มีรหัสเลย = จับคู่กับ dp ไม่ได้ ข้ามไป
+        s = soh.get(pid, {})
+        ekw, tlh = s.get("soh_ekw", 0), s.get("soh_tlh", 0)
+        cost, cost_src = pick_cost(p, po_cost.get(pid), vprice_of.get(pid))
+        rows.append({
+            "code": code,
+            "inv_id": (p.get("default_code") or "").strip(),
+            "name": full_product_name(p),          # 23/09/2026: ชื่อ + variant (Size/Length/Volume) จาก display_name
+            "uom": p.get("uom_name") or "",
+            "supplier": vendor_of.get(pid, ""),
+            "cost": cost, "cost_src": cost_src,
+            # ต้นทุนจาก PO ล่าสุด + วันที่ (เก็บแยกเสมอ ให้หน้าเว็บโชว์ "ซื้อล่าสุดเท่าไร" ได้ แม้ cost หลักจะมาจาก Odoo)
+            "cost_po": (po_cost.get(pid) or {}).get("unit"), "cost_po_date": (po_cost.get(pid) or {}).get("date"),
+            "cost_po_ref": (po_cost.get(pid) or {}).get("ref"),
+            "soh_ekw": ekw, "soh_branch": s.get("soh_branch", 0),
+            "soh_tlh": tlh, "soh_phm": s.get("soh_phm", 0),
+            "reserved": round(reserved.get(pid, 0), 3),   # 23/09/2026: ของที่ถูกจองไว้ (On hand = Σ soh_* + reserved)
+            # dp เก็บ PO ค้างแยก EKW/TLH แต่ Odoo ให้มาเป็นก้อนเดียวต่อสินค้า → ลงช่อง EKW ช่องเดียว
+            # (หน้าเว็บบวก 2 ช่องอยู่แล้ว ตัวเลขรวมจึงถูก) ไม่ได้แยกเพราะ PO ไม่ได้ผูกกับคลังปลายทางใน Odoo
+            "po_out_ekw": po_out.get(pid, 0), "po_out_tlh": 0,
+            "usage": [round(usage.get(pid, {}).get(ym, 0), 3) for ym in months],
+            # การเบิกรายสาขา (location ต้นทางของ move ที่ไปหาลูกค้า) — เก็บเฉพาะสาขาที่มียอด · ลำดับเดือนเดียวกับ usage
+            "branches": {ln: [round(m.get(ym, 0), 3) for ym in months]
+                         for ln, m in sorted(by_loc.get(pid, {}).items()) if any(m.values())},
+            # ใช้เฉพาะตอน INSERT สินค้าใหม่ที่ dp ยังไม่รู้จัก — ของเดิมไม่ถูกแตะ
+            "whs_guess": "Both" if (ekw > 0 and tlh > 0) else ("TLH" if tlh > 0 and ekw == 0 else "EKW"),
+            "lt_guess": lt_of.get(pid),
+        })
+    return rows
+
+
+async def fetch_master(rpc, company_ids: list[int] | None = None, months_back: int = DEFAULT_MONTHS,
+                       progress: Callable[[str], None] | None = None) -> dict:
+    """
+    ดึง Master ของทุกบริษัทที่ระบุ (ไม่ระบุ = ทุกบริษัทใน Odoo)
+    คืน {"months": [...], "companies": {dp_name: {"company_id": id, "rows": [...]}}}
+    """
+    say = progress or (lambda _m: None)
+    comps = await rpc.search_read("res.company", [], ["name"], limit=100, order="id asc")
+    if company_ids:
+        comps = [c for c in comps if c["id"] in company_ids]
+    months = closed_months(months_back)
+    out: dict = {"months": months, "companies": {}}
+    for c in comps:
+        name = dp_company_name(c["id"], c.get("name"))
+        say(f"[{name}] เริ่มดึงจาก Odoo …")
+        rows = await fetch_company_master(rpc, c["id"], months, progress=lambda m, n=name: say(f"[{n}] {m}"))
+        out["companies"][name] = {"company_id": c["id"], "odoo_name": c.get("name"), "rows": rows}
+        say(f"[{name}] ได้ {len(rows):,} สินค้า")
+    return out
+
+
+def push_master(data: dict, cfg: dict, note: str = "Auto_Approve_Odoo",
+                progress: Callable[[str], None] | None = None) -> dict:
+    """
+    ส่งผลจาก fetch_master() เข้า dp — แยกส่งทีละบริษัท, ก้อนแรก replace=True (ล้างตัวเลขฝั่ง Odoo ให้เป็น 0 ก่อน
+    สินค้าที่ Odoo ไม่ส่งมา = ไม่มีของ/ไม่มีการใช้จริง) · คืนสรุปต่อบริษัท
+    """
+    say = progress or (lambda _m: None)
+    cl = _client(cfg)
+    months = data["months"]
+    started = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    out = {"companies": {}, "rows": 0, "url": cl.url, "auth": cl.mode, "months": len(months)}
+    for name, blk in data["companies"].items():
+        rows = blk["rows"]
+        if not rows:
+            say(f"{name}: ไม่มีข้อมูล ข้าม")
+            continue
+        upd = ins = 0
+        untouched = None
+        for i in range(0, len(rows), MASTER_CHUNK):
+            chunk = rows[i:i + MASTER_CHUNK]
+            res = cl.post("/api/import/odoo-master", {
+                "company": name, "months": months, "rows": chunk,
+                "replace": i == 0, "final": i + MASTER_CHUNK >= len(rows),
+                "startedAt": started, "totals": {"rows": len(rows)}, "note": note}, timeout=120)
+            upd += int(res.get("updated") or 0)
+            ins += int(res.get("inserted") or 0)
+            if res.get("untouched") is not None:
+                untouched = res["untouched"]
+            say(f"{name}: ส่งแล้ว {min(len(rows), i + MASTER_CHUNK):,}/{len(rows):,}")
+        out["companies"][name] = {"rows": len(rows), "updated": upd, "inserted": ins, "untouched": untouched}
+        out["rows"] += len(rows)
+    out["auth"] = cl.mode
+    return out

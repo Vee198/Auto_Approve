@@ -1,0 +1,36 @@
+--- /mnt/user-data/uploads/Auto_Approve_Odoo/ui/server.py	2026-09-23 15:56:19.746929674 +0700
++++ ui/server.py	2026-09-23 17:04:23.312168406 +0700
+@@ -804,6 +804,25 @@
+         else:
+             print("[dp] price_sync ปิดอยู่ (config.yaml → price_sync.enabled)")
+ 
++        # --- 🖼 รูปสินค้าจาก Odoo → กล่องรูปในหน้า SKU ของ dp (เพิ่ม 23 ก.ย. 2569) ---
++        # เฉพาะ SKU ที่ dp ยังไม่มีรูป (ถาม dp ก่อน) · จำกัด max_per_run ต่อรอบ · ล้มแล้วไม่กระทบชุดอื่น
++        icfg = state["config"].get("image_sync") or {}
++        if icfg.get("enabled", True):
++            st.update(step="images", ts=_now_hm())
++            try:
++                from odoo.image_sync import sync_images
++                async with lock:
++                    st["images"] = await sync_images(state["session"].rpc, state["config"], note,
++                                                     progress=lambda m: print(f"[dp/images] {m}"), icfg=icfg)
++                print(f"[dp] รูปสินค้า: เขียนลง dp {st['images'].get('written', 0):,} แถว · "
++                      + " · ".join(f"{k} ขาด {v.get('missing', 0):,} ได้ {v.get('fetched', 0):,}" if 'error' not in v else f"{k} ล้ม: {v['error'][:80]}"
++                                   for k, v in (st["images"] or {}).get("companies", {}).items()))
++            except Exception as e:                        # noqa: BLE001
++                st["images_error"] = str(e)
++                print(f"[dp] ! ส่งรูปสินค้าไม่สำเร็จ: {e} — ส่วนอื่นส่งขึ้นไปเรียบร้อยแล้ว")
++        else:
++            print("[dp] image_sync ปิดอยู่ (config.yaml → image_sync.enabled)")
++
+         # --- ประวัติ PR/PO รายใบ สำหรับแท็บ "🤝 ผู้ขาย" ของ dp (เพิ่ม 18 ก.ย. 2569) ---
+         # ชุดนี้ "มีก็ดี ไม่มีก็ยังใช้งาน dp ได้" จึงไม่ให้ error ที่นี่ทำให้ 3 ชุดแรกดูเหมือนล้มไปด้วย
+         vcfg = state["config"].get("vendor_sync") or {}
+@@ -934,6 +953,7 @@
+                 print(f"[prq] {b.get('company')}: เปิด {b.get('pr_name')} แล้ว (ส่ง {b.get('lines')} บรรทัด · Odoo นับได้ {b.get('lines_odoo')}) "
+                       f"{'· ส่งขออนุมัติแล้ว' if b.get('submitted') else '· ยังเป็นร่าง — ส่งขออนุมัติไม่ผ่าน: ' + str(b.get('submit_detail') or '')} → รอเจ้าของกด Approve"
+                       f"{' · ' + str(b.get('location')) if b.get('location') else ''}"
++                      f"{' · 📋 ' + str(b.get('detail')) if b.get('detail') else ''}"
+                       f"{' · ฟิลด์บรรทัด: ' + str(b.get('line_diag')) if b.get('line_diag') else ''}")
+             else:
+                 print(f"[prq] ! {b.get('company')}: เปิดไม่สำเร็จ — {b.get('error')}")

@@ -1,0 +1,1025 @@
+"""
+Review UI server (FastAPI) — หน้าเดียว: ดูรายการ → ติ๊ก → Approve Selected
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+from datetime import datetime
+from html import escape
+import json
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+
+HERE = Path(__file__).parent
+
+
+def _now_hm() -> str:
+    """เวลาบนเครื่องเจ้าของ (ไทยอยู่แล้ว) แบบ HH:MM — ใช้โชว์ว่า sync ล่าสุดเมื่อไร"""
+    return datetime.now().strftime("%H:%M")
+
+
+def build_app(state: dict) -> FastAPI:
+    """
+    state = {
+      "session": OdooSession, "collector": Collector, "executor_factory": callable(dry_run)->Executor,
+      "config": dict, "quit_event": asyncio.Event
+    }
+    """
+    app = FastAPI(title="Auto Approve Odoo")
+    lock = asyncio.Lock()   # กันกด approve ซ้อนกัน
+    cache = {"docs": {}, "summary": None}   # docs: {(model,id): doc}  summary: อีเมลสรุปล่าสุดที่ยังไม่ส่ง
+
+    @app.get("/", response_class=HTMLResponse)
+    async def index():
+        return (HERE / "index.html").read_text(encoding="utf-8")
+
+    @app.get("/api/meta")
+    async def meta():
+        s = state["session"]
+        m = state["config"].get("mail", {})
+        return {"user": s.user_name, "uid": s.uid, "odoo_url": s.odoo_url, "companies": state["config"].get("companies", []),
+                "dry_run_default": bool(state["config"].get("dry_run", False)),
+                "mail": {"summary_to": m.get("summary", {}).get("to", []), "summary_cc": m.get("summary", {}).get("cc", []),
+                         "summary_enabled": bool(m.get("summary", {}).get("enabled", True)),
+                         "ask_to": m.get("ask", {}).get("to", []), "ask_templates": m.get("ask", {}).get("templates", []),
+                         "my_email": s.user_email}}
+
+    @app.get("/api/pending")
+    async def pending():
+        async with lock:
+            try:
+                data = await state["collector"].collect()
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        cache["docs"] = {(d["model"], d["id"]): d for k in ("po", "pr") for d in data[k]}
+        return data
+
+    @app.post("/api/approve")
+    async def approve(req: Request):
+        body = await req.json()
+        items = body.get("items") or []
+        dry_run = bool(body.get("dry_run", False))
+        if not items:
+            return JSONResponse({"error": "ไม่มีรายการที่เลือก"}, status_code=400)
+        async with lock:
+            ex = state["executor_factory"](dry_run)
+            results = await ex.approve_many(items)
+        out = {"results": results, "dry_run": dry_run, "summary": None}
+        hist = state.get("history")
+        if hist and not dry_run:
+            run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
+            hist.append([hist.make_record(r, cache["docs"].get((r["model"], int(r["id"])), {}),
+                                          state["session"].user_name, run_id) for r in results])
+        mailer = state.get("mailer")
+        mcfg = state["config"].get("mail", {}).get("summary", {})
+        if mailer and not dry_run and mcfg.get("enabled", True) and any(r.get("ok") for r in results):
+            summ = mailer.build_summary(results, cache["docs"])
+            cache["summary"] = summ
+            out["summary"] = {"subject": summ["subject"], "html": summ["html"], "stats": summ["stats"],
+                              "to": mcfg.get("to", []), "cc": mcfg.get("cc", [])}
+        return out
+
+    @app.post("/api/reject")
+    async def reject(req: Request):
+        """ตีกลับใบเดียวพร้อมเหตุผล (คนกดยืนยันในหน้า UI ก่อนเสมอ)  body: {model, id, reason, dry_run}
+
+        เหตุผล**บังคับกรอก** (เจ้าของสั่ง 19/09/2026) — Odoo ไม่บังคับ แต่ถ้าไม่กรอก คนที่ถูกตีกลับจะไม่รู้ว่าต้องแก้อะไร
+        ทำทีละใบโดยตั้งใจ ไม่มีโหมดตีกลับหลายใบรวดเดียว — เหตุผลต้องตรงกับเนื้องานของแต่ละใบ และกดผิดใบเสียหายกว่า approve
+        """
+        body = await req.json()
+        model = str(body.get("model") or "")
+        reason = str(body.get("reason") or "").strip()
+        dry_run = bool(body.get("dry_run", False))
+        try:
+            rec_id = int(body.get("id"))
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "ไม่มีเลขที่เอกสาร"}, status_code=400)
+        if model not in ("purchase.order", "purchase.request"):
+            return JSONResponse({"error": f"ยังไม่รองรับการตีกลับของ {model}"}, status_code=400)
+        if not reason:
+            return JSONResponse({"error": "กรุณากรอกเหตุผลที่ตีกลับ"}, status_code=400)
+        async with lock:
+            ex = state["executor_factory"](dry_run)
+            results = await ex.reject_many([{"model": model, "id": rec_id, "reason": reason}])
+        res = results[0]
+        out = {"result": res, "dry_run": dry_run, "posted": None, "post_error": ""}
+        if dry_run or not res.get("ok"):
+            return out
+        # ตีกลับสำเร็จแล้ว → โพสต์เหตุผลลง chatter ให้คนขอเห็น (Odoo ส่งอีเมลแจ้งเอง)
+        # ล้มตรงนี้ไม่ทำให้การตีกลับเป็นโมฆะ — ใบถูกตีกลับใน Odoo ไปแล้ว จึงรายงานแยกเป็น post_error
+        mailer = state.get("mailer")
+        if mailer:
+            to = state["config"].get("mail", {}).get("ask", {}).get("to", [])
+            try:
+                out["posted"] = await mailer.post_reject(model, rec_id, reason, to)
+            except Exception as e:  # noqa: BLE001
+                out["post_error"] = str(e)
+        hist = state.get("history")
+        if hist:
+            run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
+            hist.append([hist.make_record(res, cache["docs"].get((model, rec_id), {}),
+                                          state["session"].user_name, run_id)])
+        return out
+
+    @app.post("/api/mail/summary")
+    async def mail_summary(req: Request):
+        """ส่งอีเมลสรุปล่าสุด — คนกดยืนยันในหน้า UI ก่อนเสมอ  body: {to_self: bool}"""
+        body = await req.json()
+        mailer = state.get("mailer")
+        summ = cache.get("summary")
+        if not mailer or not summ:
+            return JSONResponse({"error": "ไม่มีอีเมลสรุปที่รอส่ง"}, status_code=400)
+        mcfg = state["config"].get("mail", {}).get("summary", {})
+        if body.get("to_self"):
+            to, cc = [state["session"].user_email], []
+        else:
+            to, cc = list(mcfg.get("to", [])), list(mcfg.get("cc", []))
+        if not to:
+            return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
+        async with lock:
+            try:
+                res = await mailer.send_mail(summ["subject"], summ["html"], to, cc)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        if not body.get("to_self"):
+            cache["summary"] = None
+        return {"ok": True, "to": to, "cc": cc, **res}
+
+    @app.get("/api/daily")
+    async def daily(req: Request):
+        """พรีวิวสรุปรายวัน (จากประวัติ) — ?date=YYYY-MM-DD (default วันนี้)"""
+        hist, mailer = state.get("history"), state.get("mailer")
+        if not hist or not mailer:
+            return JSONResponse({"error": "ประวัติ/mailer ไม่พร้อม"}, status_code=400)
+        day = req.query_params.get("date") or datetime.now().strftime("%Y-%m-%d")
+        recs = hist.load(date_from=day, date_to=day)
+        summ = mailer.build_daily(recs, day, state["session"].user_name)
+        mcfg = state["config"].get("mail", {}).get("summary", {})
+        return {**summ, "date": day, "to": mcfg.get("to", []), "cc": mcfg.get("cc", [])}
+
+    @app.post("/api/mail/daily")
+    async def mail_daily(req: Request):
+        """ส่งสรุปรายวัน — คนกดยืนยันในหน้า UI ก่อนเสมอ  body: {date, to_self}"""
+        body = await req.json()
+        hist, mailer = state.get("history"), state.get("mailer")
+        if not hist or not mailer:
+            return JSONResponse({"error": "ประวัติ/mailer ไม่พร้อม"}, status_code=400)
+        day = body.get("date") or datetime.now().strftime("%Y-%m-%d")
+        summ = mailer.build_daily(hist.load(date_from=day, date_to=day), day, state["session"].user_name)
+        mcfg = state["config"].get("mail", {}).get("summary", {})
+        if body.get("to_self"):
+            to, cc = [state["session"].user_email], []
+        else:
+            to, cc = list(mcfg.get("to", [])), list(mcfg.get("cc", []))
+        if not to:
+            return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
+        async with lock:
+            try:
+                res = await mailer.send_mail(summ["subject"], summ["html"], to, cc)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {"ok": True, "to": to, "cc": cc, **res}
+
+    @app.post("/api/ask")
+    async def ask(req: Request):
+        """โพสต์คำถามลง chatter ของใบนั้น + tag ทีม Demand Planning  body: {model, id, text}"""
+        body = await req.json()
+        mailer = state.get("mailer")
+        text = (body.get("text") or "").strip()
+        if not mailer:
+            return JSONResponse({"error": "mailer ไม่พร้อม"}, status_code=400)
+        if not text:
+            return JSONResponse({"error": "กรุณาพิมพ์คำถาม"}, status_code=400)
+        to = state["config"].get("mail", {}).get("ask", {}).get("to", [])
+        if not to:
+            return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.ask.to)"}, status_code=400)
+        async with lock:
+            try:
+                res = await mailer.ask(body["model"], int(body["id"]), text, to)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {"ok": True, "to": to, **res}
+
+    # ------------------------------------------------------------ history
+    def _filters(q) -> dict:
+        return {"company": q.get("company") or None, "kind": q.get("kind") or None, "result": q.get("result") or None,
+                "date_from": q.get("from") or None, "date_to": q.get("to") or None}
+
+    @app.get("/api/history")
+    async def history(req: Request):
+        hist = state.get("history")
+        if not hist:
+            return {"records": [], "summary": [], "companies": []}
+        recs = hist.load(**_filters(req.query_params))
+        companies = sorted({r.get("company") for r in hist.load() if r.get("company")})
+        return {"records": recs, "summary": hist.summarize(recs), "companies": companies,
+                "export_dir": str(hist.export_dir)}
+
+    @app.post("/api/history/export")
+    async def history_export(req: Request):
+        body = await req.json()
+        hist = state.get("history")
+        recs = hist.load(**_filters(body.get("filters") or {}))
+        if not recs:
+            return JSONResponse({"error": "ไม่มีรายการตามเงื่อนไขที่เลือก"}, status_code=400)
+        try:
+            path = hist.export_xlsx(recs) if body.get("format") == "xlsx" else hist.export_csv(recs)
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"error": str(e)}, status_code=500)
+        return {"ok": True, "path": str(path), "count": len(recs)}
+
+    @app.post("/api/history/open_folder")
+    async def open_folder():
+        hist = state.get("history")
+        hist.export_dir.mkdir(parents=True, exist_ok=True)
+        if sys.platform == "win32":
+            os.startfile(str(hist.export_dir))  # noqa: S606
+        return {"ok": True, "path": str(hist.export_dir)}
+
+    @app.get("/history/print", response_class=HTMLResponse)
+    async def history_print(req: Request):
+        """หน้าสำหรับพิมพ์ / Save as PDF จาก browser"""
+        hist = state.get("history")
+        recs = hist.load(**_filters(req.query_params))
+        summ = hist.summarize(recs)
+        fmt = lambda x: f"{float(x or 0):,.2f}"  # noqa: E731
+
+        def _items(r):
+            return "; ".join("%s ×%g" % (l.get("product"), l.get("qty") or 0) for l in (r.get("lines") or []))
+        rows = "".join(
+            f"<tr><td>{escape(r['ts'].replace('T', ' '))}</td><td>{escape(r.get('company', ''))}</td><td>{r.get('kind', '')}</td>"
+            f"<td>{escape(r.get('name', ''))}</td><td>{escape(r.get('partner') or '')}</td><td>{escape(r.get('owner') or '')}</td>"
+            f"<td class='n'>{fmt(r['amount']) if r.get('amount') is not None else ''}</td>"
+            f"<td>{escape(_items(r))}</td>"
+            f"<td>{r.get('result', '')}</td></tr>" for r in recs)
+        srows = "".join(f"<tr><td>{escape(s['company'])}</td><td class='n'>{s['po']}</td><td class='n'>{fmt(s['po_amount'])}</td>"
+                        f"<td class='n'>{s['pr']}</td><td class='n'>{s['failed']}</td></tr>" for s in summ)
+        f = _filters(req.query_params)
+        cond = ", ".join(f"{k}={v}" for k, v in f.items() if v) or "ทั้งหมด"
+        return f"""<!doctype html><html lang="th"><head><meta charset="utf-8"><title>ประวัติการ approve</title>
+<style>body{{font-family:'Segoe UI',Tahoma,sans-serif;font-size:11px;margin:20px}} h1{{font-size:16px;margin:0 0 4px}}
+table{{border-collapse:collapse;width:100%;margin:8px 0 16px}} th,td{{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}}
+th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#666}} @media print{{button{{display:none}}}}</style></head><body>
+<button onclick="window.print()">🖨 พิมพ์ / Save as PDF</button>
+<h1>Auto Approve Odoo — ประวัติการ approve PO/PR</h1>
+<div class="sub">เงื่อนไข: {escape(cond)} | สร้างเมื่อ {datetime.now():%d/%m/%Y %H:%M} | ผู้กด: {escape(state['session'].user_name)}</div>
+<h3>สรุปต่อบริษัท</h3><table><tr><th>บริษัท</th><th>PO (ใบ)</th><th>ยอด PO (฿)</th><th>PR (ใบ)</th><th>ไม่สำเร็จ/ข้าม</th></tr>{srows}</table>
+<h3>รายละเอียด ({len(recs)} ใบ)</h3><table><tr><th>เวลา</th><th>บริษัท</th><th>ประเภท</th><th>เลขที่</th><th>Vendor / ผู้ขอ</th><th>Buyer / แผนก</th><th>ยอด (฿)</th><th>รายการ</th><th>ผล</th></tr>{rows}</table>
+<script>if(location.search.includes('autoprint=1'))setTimeout(()=>window.print(),400)</script></body></html>"""
+
+    # ------------------------------------------------------------ dashboard (Cloudflare Pages)
+    @app.post("/api/dashboard/publish")
+    async def dashboard_publish(req: Request):
+        """build dashboard/dist/index.html จากประวัติ แล้ว deploy ขึ้น Cloudflare Pages (ถ้าตั้ง .env ไว้)  body: {deploy: bool}"""
+        body = await req.json()
+        hist = state.get("history")
+        if not hist:
+            return JSONResponse({"error": "ประวัติไม่พร้อม"}, status_code=400)
+        try:
+            from dashboard.build import build
+            out = build(hist.load(), state["config"])
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"error": f"build ไม่สำเร็จ: {e}"}, status_code=500)
+        res = {"ok": True, "path": str(out), "records": len(hist.load()), "url": None,
+               "users": [u.get("user") for u in (state["config"].get("dashboard", {}).get("users") or [])]}
+        if body.get("deploy", True):
+            try:
+                from dashboard.deploy_cf import deploy
+                res["url"] = await asyncio.to_thread(deploy)
+            except Exception as e:  # noqa: BLE001
+                res["deploy_error"] = str(e)
+        return res
+
+    @app.post("/api/quit")
+    async def quit_():
+        state["quit_event"].set()
+        return {"ok": True}
+
+    # ------------------------------------------------------------ PO ค้างรับ / export วันที่ PO ให้ Demand Planning Dashboard (dp)
+    def _year(v) -> int | None:
+        """แปลงค่า year ที่รับจากหน้า UI → int หรือ None (= ทุกปี)  ค่าว่าง/'all'/แปลงไม่ได้ = ปีปัจจุบัน/ทุกปี
+        default = ปีปัจจุบัน (เจ้าของขอ 3 ก.ย. 2569: ไม่อยากให้ PO เก่าค้างจากปีก่อนๆ โผล่มาทำทีมตกใจ)"""
+        from odoo.po_dates import current_year
+        if v is None or v == "":
+            return current_year()
+        if str(v).lower() in ("all", "ทั้งหมด", "0"):
+            return None
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return current_year()
+
+    def _flag(v) -> bool:
+        """ค่า true/false ที่ส่งมาจากหน้า UI (query string หรือ JSON)"""
+        return str(v).strip().lower() in ("1", "true", "yes", "on")
+
+    def _companies(v) -> list[int] | None:
+        """
+        บริษัทที่จะแสดงในแท็บ "PO ค้างรับ" → list ของ company id หรือ None (= ทุกบริษัท)
+        ไม่ส่งค่ามา = ใช้ค่าเริ่มต้นจาก config.yaml → po_dates.companies (ปัจจุบัน [1] = เฉพาะ Aesthetic Answer
+        เพราะเจ้าของบอกว่า Lumie House ไม่เกี่ยวกับทีม Demand Planning) · ส่ง "all" = ทุกบริษัท
+        """
+        if v is None or v == "":
+            cfg = (state["config"].get("po_dates") or {}).get("companies")
+            return [int(c) for c in cfg] if cfg else None
+        if str(v).strip().lower() in ("all", "ทั้งหมด", "0"):
+            return None
+        try:
+            return [int(c) for c in (v if isinstance(v, list) else str(v).split(","))]
+        except (TypeError, ValueError):
+            return None
+
+    @app.get("/api/po_dates")
+    async def po_dates_list(req: Request):
+        """รายละเอียด PO ที่ยังค้างรับของจริงจาก Odoo ทีละบรรทัด (read-only ล้วน) — ใช้แสดงในแท็บ "📦 PO ค้างรับ"
+        ?year=2026 (ค่าเริ่มต้น = ปีปัจจุบัน) · ?year=all = ทุกปี · ?include_ex=1 = รวมรหัส EX (ค่าใช้จ่าย) ด้วย"""
+        from odoo.po_dates import companies_in, fetch_outstanding_po_lines, filter_companies, filter_ex
+        year = _year(req.query_params.get("year"))
+        include_ex = _flag(req.query_params.get("include_ex"))
+        company_ids = _companies(req.query_params.get("company"))
+        async with lock:
+            try:
+                all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        in_co, hidden_company = filter_companies(all_rows, company_ids)
+        rows, hidden_ex = filter_ex(in_co, include_ex)
+        return {"rows": rows, "year": year, "include_ex": include_ex, "hidden_ex": hidden_ex,
+                "company": company_ids, "hidden_company": hidden_company,
+                "companies": companies_in(all_rows)}   # ให้หน้า UI สร้าง dropdown บริษัทเองจากข้อมูลจริง
+
+    @app.post("/api/export_po_dates")
+    async def export_po_dates(req: Request):
+        """ดึงวันที่ PO ที่ยังค้างส่งจริงจาก Odoo (read-only ล้วน) → เขียนไฟล์ exports\\po_dates_*.csv
+        ให้ลากเข้าเว็บ dp (เมนู "อัปเดตข้อมูล" ช่อง "③ อัปเดตวันที่ PO จาก Odoo") — ใช้ session ที่ login อยู่แล้ว
+        body: {year} (ค่าเริ่มต้น = ปีปัจจุบัน, "all" = ทุกปี)"""
+        from odoo.po_dates import build_po_dates_export
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        year = _year(body.get("year"))
+        include_ex = _flag(body.get("include_ex"))
+        company_ids = _companies(body.get("company"))
+        async with lock:
+            try:
+                res = await build_po_dates_export(state["session"].rpc, HERE.parent / "exports", year, include_ex, company_ids)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {**res, "year": year}
+
+    @app.get("/api/po_dates_summary")
+    async def po_dates_summary(req: Request):
+        """พรีวิวอีเมลสรุป "PO ค้างรับ" (ดึงสดจาก Odoo) — ใช้ก่อนกด "ส่งอีเมล" ในแท็บ "📦 PO ค้างรับ"  ?year=…"""
+        from odoo.po_dates import fetch_outstanding_po_lines, filter_companies, filter_ex
+        mailer = state.get("mailer")
+        if not mailer:
+            return JSONResponse({"error": "mailer ไม่พร้อม"}, status_code=400)
+        year = _year(req.query_params.get("year"))
+        include_ex = _flag(req.query_params.get("include_ex"))
+        company_ids = _companies(req.query_params.get("company"))
+        async with lock:
+            try:
+                all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        in_co, _hc = filter_companies(all_rows, company_ids)
+        rows, _hidden = filter_ex(in_co, include_ex)
+        summ = mailer.build_po_dates_summary(rows, year)
+        mcfg = state["config"].get("mail", {}).get("summary", {})
+        return {**summ, "year": year, "to": mcfg.get("to", []), "cc": mcfg.get("cc", [])}
+
+    @app.post("/api/mail/po_dates")
+    async def mail_po_dates(req: Request):
+        """ส่งอีเมลสรุป "PO ค้างรับ" — คนกดยืนยันในหน้า UI ก่อนเสมอ (ดึงสดจาก Odoo ตอนกดส่งอีกที กันข้อมูลเก่าค้าง)
+        body: {to_self, year}"""
+        from odoo.po_dates import fetch_outstanding_po_lines, filter_companies, filter_ex
+        body = await req.json()
+        mailer = state.get("mailer")
+        if not mailer:
+            return JSONResponse({"error": "mailer ไม่พร้อม"}, status_code=400)
+        year = _year(body.get("year"))
+        include_ex = _flag(body.get("include_ex"))
+        company_ids = _companies(body.get("company"))
+        mcfg = state["config"].get("mail", {}).get("summary", {})
+        if body.get("to_self"):
+            to, cc = [state["session"].user_email], []
+        else:
+            to, cc = list(mcfg.get("to", [])), list(mcfg.get("cc", []))
+        if not to:
+            return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
+        async with lock:
+            try:
+                all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
+                in_co, _hc = filter_companies(all_rows, company_ids)
+                rows, _hidden = filter_ex(in_co, include_ex)
+                summ = mailer.build_po_dates_summary(rows, year)
+                res = await mailer.send_mail(summ["subject"], summ["html"], to, cc)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {"ok": True, "to": to, "cc": cc, "year": year, **res}
+
+    # ------------------------------------------------------------ ⏳ วันหมดอายุ (stock.quant + stock.lot.expiration_date) — read-only ล้วน
+    def _expiry_cfg() -> dict:
+        """ค่าตั้งจาก config.yaml → expiry: {companies, warn_days, watch_days} (ไม่มี = ค่าเริ่มต้นใน odoo/expiry.py)"""
+        from odoo.expiry import DEFAULT_WARN_DAYS, DEFAULT_WATCH_DAYS
+        cfg = state["config"].get("expiry") or {}
+        try:
+            warn = int(cfg.get("warn_days", DEFAULT_WARN_DAYS))
+        except (TypeError, ValueError):
+            warn = DEFAULT_WARN_DAYS
+        try:
+            watch = int(cfg.get("watch_days", DEFAULT_WATCH_DAYS))
+        except (TypeError, ValueError):
+            watch = DEFAULT_WATCH_DAYS
+        cos = cfg.get("companies")
+        return {"companies": [int(c) for c in cos] if cos else None, "warn_days": warn, "watch_days": max(watch, warn)}
+
+    def _expiry_companies(v) -> list[int] | None:
+        """บริษัทที่จะแสดงในแท็บวันหมดอายุ — ไม่ส่งมา = config.yaml → expiry.companies · "all" = ทุกบริษัท"""
+        if v is None or v == "":
+            return _expiry_cfg()["companies"]
+        if str(v).strip().lower() in ("all", "ทั้งหมด", "0"):
+            return None
+        try:
+            return [int(c) for c in (v if isinstance(v, list) else str(v).split(","))]
+        except (TypeError, ValueError):
+            return None
+
+    def _expiry_filters(src) -> dict:
+        """ตัวกรองที่หน้า UI ส่งมา (query string หรือ JSON body) → {horizon, location, q, company}"""
+        return {"horizon": (src.get("horizon") or "watch"), "location": src.get("location") or None,
+                "q": src.get("q") or None, "company": _expiry_companies(src.get("company"))}
+
+    async def _expiry_fetch(filters: dict, apply_horizon: bool = True) -> tuple[list[dict], dict]:
+        """ดึงสดจาก Odoo แล้วกรองบริษัท (+ ตัวกรองอื่นถ้า apply_horizon) — คืน (แถว, meta) · ต้องเรียกใต้ lock"""
+        from odoo.expiry import companies_in, fetch_expiry_rows, filter_companies, filter_rows, locations_in
+        cfg = _expiry_cfg()
+        all_rows = await fetch_expiry_rows(state["session"].rpc, cfg["warn_days"], cfg["watch_days"])
+        in_co, hidden_co = filter_companies(all_rows, filters["company"])
+        rows = filter_rows(in_co, filters["horizon"], filters["location"], filters["q"]) if apply_horizon else in_co
+        meta = {"warn_days": cfg["warn_days"], "watch_days": cfg["watch_days"], "company": filters["company"],
+                "hidden_company": hidden_co, "companies": companies_in(all_rows), "locations": locations_in(in_co),
+                "total_in_company": len(in_co)}
+        return rows, meta
+
+    def _expiry_scope(filters: dict, meta: dict) -> str:
+        """ข้อความบอกขอบเขตที่เลือก ใช้ในหัวอีเมล/ไฟล์ export"""
+        hz = {"expired": "หมดอายุแล้ว", "soon": f"หมดอายุแล้ว + ≤{meta['warn_days']} วัน",
+              "watch": f"หมดอายุแล้ว + ≤{meta['watch_days']} วัน", "all": "ทุกล็อต"}.get(filters["horizon"], filters["horizon"])
+        bits = [hz]
+        if filters["location"]:
+            bits.append(filters["location"])
+        if filters["q"]:
+            bits.append(f'ค้นหา "{filters["q"]}"')
+        return " · ".join(bits)
+
+    @app.get("/api/expiry")
+    async def expiry_list(req: Request):
+        """สต็อกคงเหลือรายล็อต + วันหมดอายุ สดจาก Odoo (read-only) — แท็บ "⏳ วันหมดอายุ"
+        ?horizon=expired|soon|watch|all (ค่าเริ่มต้น watch) · ?location=EKW-CNI · ?q=คำค้น · ?company=1,9|all"""
+        from odoo.expiry import summarize
+        filters = _expiry_filters(req.query_params)
+        async with lock:
+            try:
+                rows, meta = await _expiry_fetch(filters)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {"rows": rows, "summary": summarize(rows), "filters": {k: v for k, v in filters.items() if k != "company"}, **meta}
+
+    @app.post("/api/export_expiry")
+    async def export_expiry(req: Request):
+        """เขียน exports\\expiry_*.xlsx ตามตัวกรองที่เลือกบนหน้าจอ (ดึงสดจาก Odoo อีกครั้ง)  body: {horizon, location, q, company}"""
+        from odoo.expiry import build_expiry_export
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        filters = _expiry_filters(body)
+        async with lock:
+            try:
+                rows, meta = await _expiry_fetch(filters)
+                res = build_expiry_export(rows, HERE.parent / "exports", _expiry_scope(filters, meta),
+                                          meta["warn_days"], meta["watch_days"])
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {**res, "scope": _expiry_scope(filters, meta)}
+
+    @app.post("/api/export_expiry_dp")
+    async def export_expiry_dp(req: Request):
+        """เขียน exports\\expiry_dp_*.csv (ทุกล็อตที่มีของ ของบริษัทที่เลือก — ไม่กรองช่วง/location) ให้ลากเข้าเว็บ dp
+        body: {company}"""
+        from odoo.expiry import build_expiry_dp_export
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        filters = _expiry_filters({"company": body.get("company"), "horizon": "all"})
+        async with lock:
+            try:
+                rows, meta = await _expiry_fetch(filters)
+                res = build_expiry_dp_export(rows, HERE.parent / "exports")
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {**res, "company": meta["company"]}
+
+    # ------------------------------------------------------------ 🚀 ส่งขึ้น dp โดยตรง (ไม่ต้องลากไฟล์) — ดู odoo/dp_sync.py
+    @app.get("/api/dp/status")
+    async def dp_status():
+        """หน้า UI ใช้เช็คว่าตั้งค่า dp ครบไหม (ไม่เปิดเผย key)"""
+        from odoo.dp_sync import DpSyncError, dp_settings
+        try:
+            url, key, pin = dp_settings(state["config"])
+            return {"ok": True, "url": url, "auth": "key" if key else "pin", "has_pin": bool(pin)}
+        except DpSyncError as e:
+            return {"ok": False, "error": str(e), "url": str((state["config"].get("dp") or {}).get("url") or "")}
+
+    @app.post("/api/dp/push_lots")
+    async def dp_push_lots(req: Request):
+        """ดึงทุกล็อตของบริษัทที่เลือกจาก Odoo แล้ว POST เข้า dp ทันที (คนกดยืนยันในหน้า UI ก่อน)  body: {company}"""
+        from odoo.dp_sync import DpSyncError, push_lots
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        filters = _expiry_filters({"company": body.get("company"), "horizon": "all"})
+        async with lock:
+            try:
+                rows, meta = await _expiry_fetch(filters)
+                res = await asyncio.to_thread(push_lots, rows, state["config"], "Auto_Approve_Odoo · ปุ่มส่งขึ้น dp")
+            except DpSyncError as e:
+                return JSONResponse({"error": str(e)}, status_code=400)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {**res, "company": meta["company"]}
+
+    @app.post("/api/dp/push_po_dates")
+    async def dp_push_po_dates(req: Request):
+        """ดึง PO ค้างรับ (ตัวกรองเดียวกับแท็บ) แล้ว POST วันที่ต่อรหัสเข้า dp  body: {year, include_ex, company}"""
+        from odoo.dp_sync import DpSyncError, push_po_dates
+        from odoo.po_dates import fetch_outstanding_po_lines, filter_companies, filter_ex
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        year = _year(body.get("year"))
+        include_ex = _flag(body.get("include_ex"))
+        company_ids = _companies(body.get("company"))
+        async with lock:
+            try:
+                all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
+                in_co, _hc = filter_companies(all_rows, company_ids)
+                rows, _hidden = filter_ex(in_co, include_ex)
+                res = await asyncio.to_thread(push_po_dates, rows, state["config"], "Auto_Approve_Odoo · ปุ่มส่งขึ้น dp")
+            except DpSyncError as e:
+                return JSONResponse({"error": str(e)}, status_code=400)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {**res, "year": year, "lines": len(rows)}
+
+    # ------------------------------------------------------------ 🛒 PR รอเปิด (คิวจากเว็บ dp) — ดู odoo/pr_create.py
+    # เจ้าของสั่ง 18/09/2026: "AI ประเมินแล้วว่าของขายแน่นอน ให้มีปุ่มกดเปิด PR อัตโนมัติใน Odoo"
+    # หลักการเดียวกับ approve: **คนกดเสมอ** · สร้างเป็นร่าง (draft) เท่านั้น ไม่มีการ approve ต่อให้จากตรงนี้
+    @app.get("/api/pr_queue")
+    async def pr_queue():
+        """ดึงคิวที่เว็บ dp ส่งมา (ยังไม่แตะ Odoo เลย)"""
+        from odoo.dp_sync import DpSyncError
+        from odoo.pr_create import fetch_queue
+        try:
+            rows = await asyncio.to_thread(fetch_queue, state["config"])
+        except DpSyncError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"error": str(e)}, status_code=500)
+        by_co: dict[str, dict] = {}
+        for r in rows:
+            co = str(r.get("company") or "SLC")
+            g = by_co.setdefault(co, {"company": co, "n": 0, "value": 0.0, "batches": []})
+            g["n"] += 1
+            g["value"] += float(r.get("qty") or 0) * float(r.get("cost") or 0)
+            if r.get("batch") not in g["batches"]:
+                g["batches"].append(r.get("batch"))
+        return {"rows": rows, "groups": list(by_co.values()), "ts": _now_hm()}
+
+    @app.post("/api/pr_create")
+    async def pr_create(req: Request):
+        """
+        เปิดใบขอซื้อใน Odoo จากคิว  body: {ids:[...], dry_run: true|false, submit: true|false}
+        dry_run=true (ค่าเริ่มต้น) = คำนวณให้ดูอย่างเดียว ไม่เขียนอะไรลง Odoo
+        submit=true (ค่าเริ่มต้น) = เปิดใบแล้ว "ส่งขออนุมัติ" (`action_send_request`) ต่อเลย
+          เจ้าของสั่ง 19/09/2026: ใบร่างไม่โผล่ในหน้า "รอ approve" (หน้านั้นดูเฉพาะ state ที่รออนุมัติ)
+          จึงต้องส่งต่อให้เอง ไม่งั้นต้องไปกดในหน้า Odoo อีกทีซึ่งเป็นสิ่งที่เขาอยากเลิกทำ
+          **ไม่ใช่การอนุมัติ** — เป็นการที่ผู้ขอส่งใบของตัวเองเข้าสายอนุมัติตามปกติ
+        """
+        from odoo.dp_sync import DpSyncError
+        from odoo.pr_create import PrCreateError, run_queue
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        ids = body.get("ids") or None
+        dry = _flag(body.get("dry_run", True))
+        submit = _flag(body.get("submit", True))
+        async with lock:
+            try:
+                res = await run_queue(state["session"].rpc, state["config"], ids=ids, dry_run=dry,
+                                      uid=state["session"].uid, submit=submit)
+            except (DpSyncError, PrCreateError) as e:
+                return JSONResponse({"error": str(e)}, status_code=400)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return res
+
+    @app.get("/api/pr_fields")
+    async def pr_fields():
+        """ตรวจโครงสร้างใบขอซื้อในระบบจริง — ใช้ตอนปุ่มไม่ทำงานเพื่อดูว่าฟิลด์บังคับมีอะไรบ้าง"""
+        from odoo.pr_create import describe
+        async with lock:
+            try:
+                d = await describe(state["session"].rpc)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {"line_field": d["line_field"], "pr_required": d["pr_required"], "line_required": d["line_required"],
+                "pr_labels": {k: (d["pr_fields"].get(k) or {}).get("string") for k in d["pr_required"]},
+                "line_labels": {k: (d["line_fields"].get(k) or {}).get("string") for k in d["line_required"]}}
+
+    @app.get("/api/pr_buttons")
+    async def pr_buttons():
+        """
+        (19/09/2026) READ-ONLY — อ่านปุ่มบนฟอร์มใบขอซื้อที่โชว์ตอนสถานะ draft ไม่เรียกอะไรทั้งนั้น
+        ใช้หาชื่อเมธอด "ส่งขออนุมัติ" จริง ก่อนจะทำฟีเจอร์กดครั้งเดียวแล้วส่งเข้าสาย approve เลย
+        """
+        from odoo.pr_create import PrCreateError, draft_buttons
+        async with lock:
+            try:
+                d = await draft_buttons(state["session"].rpc)
+            except PrCreateError as e:
+                return JSONResponse({"error": str(e)}, status_code=400)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return d
+
+    @app.get("/api/expiry_summary")
+    async def expiry_summary(req: Request):
+        """พรีวิวอีเมลสรุปวันหมดอายุ (ยังไม่ส่ง) — ตัวกรองเดียวกับหน้าจอ"""
+        mailer = state.get("mailer")
+        if not mailer:
+            return JSONResponse({"error": "mailer ไม่พร้อม"}, status_code=400)
+        filters = _expiry_filters(req.query_params)
+        async with lock:
+            try:
+                rows, meta = await _expiry_fetch(filters)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        summ = mailer.build_expiry_summary(rows, meta["warn_days"], meta["watch_days"], _expiry_scope(filters, meta))
+        mcfg = state["config"].get("mail", {}).get("summary", {})
+        return {**summ, "to": mcfg.get("to", []), "cc": mcfg.get("cc", [])}
+
+    @app.post("/api/mail/expiry")
+    async def mail_expiry(req: Request):
+        """ส่งอีเมลสรุปวันหมดอายุ — คนกดยืนยันในหน้า UI ก่อนเสมอ (ดึงสดอีกครั้งตอนส่ง)  body: {to_self, horizon, location, q, company}"""
+        body = await req.json()
+        mailer = state.get("mailer")
+        if not mailer:
+            return JSONResponse({"error": "mailer ไม่พร้อม"}, status_code=400)
+        filters = _expiry_filters(body)
+        mcfg = state["config"].get("mail", {}).get("summary", {})
+        if body.get("to_self"):
+            to, cc = [state["session"].user_email], []
+        else:
+            to, cc = list(mcfg.get("to", [])), list(mcfg.get("cc", []))
+        if not to:
+            return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
+        async with lock:
+            try:
+                rows, meta = await _expiry_fetch(filters)
+                summ = mailer.build_expiry_summary(rows, meta["warn_days"], meta["watch_days"], _expiry_scope(filters, meta))
+                res = await mailer.send_mail(summ["subject"], summ["html"], to, cc)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {"ok": True, "to": to, "cc": cc, **res}
+
+    # ---------------- ส่งขึ้น dp อัตโนมัติตอนเปิดโปรแกรม ----------------
+    # เจ้าของเลือกเมื่อ 10 ก.ย. 2569: ไม่อยากกดปุ่มเอง — เปิด RUN.bat แล้วให้ lot + วันที่ PO ขึ้น dp เลย
+    # ปิดได้ที่ config.yaml → dp.auto_push: false · ยังกดปุ่ม 🚀 ซ้ำระหว่างวันได้เหมือนเดิม
+    dp_lock = asyncio.Lock()      # กันส่งซ้อนกัน (auto กับปุ่ม 🚀)
+    state["dp_auto"] = {"status": "idle", "step": "", "master": None, "lots": None, "po": None, "error": "", "ts": "", "auth": ""}
+
+    @app.get("/api/dp/auto")
+    async def dp_auto_status():
+        """สถานะการส่งขึ้น dp อัตโนมัติ — หน้า UI ดึงมาโชว์ข้างปุ่ม 🚀"""
+        return state["dp_auto"]
+
+    async def _dp_run_all(note: str) -> None:
+        """ดึงจาก Odoo แล้วส่งขึ้น dp ทั้ง 4 ชุด: Master (SOH/การใช้/PO ค้าง) → lot/วันหมดอายุ → วันที่ PO
+        → ประวัติ PR/PO รายใบ (แท็บผู้ขาย)
+        ใช้ทั้งตอนเปิดโปรแกรมอัตโนมัติ และตอนกดปุ่มส่งซ้ำ — อัปเดต state["dp_auto"] ให้หน้า UI เห็นสถานะ
+        ชุดหลังๆ ล้มไม่ควรทำให้ชุดก่อนหน้าที่สำเร็จแล้วเสียไป จึงแยก try/except เป็นช่วงๆ"""
+        from odoo.dp_sync import DpSyncError, push_lots, push_po_dates
+        from odoo.master_sync import fetch_master, push_master
+        from odoo.po_dates import fetch_outstanding_po_lines, filter_companies, filter_ex
+
+        st = state["dp_auto"]
+        st.update(status="running", step="master", error="", ts=_now_hm())
+        try:
+            # --- Master: SOH ทุกที่เก็บ + การใช้ 12 เดือน + PO ค้าง (ทุกบริษัทใน Odoo) ---
+            mcfg = state["config"].get("master_sync") or {}
+            if mcfg.get("enabled", True):
+                async with lock:
+                    data = await fetch_master(state["session"].rpc, mcfg.get("companies") or None,
+                                              int(mcfg.get("months", 12)),
+                                              progress=lambda m: print(f"[dp/master] {m}"))
+                async with dp_lock:
+                    st["master"] = await asyncio.to_thread(push_master, data, state["config"], note)
+                per = " · ".join(f"{k} {v['rows']:,}" for k, v in (st["master"] or {}).get("companies", {}).items())
+                print(f"[dp] ส่ง Master ขึ้น dp แล้ว {st['master']['rows']:,} สินค้า ({per})")
+                for k, v in (st["master"] or {}).get("companies", {}).items():
+                    if v.get("untouched"):
+                        print(f"[dp] ! {k}: มี {v['untouched']:,} แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)")
+            st.update(step="lot", ts=_now_hm())
+        except DpSyncError as e:
+            st.update(status="error", error=str(e), ts=_now_hm()); print(f"[dp] ส่ง Master ไม่สำเร็จ: {e}"); return
+        except Exception as e:  # noqa: BLE001
+            st.update(status="error", error=f"Master: {e}", ts=_now_hm()); print(f"[dp] ส่ง Master ไม่สำเร็จ: {e}"); return
+        try:
+            # --- lot / วันหมดอายุ (ทุกล็อตของบริษัทตาม config → expiry.companies) ---
+            async with lock:
+                rows, _meta = await _expiry_fetch(_expiry_filters({"horizon": "all"}), apply_horizon=False)
+            async with dp_lock:
+                st["lots"] = await asyncio.to_thread(push_lots, rows, state["config"], note)
+            st.update(step="po", auth=(st["lots"] or {}).get("auth", ""), ts=_now_hm())
+            _l = st["lots"] or {}
+            if _l.get("skipped"):
+                print(f"[dp] lot: {_l.get('reason')}")
+            else:
+                # modes: delta = ส่งเฉพาะที่เปลี่ยน · replace = ทั้งชุด (ครั้งแรก/ซ่อม) · nochange = ไม่ยิง (21 ก.ย. 2569 กันโควตา D1)
+                print(f"[dp] ส่ง lot ขึ้น dp แล้ว {_l.get('rows', 0):,} ล็อต ({_l.get('companies')}) · โหมด {_l.get('modes')} "
+                      f"· เขียน {_l.get('written', 0):,} แถว (ใหม่/แก้ {_l.get('changed', 0):,} · ลบ {_l.get('pruned', 0):,})")
+
+            # --- วันที่ PO ค้างรับ (ตัวกรองเริ่มต้นเดียวกับแท็บ 📅 วันที่ PO) ---
+            async with lock:
+                all_rows = await fetch_outstanding_po_lines(state["session"].rpc, _year(None))
+                in_co, _hc = filter_companies(all_rows, _companies(None))
+                po_rows, _hidden = filter_ex(in_co, False)
+            async with dp_lock:
+                st["po"] = await asyncio.to_thread(push_po_dates, po_rows, state["config"], note)
+            print(f"[dp] วันที่ PO: {st['po'].get('reason')}" if st["po"].get("skipped")
+                  else f"[dp] ส่งวันที่ PO ขึ้น dp แล้ว {st['po']['codes']:,} รหัส (แก้ {st['po']['rowsUpdated']:,} แถว)")
+            st.update(status="ok", step="", ts=_now_hm())
+        except DpSyncError as e:                      # ตั้งค่าไม่ครบ / dp ปฏิเสธ — บอกวิธีแก้ ไม่ใช่ traceback
+            st.update(status="error", error=str(e), ts=_now_hm())
+            print(f"[dp] ส่งขึ้น dp ไม่สำเร็จ: {e}")
+            return
+        except Exception as e:                        # noqa: BLE001 — ห้ามให้ล้มทั้งโปรแกรมเพราะ sync ไม่ผ่าน
+            st.update(status="error", error=str(e), ts=_now_hm())
+            print(f"[dp] ส่งขึ้น dp ไม่สำเร็จ: {e}")
+            return
+
+        # --- ราคาซื้อรายบรรทัด PO สำหรับแท็บ "🤝 ผู้ขาย" ของ dp (เพิ่ม 22 ก.ย. 2569) ---
+        # ส่งเฉพาะบรรทัดที่ใหม่/แก้ตั้งแต่รอบก่อน (write_date) — ไม่ลบ+ใส่ทั้งชุด · ล้มแล้วไม่กระทบชุดอื่น
+        pcfg = state["config"].get("price_sync") or {}
+        if pcfg.get("enabled", True):
+            st.update(step="prices", ts=_now_hm())
+            try:
+                from odoo.price_sync import _since_mark, fetch_po_prices, price_since, push_po_prices
+                mark = _since_mark()
+                async with lock:
+                    pdata = await fetch_po_prices(state["session"].rpc, pcfg.get("companies") or None,
+                                                  int(pcfg.get("months", 12)), since=price_since(),
+                                                  progress=lambda m: print(f"[dp/prices] {m}"))
+                async with dp_lock:
+                    st["prices"] = await asyncio.to_thread(push_po_prices, pdata, state["config"], note, None, None, mark)
+                if (st["prices"] or {}).get("skipped"):
+                    print(f"[dp] ราคาซื้อ: {st['prices'].get('reason')}")
+                else:
+                    per = " · ".join(f"{k} {v:,}" for k, v in (st["prices"] or {}).get("companies", {}).items())
+                    print(f"[dp] ส่งราคาซื้อรายบรรทัด PO ขึ้น dp แล้ว ({per}) · เขียนจริง {st['prices'].get('changed', 0):,} บรรทัด")
+            except Exception as e:                        # noqa: BLE001
+                st["prices_error"] = str(e)
+                print(f"[dp] ! ส่งราคาซื้อไม่สำเร็จ: {e} — ส่วนอื่นส่งขึ้นไปเรียบร้อยแล้ว แท็บผู้ขายจะยังไม่มีคอลัมน์ราคา")
+        else:
+            print("[dp] price_sync ปิดอยู่ (config.yaml → price_sync.enabled)")
+
+        # --- 🖼 รูปสินค้าจาก Odoo → กล่องรูปในหน้า SKU ของ dp (เพิ่ม 23 ก.ย. 2569) ---
+        # เฉพาะ SKU ที่ dp ยังไม่มีรูป (ถาม dp ก่อน) · จำกัด max_per_run ต่อรอบ · ล้มแล้วไม่กระทบชุดอื่น
+        icfg = state["config"].get("image_sync") or {}
+        if icfg.get("enabled", True):
+            st.update(step="images", ts=_now_hm())
+            try:
+                from odoo.image_sync import sync_images
+                async with lock:
+                    st["images"] = await sync_images(state["session"].rpc, state["config"], note,
+                                                     progress=lambda m: print(f"[dp/images] {m}"), icfg=icfg)
+                print(f"[dp] รูปสินค้า: เขียนลง dp {st['images'].get('written', 0):,} แถว · "
+                      + " · ".join(f"{k} ขาด {v.get('missing', 0):,} ได้ {v.get('fetched', 0):,}" if 'error' not in v else f"{k} ล้ม: {v['error'][:80]}"
+                                   for k, v in (st["images"] or {}).get("companies", {}).items()))
+            except Exception as e:                        # noqa: BLE001
+                st["images_error"] = str(e)
+                print(f"[dp] ! ส่งรูปสินค้าไม่สำเร็จ: {e} — ส่วนอื่นส่งขึ้นไปเรียบร้อยแล้ว")
+        else:
+            print("[dp] image_sync ปิดอยู่ (config.yaml → image_sync.enabled)")
+
+        # --- ประวัติ PR/PO รายใบ สำหรับแท็บ "🤝 ผู้ขาย" ของ dp (เพิ่ม 18 ก.ย. 2569) ---
+        # ชุดนี้ "มีก็ดี ไม่มีก็ยังใช้งาน dp ได้" จึงไม่ให้ error ที่นี่ทำให้ 3 ชุดแรกดูเหมือนล้มไปด้วย
+        vcfg = state["config"].get("vendor_sync") or {}
+        if not vcfg.get("enabled", True):
+            print("[dp] vendor_sync ปิดอยู่ (config.yaml → vendor_sync.enabled)")
+            return
+        st.update(step="vendor", ts=_now_hm())
+        try:
+            from odoo.vendor_sync import fetch_vendor_docs, push_vendor_docs
+            async with lock:
+                vdata = await fetch_vendor_docs(state["session"].rpc, vcfg.get("companies") or None,
+                                                int(vcfg.get("months", 24)),
+                                                progress=lambda m: print(f"[dp/vendor] {m}"))
+            async with dp_lock:
+                st["vendor"] = await asyncio.to_thread(push_vendor_docs, vdata, state["config"], note)
+            per = " · ".join(f"{k} {v:,}" for k, v in (st["vendor"] or {}).get("companies", {}).items())
+            if (st["vendor"] or {}).get("skipped"):
+                print(f"[dp] ประวัติ PR/PO: {st['vendor'].get('reason')}")
+            else:
+                print(f"[dp] ส่งประวัติ PR/PO ขึ้น dp แล้ว ({per}) · โหมด {st['vendor'].get('mode')} · เขียนจริง {st['vendor'].get('changed', 0):,} ใบ")
+        except Exception as e:                        # noqa: BLE001
+            st["vendor_error"] = str(e)
+            print(f"[dp] ! ส่งประวัติ PR/PO ไม่สำเร็จ: {e} — ส่วนอื่นส่งขึ้นไปเรียบร้อยแล้ว แท็บผู้ขายจะยังไม่มีคอลัมน์ 'ส่งตรงเวลา'")
+        finally:
+            st.update(status="ok", step="", ts=_now_hm())
+
+    # ไฟล์จำว่าส่งขึ้น dp อัตโนมัติไปแล้ววันไหน (ใช้กันการส่งซ้ำทุกครั้งที่เปิดโปรแกรม)
+    _LAST_PUSH = HERE.parent / "logs" / "dp_last_auto_push.txt"
+
+    def _pushed_today() -> bool:
+        try:
+            return _LAST_PUSH.read_text(encoding="utf-8").strip() == datetime.now().strftime("%Y-%m-%d")
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _mark_pushed_today() -> None:
+        try:
+            _LAST_PUSH.parent.mkdir(parents=True, exist_ok=True)
+            _LAST_PUSH.write_text(datetime.now().strftime("%Y-%m-%d"), encoding="utf-8")
+        except Exception:  # noqa: BLE001
+            pass
+
+    async def _dp_auto_push() -> None:
+        """ส่งขึ้น dp อัตโนมัติตอนเปิดโปรแกรม — **วันละครั้งพอ**
+
+        ทำไมต้องจำกัด (18 ก.ย. 2569): ชุดนี้ส่ง Master ~2,500 แถว + lot หลักหมื่นแถว (แทนที่ทั้งชุด)
+        ทุกครั้งที่เปิด RUN.bat · เปิดโปรแกรมวันละหลายรอบก็คูณไปเท่านั้น จนชนโควตาของ Cloudflare D1
+        (เคยเกิดจริง: อ่าน 6.99 ล้านแถว/วัน เขียน 89,060 แถว/วัน จนทั้งเว็บ dp ใช้ไม่ได้ทั้งวัน)
+        ข้อมูลใน Odoo ไม่ได้เปลี่ยนทุกชั่วโมงอยู่แล้ว วันละครั้งจึงพอ · ต้องการส่งซ้ำระหว่างวันให้กดปุ่มเอง
+        ปิดพฤติกรรมนี้ได้ที่ config.yaml → dp.auto_push_once_a_day: false
+        """
+        dpcfg = state["config"].get("dp") or {}
+        if not dpcfg.get("auto_push", True):
+            state["dp_auto"].update(status="off", ts=_now_hm())
+            print("[dp] auto_push ปิดอยู่ (config.yaml → dp.auto_push) — กดปุ่มส่งเองได้")
+            return
+        if dpcfg.get("auto_push_once_a_day", True) and _pushed_today():
+            state["dp_auto"].update(status="skipped", ts=_now_hm())
+            print("[dp] วันนี้ส่งขึ้น dp ไปแล้ว — ข้ามรอบนี้ (กดปุ่ม 🔄 ถ้าต้องการส่งซ้ำ) "
+                  "· ปิดพฤติกรรมนี้ได้ที่ config.yaml → dp.auto_push_once_a_day")
+            return
+        await asyncio.sleep(float(dpcfg.get("auto_push_delay", 5) or 0))
+        await _dp_run_all("Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม")
+        if state["dp_auto"].get("status") == "ok":
+            _mark_pushed_today()
+
+    @app.post("/api/dp/push_all")
+    async def dp_push_all():
+        """กดส่งซ้ำระหว่างวัน — ทำงานชุดเดียวกับตอนเปิดโปรแกรม (Master + lot + วันที่ PO)"""
+        if state["dp_auto"].get("status") == "running":
+            return JSONResponse({"error": "กำลังส่งอยู่แล้ว รอให้รอบนี้จบก่อน"}, status_code=409)
+        await _dp_run_all("Auto_Approve_Odoo · กดส่งเอง")
+        st = state["dp_auto"]
+        if st.get("status") == "error":
+            return JSONResponse({"error": st.get("error")}, status_code=400)
+        return st
+
+    # ------------------------------------------------------------ 🛒 เปิดใบขอซื้อจากคิว dp ให้เอง (22/09/2026)
+    # เจ้าของสั่ง: "ให้มันวิ่งลง Odoo เลย ไม่ต้องกังวลไรเลย" — ยกเลิกจังหวะกดครั้งที่ 2 (ปุ่ม 🛒 เปิดใบ) ที่ตัดสินไว้ 19/09
+    # ขอบเขต: **เปิดใบ + ส่งขออนุมัติ** (action_send_request) เท่านั้น · **ยังไม่ approve ให้** — เจ้าของกด Approve เองในตารางรอ approve เหมือนเดิม
+    # กันซ้ำ: จำ id ของแถวที่เคยลองแล้วใน logs/prq_auto_done.json → แถวหนึ่งถูกเปิดอัตโนมัติได้ครั้งเดียวตลอดกาล
+    #   (ถ้าเปิดใบสำเร็จแต่รายงานกลับ dp ไม่ได้ แถวจะยัง queued อยู่บน dp — ถ้าไม่จำไว้ รอบหน้าจะเปิดซ้ำเป็นใบที่ 2)
+    #   แถวที่ล้มจะไม่ถูกลองซ้ำเอง → คนดูเหตุผลในกล่องแล้วกดปุ่ม 🛒 เปิดใบ เองได้ (ปุ่มไม่สนรายการที่จำไว้)
+    # ปิดได้ที่ config.yaml → pr_queue.auto_create: false · โหมด --sync-dp ไม่ทำ
+    _PRQ_DONE = HERE.parent / "logs" / "prq_auto_done.json"
+    state["prq_auto"] = {"status": "idle", "ts": "", "last": None, "names": [], "n_ok": 0, "n_fail": 0, "error": None}
+
+    def _prq_done_load() -> dict:
+        try:
+            return json.loads(_PRQ_DONE.read_text(encoding="utf-8")) or {}
+        except Exception:  # noqa: BLE001
+            return {}
+
+    def _prq_done_save(d: dict) -> None:
+        try:
+            _PRQ_DONE.parent.mkdir(parents=True, exist_ok=True)
+            keep = dict(sorted(d.items(), key=lambda kv: kv[1].get("ts", ""))[-2000:])   # เก็บ 2,000 รายการล่าสุดพอ
+            _PRQ_DONE.write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding="utf-8")
+        except Exception as e:  # noqa: BLE001
+            print(f"[prq] เขียน prq_auto_done.json ไม่ได้: {e}")
+
+    async def _prq_auto_once() -> dict | None:
+        """ดึงคิวจาก dp → เปิดใบเฉพาะแถวที่ยังไม่เคยลอง → จำ id ทุกแถวที่ลอง (สำเร็จหรือล้ม) · คืน res ของ run_queue หรือ None ถ้าไม่มีอะไรทำ"""
+        from odoo.pr_create import fetch_queue, run_queue
+        rows = await asyncio.to_thread(fetch_queue, state["config"])
+        done = _prq_done_load()
+        todo = [r for r in rows if str(r.get("id")) not in done]
+        if not todo:
+            return None
+        ids = [int(r["id"]) for r in todo]
+        print(f"[prq] คิว dp มี {len(rows)} แถว · ยังไม่เคยเปิด {len(ids)} แถว → เปิดใบขอซื้อให้เอง (ยังไม่ approve)")
+        st = state["prq_auto"]; st.update(status="running", ts=_now_hm())
+        try:
+            async with lock:
+                res = await run_queue(state["session"].rpc, state["config"], ids=ids, dry_run=False,
+                                      uid=state["session"].uid, submit=True)
+        finally:
+            ts = _now_hm()
+            for r in todo:
+                done[str(r["id"])] = {"ts": ts, "code": r.get("code"), "batch": r.get("batch")}
+            _prq_done_save(done)
+        names = [b.get("pr_name") for b in res.get("batches", []) if b.get("ok") and b.get("pr_name")]
+        st["names"] = (st["names"] + names)[-50:]
+        st["n_ok"] += int(res.get("created") or 0); st["n_fail"] += int(res.get("failed") or 0)
+        st.update(status="ok", ts=_now_hm(), last=res, error=None)
+        for b in res.get("batches", []):
+            if b.get("ok"):
+                print(f"[prq] {b.get('company')}: เปิด {b.get('pr_name')} แล้ว (ส่ง {b.get('lines')} บรรทัด · Odoo นับได้ {b.get('lines_odoo')}) "
+                      f"{'· ส่งขออนุมัติแล้ว' if b.get('submitted') else '· ยังเป็นร่าง — ส่งขออนุมัติไม่ผ่าน: ' + str(b.get('submit_detail') or '')} → รอเจ้าของกด Approve"
+                      f"{' · ' + str(b.get('location')) if b.get('location') else ''}"
+                      f"{' · 📋 ' + str(b.get('detail')) if b.get('detail') else ''}"
+                      f"{' · ฟิลด์บรรทัด: ' + str(b.get('line_diag')) if b.get('line_diag') else ''}")
+            else:
+                print(f"[prq] ! {b.get('company')}: เปิดไม่สำเร็จ — {b.get('error')}")
+        return res
+
+    async def _prq_auto_loop() -> None:
+        pcfg = state["config"].get("pr_queue") or {}
+        if state.get("sync_only") or not pcfg.get("auto_create", True):
+            state["prq_auto"].update(status="off", ts=_now_hm())
+            print("[prq] ไม่เปิดใบขอซื้อจากคิว dp ให้เอง (โหมด sync-dp หรือ config.yaml → pr_queue.auto_create: false) — ใช้ปุ่ม 🛒 เปิดใบ เอง")
+            return
+        poll = max(30, int(pcfg.get("poll_seconds", 60) or 60))
+        await asyncio.sleep(float(pcfg.get("first_delay", 20) or 0))     # ให้ login/หน้าแรกโหลดเสร็จก่อน
+        while not state["quit_event"].is_set():
+            try:
+                if state["session"].rpc is not None:
+                    await _prq_auto_once()
+                    if state["prq_auto"].get("status") != "ok":
+                        state["prq_auto"].update(status="idle", ts=_now_hm())
+                wait = poll
+            except Exception as e:  # noqa: BLE001 — คิว/Odoo/เน็ตล้ม ห้ามทำให้บอทตาย · ถอย 5 นาทีแล้วลองใหม่
+                state["prq_auto"].update(status="error", error=str(e)[:300], ts=_now_hm())
+                print(f"[prq] ! รอบอัตโนมัติล้ม: {e} — จะลองใหม่ใน 5 นาที")
+                wait = 300
+            try:
+                await asyncio.wait_for(state["quit_event"].wait(), timeout=wait)
+            except asyncio.TimeoutError:
+                pass
+
+    @app.post("/api/prq_cancel")
+    async def prq_cancel(req: Request):
+        """ยกเลิกแถวในคิว dp (สถานะ queued/failed) — เจ้าของขอปุ่มยกเลิก 22/09/2026 · เรียก POST /api/pr-queue/cancel ของ dp ผ่าน DpClient (PIN planner)
+        ไม่แตะ Odoo · แถวที่ยกเลิกแล้วจะไม่ถูกเปิดอัตโนมัติ (fetch_queue เอาเฉพาะ queued) · จดไว้ใน prq_auto_done ด้วยกันเผื่อ race กับรอบอัตโนมัติ"""
+        from odoo.dp_sync import DpSyncError, _client
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        ids = [int(i) for i in (body.get("ids") or []) if str(i).strip()]
+        if not ids:
+            return JSONResponse({"error": "ไม่ได้เลือกรายการ"}, status_code=400)
+        try:
+            async with lock:            # ล็อกเดียวกับรอบอัตโนมัติ — ไม่ให้ยกเลิกกับเปิดใบชนกันในแถวเดียว
+                done = _prq_done_load()
+                ts = _now_hm()
+                for i in ids:
+                    done[str(i)] = {**done.get(str(i), {"ts": ts}), "cancelled": True, "cancel_ts": ts}
+                _prq_done_save(done)
+                res = await asyncio.to_thread(lambda: _client(state["config"]).post("/api/pr-queue/cancel", {"ids": ids}))
+        except DpSyncError as e:
+            return JSONResponse({"error": str(e)}, status_code=400)
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"error": str(e)}, status_code=500)
+        print(f"[prq] ยกเลิกในคิว dp {len(ids)} รายการ (id {ids}) → {res}")
+        return {"ok": True, "ids": ids, "dp": res}
+
+    @app.get("/api/prq_auto")
+    async def prq_auto_status():
+        """สถานะการเปิดใบอัตโนมัติ — หน้า UI โพลทุกนาทีเพื่อติ๊กใบที่เพิ่งเปิดให้ + บอกว่าเปิดไปกี่ใบ"""
+        pcfg = state["config"].get("pr_queue") or {}
+        return {**state["prq_auto"], "enabled": bool(pcfg.get("auto_create", True)) and not state.get("sync_only"),
+                "poll_seconds": int(pcfg.get("poll_seconds", 60) or 60)}
+
+    @app.on_event("startup")
+    async def _start_dp_auto():
+        state["dp_auto_task"] = asyncio.create_task(_dp_auto_push())
+        state["prq_auto_task"] = asyncio.create_task(_prq_auto_loop())
+
+    return app
