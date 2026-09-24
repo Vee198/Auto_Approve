@@ -368,15 +368,49 @@ async def fetch_master(rpc, company_ids: list[int] | None = None, months_back: i
     comps = await rpc.search_read("res.company", [], ["name"], limit=100, order="id asc")
     if company_ids:
         comps = [c for c in comps if c["id"] in company_ids]
+    # 24/09/2026: เปลี่ยน account แล้วล้ม "Access to unauthorized or invalid companies" —
+    # res.company อ่านได้ทุกบริษัท แต่ user ใช้งานได้แค่บางบริษัท → ตัดบริษัทที่ user ไม่มีสิทธิ์ออกก่อน
+    allowed = await allowed_company_ids(rpc)
+    if allowed:
+        skipped = [c for c in comps if c["id"] not in allowed]
+        comps = [c for c in comps if c["id"] in allowed]
+        for c in skipped:
+            say(f"[{dp_company_name(c['id'], c.get('name'))}] ข้าม — account นี้ไม่มีสิทธิ์บริษัทนี้ใน Odoo")
     months = closed_months(months_back)
-    out: dict = {"months": months, "companies": {}}
+    out: dict = {"months": months, "companies": {}, "failed": {}}
     for c in comps:
         name = dp_company_name(c["id"], c.get("name"))
         say(f"[{name}] เริ่มดึงจาก Odoo …")
-        rows = await fetch_company_master(rpc, c["id"], months, progress=lambda m, n=name: say(f"[{n}] {m}"))
+        try:
+            rows = await fetch_company_master(rpc, c["id"], months, progress=lambda m, n=name: say(f"[{n}] {m}"))
+        except Exception as e:  # noqa: BLE001 — บริษัทเดียวล้ม ห้ามทำให้บริษัทอื่นไม่ได้ส่ง
+            msg = str(e).splitlines()[0][:200]
+            say(f"[{name}] ข้าม — ดึงไม่สำเร็จ: {msg}")
+            out["failed"][name] = msg
+            continue
         out["companies"][name] = {"company_id": c["id"], "odoo_name": c.get("name"), "rows": rows}
         say(f"[{name}] ได้ {len(rows):,} สินค้า")
+    if not out["companies"] and out["failed"]:
+        raise RuntimeError("ดึง Master ไม่ได้สักบริษัท: " + "; ".join(f"{k}: {v}" for k, v in out["failed"].items()))
     return out
+
+
+async def allowed_company_ids(rpc) -> set[int] | None:
+    """บริษัทที่ account ที่ login อยู่ใช้งานได้จริง · None = หาไม่ได้ (ไม่กรอง ทำแบบเดิม)"""
+    try:
+        info = await rpc.session_info()
+        ac = ((info or {}).get("user_companies") or {}).get("allowed_companies") or {}
+        ids = {int(k) for k in ac.keys()} if isinstance(ac, dict) else {int(x[0]) for x in ac}
+        if ids:
+            return ids
+        uid = (info or {}).get("uid")
+        if uid:
+            u = await rpc.read("res.users", [int(uid)], ["company_ids"])
+            if u and u[0].get("company_ids"):
+                return {int(x) for x in u[0]["company_ids"]}
+    except Exception:  # noqa: BLE001
+        pass
+    return None
 
 
 def push_master(data: dict, cfg: dict, note: str = "Auto_Approve_Odoo",
