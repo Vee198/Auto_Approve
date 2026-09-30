@@ -292,28 +292,11 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
 <h3>รายละเอียด ({len(recs)} ใบ)</h3><table><tr><th>เวลา</th><th>บริษัท</th><th>ประเภท</th><th>เลขที่</th><th>Vendor / ผู้ขอ</th><th>Buyer / แผนก</th><th>ยอด (฿)</th><th>รายการ</th><th>ผล</th></tr>{rows}</table>
 <script>if(location.search.includes('autoprint=1'))setTimeout(()=>window.print(),400)</script></body></html>"""
 
-    # ------------------------------------------------------------ dashboard (Cloudflare Pages)
+    # ------------------------------------------------------------ dashboard (Cloudflare Pages) — ถอดออก 30/09/2026
+    # บริษัทห้ามเอาข้อมูลออกนอก → ปุ่ม 🌐 Publish Dashboard ถูกลบจากหน้า UI แล้ว endpoint นี้ตอบ 410 เสมอ (กันสคริปต์เก่าเรียก)
     @app.post("/api/dashboard/publish")
     async def dashboard_publish(req: Request):
-        """build dashboard/dist/index.html จากประวัติ แล้ว deploy ขึ้น Cloudflare Pages (ถ้าตั้ง .env ไว้)  body: {deploy: bool}"""
-        body = await req.json()
-        hist = state.get("history")
-        if not hist:
-            return JSONResponse({"error": "ประวัติไม่พร้อม"}, status_code=400)
-        try:
-            from dashboard.build import build
-            out = build(hist.load(), state["config"])
-        except Exception as e:  # noqa: BLE001
-            return JSONResponse({"error": f"build ไม่สำเร็จ: {e}"}, status_code=500)
-        res = {"ok": True, "path": str(out), "records": len(hist.load()), "url": None,
-               "users": [u.get("user") for u in (state["config"].get("dashboard", {}).get("users") or [])]}
-        if body.get("deploy", True):
-            try:
-                from dashboard.deploy_cf import deploy
-                res["url"] = await asyncio.to_thread(deploy)
-            except Exception as e:  # noqa: BLE001
-                res["deploy_error"] = str(e)
-        return res
+        return JSONResponse({"error": "ปิดใช้งานแล้ว (30/09/2026) — บริษัทไม่ให้ส่งข้อมูลขึ้น Cloudflare"}, status_code=410)
 
     @app.post("/api/quit")
     async def quit_():
@@ -749,6 +732,15 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         st.pop("master_error", None)
         master_err = ""
         _dplog(f"[dp] ===== เริ่มส่งขึ้น dp ({note}) =====")
+        # 30/09/2026: dp รันในเครื่องแล้ว — เช็คก่อนว่าเปิดอยู่ (ไม่เปิด = บอทเปิด Start-Dashboard.bat ให้เอง)
+        # เดิมดึง Odoo ครบทุกบริษัทก่อนแล้วค่อยพบว่าต่อ dp ไม่ได้ตอนส่ง = เสียเวลาทั้งรอบ ข้อมูลไม่เข้าเลย
+        try:
+            from odoo.dp_sync import ensure_dp_up
+            await asyncio.to_thread(ensure_dp_up, state["config"], _dplog)
+        except Exception as e:  # noqa: BLE001
+            st.update(status="error", step="", error=str(e).splitlines()[0][:300], ts=_now_hm())
+            _dplog(f"[dp] ! {e}")
+            return
         try:
             # --- Master: SOH ทุกที่เก็บ + การใช้ 12 เดือน + PO ค้าง (ทุกบริษัทใน Odoo) ---
             mcfg = state["config"].get("master_sync") or {}

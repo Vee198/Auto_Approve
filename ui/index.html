@@ -103,7 +103,6 @@
   <button id="tab-podates">📦 PO ค้างรับ</button>
   <button id="tab-expiry">⏳ วันหมดอายุ</button>
   <button id="daily">📧 สรุปวันนี้</button>
-  <button id="publish">🌐 Publish Dashboard</button>
   <button id="refresh">⟳ โหลดใหม่</button>
   <button id="quit" class="danger">ปิดโปรแกรม</button>
 </header>
@@ -639,19 +638,7 @@ async function poDatesMailDialog() {
   } catch (e) { await notify('ส่งอีเมลไม่สำเร็จ', e.message); }
   $('#overlay').style.display = 'none';
 }
-$('#publish').onclick = async () => {
-  const ok = await ask('🌐 Publish Dashboard', `สร้าง dashboard จากประวัติทั้งหมด (ข้อมูลถูกเข้ารหัสด้วย user + PIN ใน config.yaml) แล้ว deploy ขึ้น Cloudflare Pages<br><span class="sub">ถ้ายังไม่ได้ตั้งค่า Cloudflare ใน .env จะสร้างไฟล์ไว้ที่ dashboard\\dist\\index.html ให้ลากไปวางใน Cloudflare เองได้</span>`, 'Publish');
-  if (!ok) return;
-  $('#overlay').style.display = 'flex';
-  try {
-    const r = await fetch('/api/dashboard/publish', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({deploy: true})});
-    const j = await r.json(); if (j.error) throw new Error(j.error);
-    $('#overlay').style.display = 'none';
-    const msg = `สร้างแล้ว ${j.records} รายการ → <code>${esc(j.path)}</code><br>ผู้ใช้ที่เปิดได้: ${esc(j.users.join(', '))}<br><br>` +
-      (j.url ? `✅ Deploy สำเร็จ: <a href="${j.url}" target="_blank">${j.url}</a>` : `⚠️ ยังไม่ได้ deploy: ${esc(j.deploy_error || '')}`);
-    await ask('Dashboard', msg, 'ตกลง', false);
-  } catch (e) { $('#overlay').style.display = 'none'; await notify('Publish ไม่สำเร็จ', e.message); }
-};
+// 🌐 Publish Dashboard (Cloudflare Pages) ถูกถอดออก 30/09/2026 — บริษัทห้ามเอาข้อมูลออกนอก
 $('#pd-export').onclick = async () => {
   const coName = ($('#pd-co') && $('#pd-co').selectedOptions[0]) ? $('#pd-co').selectedOptions[0].textContent : 'ทุกบริษัท';
   const scope = (pdYear() === 'all' ? 'ทุกปี' : 'ปี ' + pdYear()) + ' · ' + coName;

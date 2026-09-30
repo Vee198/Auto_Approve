@@ -55,6 +55,46 @@ def dp_settings(cfg: dict) -> tuple[str, str, str]:
     return url, key, pin
 
 
+def ensure_dp_up(cfg: dict, log: Callable[[str], None] | None = None, wait_s: int = 60) -> None:
+    """เช็คว่าเว็บ dp เปิดอยู่ (GET /api/health) ก่อนเริ่มดึง Odoo — 30/09/2026
+    dp ย้ายมารันในเครื่อง (http://localhost:8787) ถ้ายังไม่เปิด → เปิด Start-Dashboard.bat ให้เอง (หน้าต่างย่อ ไม่เปิดเบราว์เซอร์)
+    แล้วรอจนตอบ (สูงสุด wait_s วินาที) · หาไม่เจอ/เปิดไม่ขึ้น → DpSyncError พร้อมบอกวิธีแก้"""
+    import subprocess, time
+    from pathlib import Path
+    from urllib.parse import urlparse
+    say = log or (lambda m: None)
+    url, _key, _pin = dp_settings(cfg)
+
+    def up() -> bool:
+        try:
+            return requests.get(url + "/api/health", timeout=3).ok
+        except Exception:  # noqa: BLE001
+            return False
+
+    if up():
+        return
+    host = (urlparse(url).hostname or "").lower()
+    if host not in ("localhost", "127.0.0.1", "::1"):
+        raise DpSyncError(f"ต่อเว็บ dp ไม่ได้ ({url}) — ตรวจว่าเครื่องที่รัน dp เปิดอยู่")
+    dp = cfg.get("dp") or {}
+    here = Path(__file__).resolve()
+    cands = [Path(str(dp.get("local_dir"))).expanduser()] if dp.get("local_dir") else []
+    cands.append(here.parents[3] / "Demand_Planning_Dashbaord" / "Demand_Planning" / "demand-planning-dashboard" / "dp")
+    bat = next((c / "Start-Dashboard.bat" for c in cands if (c / "Start-Dashboard.bat").exists()), None)
+    if not bat:
+        raise DpSyncError("เว็บ dp ยังไม่เปิด และหา Start-Dashboard.bat ไม่เจอ — ดับเบิลคลิก Start-Dashboard.bat เอง "
+                          "หรือใส่ที่อยู่โฟลเดอร์ dp ที่ config.yaml → dp.local_dir แล้วเปิด RUN.bat ใหม่")
+    say(f"[dp] เว็บ dp ยังไม่เปิด — เปิดให้เอง: {bat}")
+    subprocess.Popen(["cmd", "/c", "start", "DP Dashboard", "/min", str(bat), "nobrowser"], cwd=str(bat.parent))
+    t0 = time.time()
+    while time.time() - t0 < wait_s:
+        time.sleep(2)
+        if up():
+            say(f"[dp] เว็บ dp พร้อมแล้ว ({int(time.time() - t0)} วินาที)")
+            return
+    raise DpSyncError(f"เปิด Start-Dashboard.bat แล้วแต่เว็บ dp ยังไม่ตอบภายใน {wait_s} วินาที — ดูข้อความในหน้าต่าง DP Dashboard")
+
+
 class DpClient:
     """
     ตัวเชื่อมกับ dp หนึ่งรอบการส่ง — ถือ requests.Session ไว้ (cookie ของ dp อยู่ในนี้ ถ้า login ด้วย PIN)

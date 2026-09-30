@@ -1,0 +1,12 @@
+﻿ts,user,company,model,id,name,method,state_before,state_after,result,detail,dry_run
+2026-09-30T14:05:23,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,18719,PO2609-0169,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-09-30T14:05:23,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,18718,PO2609-0168,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-09-30T14:05:23,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,18711,PO2609-0162,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-09-30T14:05:24,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,18709,PO2609-0160,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-09-30T14:05:24,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,12961,PR2609-0145,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-09-30T14:05:24,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,12961,PR2609-0145,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-09-30T14:05:25,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,12966,PR2609-0311,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-09-30T14:05:25,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,12966,PR2609-0311,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-09-30T18:10:17,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,18729,PO2609-0173,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-09-30T18:10:17,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,12967,PR2609-0146,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-09-30T18:10:18,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,12967,PR2609-0146,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False

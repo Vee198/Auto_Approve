@@ -23,29 +23,15 @@ rem make local/portable node visible to this session
 if exist "%~dp0node_modules\.bin" set "PATH=%~dp0node_modules\.bin;%PATH%"
 if exist "%USERPROFILE%\Desktop\tools\node\node.exe" set "PATH=%USERPROFILE%\Desktop\tools\node;%PATH%"
 
-if /i "%~1"=="cf-setup" (
-  where node >nul 2>nul || ( echo Node.js not found. Install from https://nodejs.org ^(LTS, Windows Installer^) or unzip the portable build to %USERPROFILE%\Desktop\tools\node & pause & exit /b 1 )
-  echo [cf-setup] node version: & node -v
-  echo [cf-setup] installing wrangler into this project ^(node_modules^) ...
-  call npm install --no-audit --no-fund --no-save wrangler
-  echo [cf-setup] login to Cloudflare ^(a browser window will open^) ...
-  call npx wrangler login
-  call npx wrangler whoami
-  echo [cf-setup] done. Now run: RUN.bat dashboard   ^(or press Publish in the app^)
-  pause
-  exit /b
-)
-
-if /i "%~1"=="dashboard" (
-  echo [dashboard] step 1/2 - building page from logs ...
-  ".venv\Scripts\python.exe" -m dashboard.build
-  if errorlevel 1 ( echo [dashboard] BUILD FAILED - send the message above to Claude & pause & exit /b 1 )
-  where node >nul 2>nul || ( echo [dashboard] Node.js not found - run: RUN.bat cf-setup & pause & exit /b 1 )
-  echo.
-  echo [dashboard] step 2/2 - uploading to Cloudflare Pages ...
-  ".venv\Scripts\python.exe" -m dashboard.deploy_cf
-  pause
-  exit /b
+rem 30/09/2026: removed "cf-setup" and "dashboard" (Cloudflare Pages) - company data must stay inside the company.
+rem The Demand Planning Dashboard now runs on this PC. If it is not running yet, start it (minimized, no browser).
+set "DPBAT=%~dp0..\..\Demand_Planning_Dashbaord\Demand_Planning\demand-planning-dashboard\dp\Start-Dashboard.bat"
+if exist "%DPBAT%" (
+  powershell -NoProfile -Command "try{(New-Object Net.Sockets.TcpClient).Connect('127.0.0.1',8787);exit 0}catch{exit 1}" >nul 2>nul
+  if errorlevel 1 (
+    echo [dp] starting Demand Planning Dashboard ...
+    start "DP Dashboard" /min cmd /c ""%DPBAT%" nobrowser"
+  )
 )
 
 ".venv\Scripts\python.exe" app.py

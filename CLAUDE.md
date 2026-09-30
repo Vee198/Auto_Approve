@@ -4,7 +4,8 @@
 > **🚨 30 ก.ย. 2569 — dp ย้ายออกจาก Cloudflare มารันในเครื่องแล้ว** (บริษัทห้ามเอาข้อมูลออกนอก)
 > `config.yaml → dp.url: http://localhost:8787` · **เปิด `...\Demand_Planning\demand-planning-dashboard\dp\Start-Dashboard.bat` ก่อน RUN.bat** (บอทกับ dp ต้องอยู่เครื่องเดียวกัน) · PIN Sync Bot เดิม
 > ข้อความในบอทที่ยังพูดถึง "Cloudflare D1 / โควตา" (dp_sync.py, ui) เป็นของเดิม — ไม่มีโควตาแล้วแต่ตรรกะ delta ยังทำงานได้ปกติ
-> ⚠️ ปุ่ม **🌐 Publish Dashboard** (`dashboard/deploy_cf.py` → Cloudflare Pages) ขัดนโยบายเดียวกัน — **อย่ากด** (ยังไม่ได้ถอดโค้ด รอเจ้าของสั่ง)
+> ✅ ปุ่ม **🌐 Publish Dashboard** ถอดออกแล้ว 30 ก.ย. 2569 (เจ้าของสั่ง) — `ui/index.html` ไม่มีปุ่ม · `/api/dashboard/publish` ตอบ 410 · RUN.bat ไม่มีขั้น cf-setup/dashboard แล้ว
+> ✅ **บอทเปิด dp ให้เอง**: RUN.bat เช็คพอร์ต 8787 แล้วเปิด `dp\Start-Dashboard.bat nobrowser` (path สัมพัทธ์ `..\..\Demand_Planning_Dashbaord\Demand_Planning\demand-planning-dashboard\dp`) · `_dp_run_all` เรียก `odoo/dp_sync.ensure_dp_up()` ก่อนส่ง (รอ ≤60 วิ ไม่ขึ้น = สถานะ error ชัดเจน ไม่ยิงต่อ) — ต้นเหตุ "แท็บตาย" 30 ก.ย. คือบอทยิงตอน dp ปิด (connection refused ใน `logs/dp_push.log`)
 
 บริบทโปรเจกต์สำหรับ Claude (อ่านก่อนแก้อะไรทุกครั้ง) · คู่มือผู้ใช้อยู่ใน `README.md` · แบบระบบอยู่ใน `DESIGN.md`
 
@@ -709,4 +710,3 @@ adopt 800 ล็อต → เขียน 4 · dp ถูกทับ → 409 �
 **git (30/09/2026 เจ้าของสั่ง "ไม่ต้อง gitignore เว้นแต่ไฟล์ใหญ่เกิน 10MB")** — ตอนนี้ขึ้น git ทั้ง `logs/`, `exports/`, `output/`, `dashboard/dist/` แล้ว
 ยังกันไว้เฉพาะ: `.env` (ความลับ) · `profile/` (cookie login Odoo ของ Edge = ใครได้ไปเข้า Odoo ในชื่อเจ้าของได้) · `.venv/` `node_modules/` (ติดตั้งใหม่ได้ · ผูกกับเครื่อง) ·
 `__pycache__` · `logs/dp_lots_snapshot.json` (สำเนาเก่าจาก git ทำให้ delta พัง → replace ทั้งชุด = dp บวม) · `logs/dp_last_auto_push.txt` (ตัวจำรายเครื่อง/รายวัน) · ไฟล์ >10MB ใส่ชื่อเพิ่มท้าย `.gitignore`
-

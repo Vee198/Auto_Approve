@@ -1,0 +1,125 @@
+﻿
+============================================================
+[sync-dp] เริ่ม 2026-09-30 11:53:47
+[app] เปิด browser …
+[session] ใช้ browser: msedge
+[session] login as uid=2768 Veerachai Suwatvanich
+[app] บริษัท: Aesthetic Answer Co., Ltd. (id 1), Lumie House Co., Ltd. (id 9)
+[app] อีเมล: reply-to vee.vs@slc-group.com | สรุปถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com', 'jum.ps@slc-group.com'] | ถามถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com']
+[prq] ไม่เปิดใบขอซื้อจากคิว dp ให้เอง (โหมด sync-dp หรือ config.yaml → pr_queue.auto_create: false) — ใช้ปุ่ม 🛒 เปิดใบ เอง
+[dp] ===== เริ่มส่งขึ้น dp (Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม) =====
+[dp/master] [SLC] เริ่มดึงจาก Odoo …
+[dp/master] [SLC] location 122 แห่ง (คลัง 19 · สาขา 87 · รพ. 15 · ห้องยา 1)
+[dp/master] [SLC] SOH (Available = On hand − จอง) 1,435 สินค้า · มีของถูกจอง 250 สินค้า
+[dp/master] [SLC] การใช้ 2025-09: 817 สินค้า (6,261 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-10: 831 สินค้า (6,024 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-11: 791 สินค้า (5,640 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-12: 812 สินค้า (5,702 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-01: 814 สินค้า (5,594 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-02: 787 สินค้า (5,517 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-03: 804 สินค้า (5,635 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-04: 790 สินค้า (5,342 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-05: 833 สินค้า (5,546 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-06: 837 สินค้า (5,908 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-07: 792 สินค้า (5,828 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-08: 791 สินค้า (5,676 สินค้า×สาขา)
+[dp/master] [SLC] PO ค้างรับ 639 สินค้า
+[dp/master] [SLC] อ่านรายละเอียดสินค้า 1,827 รายการ
+[dp/master] [SLC] ต้นทุนจาก PO ล่าสุด 1,501 สินค้า (จาก 26,061 บรรทัด)
+[dp/master] [SLC] ได้ 1,825 สินค้า
+[dp/master] [Claire] เริ่มดึงจาก Odoo …
+[dp/master] [Claire] location 58 แห่ง (คลัง 21 · สาขา 32 · รพ. 5 · ห้องยา 0)
+[dp/master] [Claire] SOH (Available = On hand − จอง) 166 สินค้า · มีของถูกจอง 19 สินค้า
+[dp/master] [Claire] การใช้ 2025-09: 94 สินค้า (511 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-10: 108 สินค้า (646 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-11: 94 สินค้า (576 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-12: 114 สินค้า (596 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-01: 106 สินค้า (548 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-02: 117 สินค้า (649 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-03: 105 สินค้า (631 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-04: 83 สินค้า (551 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-05: 86 สินค้า (480 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-06: 81 สินค้า (475 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-07: 87 สินค้า (459 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-08: 77 สินค้า (410 สินค้า×สาขา)
+[dp/master] [Claire] PO ค้างรับ 80 สินค้า
+[dp/master] [Claire] อ่านรายละเอียดสินค้า 279 รายการ
+[dp/master] [Claire] ต้นทุนจาก PO ล่าสุด 187 สินค้า (จาก 1,146 บรรทัด)
+[dp/master] [Claire] ได้ 278 สินค้า
+[dp/master] [AAS] เริ่มดึงจาก Odoo …
+[dp/master] [AAS] location 2 แห่ง (คลัง 0 · สาขา 2 · รพ. 0 · ห้องยา 0)
+[dp/master] [AAS] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [AAS] การใช้ 2025-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] PO ค้างรับ 0 สินค้า
+[dp/master] [AAS] ได้ 0 สินค้า
+[dp/master] [InterLab] เริ่มดึงจาก Odoo …
+[dp/master] [InterLab] location 210 แห่ง (คลัง 1 · สาขา 209 · รพ. 0 · ห้องยา 0)
+[dp/master] [InterLab] SOH (Available = On hand − จอง) 1,226 สินค้า · มีของถูกจอง 282 สินค้า
+[dp/master] [InterLab] การใช้ 2025-09: 110 สินค้า (140 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-10: 122 สินค้า (150 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-11: 159 สินค้า (179 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-12: 130 สินค้า (307 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-01: 93 สินค้า (155 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-02: 139 สินค้า (196 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-03: 147 สินค้า (195 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-04: 102 สินค้า (386 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-05: 138 สินค้า (205 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-06: 119 สินค้า (176 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-07: 103 สินค้า (170 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-08: 159 สินค้า (203 สินค้า×สาขา)
+[dp/master] [InterLab] PO ค้างรับ 126 สินค้า
+[dp/master] [InterLab] อ่านรายละเอียดสินค้า 1,335 รายการ
+[dp/master] [InterLab] ต้นทุนจาก PO ล่าสุด 572 สินค้า (จาก 2,048 บรรทัด)
+[dp/master] [InterLab] ได้ 1,335 สินค้า
+[dp/master] [Lumie] เริ่มดึงจาก Odoo …
+[dp/master] [Lumie] location 21 แห่ง (คลัง 13 · สาขา 8 · รพ. 0 · ห้องยา 0)
+[dp/master] [Lumie] SOH (Available = On hand − จอง) 142 สินค้า · มีของถูกจอง 43 สินค้า
+[dp/master] [Lumie] การใช้ 2025-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-07: 60 สินค้า (117 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-08: 89 สินค้า (182 สินค้า×สาขา)
+[dp/master] [Lumie] PO ค้างรับ 60 สินค้า
+[dp/master] [Lumie] อ่านรายละเอียดสินค้า 163 รายการ
+[dp/master] [Lumie] ต้นทุนจาก PO ล่าสุด 163 สินค้า (จาก 671 บรรทัด)
+[dp/master] [Lumie] ได้ 146 สินค้า
+[dp/master] [Lumie] เริ่มดึงจาก Odoo …
+[dp/master] [Lumie] location 8 แห่ง (คลัง 5 · สาขา 3 · รพ. 0 · ห้องยา 0)
+[dp/master] [Lumie] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [Lumie] การใช้ 2025-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] PO ค้างรับ 0 สินค้า
+[dp/master] [Lumie] ได้ 0 สินค้า
+[dp] ! ส่ง Master ไม่สำเร็จ: ต่อเว็บ dp ไม่ได้ (http://localhost:8787) — HTTPConnectionPool(host='localhost', port=8787): Max retries exceeded with url: /api/login (Caused by NewConnectionError("HTTPConnection(host='localhost', port=8787): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")) — ส่งชุดที่เหลือต่อ
+[dp] ส่งขึ้น dp ไม่สำเร็จ: ต่อเว็บ dp ไม่ได้ (http://localhost:8787) — HTTPConnectionPool(host='localhost', port=8787): Max retries exceeded with url: /api/login (Caused by NewConnectionError("HTTPConnection(host='localhost', port=8787): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it"))
+[dp] ===== จบ: error ต่อเว็บ dp ไม่ได้ (http://localhost:8787) — HTTPConnectionPool(host='localhost', port=8787): Max retries exceeded with url: /api/login (Caused by NewConnectionError("HTTPConnection(host='localhost', port=8787): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")) =====
+[sync-dp] สถานะ: error ต่อเว็บ dp ไม่ได้ (http://localhost:8787) — HTTPConnectionPool(host='localhost', port=8787): Max retries exceeded with url: /api/login (Caused by NewConnectionError("HTTPConnection(host='localhost', port=8787): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it"))
+[sync-dp] จบ 11:57:33 · exit 1

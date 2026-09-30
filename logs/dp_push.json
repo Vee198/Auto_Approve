@@ -1,0 +1,49 @@
+{
+ "days": {
+  "2026-09-30": 68129
+ },
+ "lots": {
+  "fp": "933ed235f42e0c8d9ae96be76f6509ab",
+  "ts": "2026-09-30 18:05:20",
+  "utc_day": "2026-09-30",
+  "rows": 12598,
+  "written": 25196,
+  "changed": 0,
+  "pruned": 0,
+  "companies": {
+   "SLC": 12598
+  },
+  "modes": {
+   "SLC": "replace"
+  },
+  "url": "http://localhost:8787",
+  "full_day": "2026-09-30"
+ },
+ "po": {
+  "fp": "68b7fb785638b9e2ea0569b7bd8b3403",
+  "ts": "2026-09-30 18:05:22",
+  "utc_day": "2026-09-30",
+  "codes": 32,
+  "written": 32,
+  "url": "http://localhost:8787"
+ },
+ "prices": {
+  "since": "2026-09-30 10:05:22",
+  "ts": "2026-09-30 18:05:29",
+  "utc_day": "2026-09-30",
+  "rows": 10901,
+  "changed": 10901,
+  "url": "http://localhost:8787"
+ },
+ "vendor": {
+  "fp": "f1f559f8c2ef834ffafbcda578fad591",
+  "ts": "2026-09-30 18:06:16",
+  "utc_day": "2026-09-30",
+  "mode": "replace",
+  "full_day": "2026-09-30",
+  "companies": {
+   "Lumie": 848,
+   "SLC": 15152
+  }
+ }
+}
