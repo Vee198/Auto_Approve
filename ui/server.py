@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import socket
 import sys
 from datetime import datetime
 from html import escape
@@ -20,6 +21,26 @@ HERE = Path(__file__).parent
 def _now_hm() -> str:
     """เวลาบนเครื่องเจ้าของ (ไทยอยู่แล้ว) แบบ HH:MM — ใช้โชว์ว่า sync ล่าสุดเมื่อไร"""
     return datetime.now().strftime("%H:%M")
+
+
+_DP_LOG = HERE.parent / "logs" / "dp_push.log"
+
+
+def _dplog(*args) -> None:
+    """print + เขียนลง logs/dp_push.log ด้วย (30/09/2026) — เดิมผลการส่งขึ้น dp อยู่แค่ในหน้าต่างดำของ RUN.bat
+    ปิดหน้าต่างแล้วไม่เหลือหลักฐานว่าทำไมไม่ส่ง · ไฟล์มี UTF-8 BOM ให้ PowerShell 5 อ่านไทยได้ · เกิน 1 MB ตัดเหลือท้าย 500 KB"""
+    msg = " ".join(str(a) for a in args)
+    print(msg)
+    try:
+        _DP_LOG.parent.mkdir(parents=True, exist_ok=True)
+        if _DP_LOG.exists() and _DP_LOG.stat().st_size > 1_000_000:
+            _DP_LOG.write_bytes(b"\xef\xbb\xbf" + _DP_LOG.read_bytes()[-500_000:])
+        if not _DP_LOG.exists():
+            _DP_LOG.write_bytes(b"\xef\xbb\xbf")
+        with _DP_LOG.open("a", encoding="utf-8") as f:
+            f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {msg}\n")
+    except Exception:  # noqa: BLE001 — เขียน log ไม่ได้ห้ามทำให้การส่งล้ม
+        pass
 
 
 def build_app(state: dict) -> FastAPI:
@@ -725,6 +746,9 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
 
         st = state["dp_auto"]
         st.update(status="running", step="master", error="", ts=_now_hm())
+        st.pop("master_error", None)
+        master_err = ""
+        _dplog(f"[dp] ===== เริ่มส่งขึ้น dp ({note}) =====")
         try:
             # --- Master: SOH ทุกที่เก็บ + การใช้ 12 เดือน + PO ค้าง (ทุกบริษัทใน Odoo) ---
             mcfg = state["config"].get("master_sync") or {}
@@ -732,19 +756,22 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 async with lock:
                     data = await fetch_master(state["session"].rpc, mcfg.get("companies") or None,
                                               int(mcfg.get("months", 12)),
-                                              progress=lambda m: print(f"[dp/master] {m}"))
+                                              progress=lambda m: _dplog(f"[dp/master] {m}"))
                 async with dp_lock:
                     st["master"] = await asyncio.to_thread(push_master, data, state["config"], note)
                 per = " · ".join(f"{k} {v['rows']:,}" for k, v in (st["master"] or {}).get("companies", {}).items())
-                print(f"[dp] ส่ง Master ขึ้น dp แล้ว {st['master']['rows']:,} สินค้า ({per})")
+                _dplog(f"[dp] ส่ง Master ขึ้น dp แล้ว {st['master']['rows']:,} สินค้า ({per})")
                 for k, v in (st["master"] or {}).get("companies", {}).items():
                     if v.get("untouched"):
-                        print(f"[dp] ! {k}: มี {v['untouched']:,} แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)")
+                        _dplog(f"[dp] ! {k}: มี {v['untouched']:,} แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)")
             st.update(step="lot", ts=_now_hm())
-        except DpSyncError as e:
-            st.update(status="error", error=str(e), ts=_now_hm()); print(f"[dp] ส่ง Master ไม่สำเร็จ: {e}"); return
         except Exception as e:  # noqa: BLE001
-            st.update(status="error", error=f"Master: {e}", ts=_now_hm()); print(f"[dp] ส่ง Master ไม่สำเร็จ: {e}"); return
+            # 30/09/2026: เดิม return ตรงนี้ → Master ล้มทีเดียว lot/วันที่ PO/ราคา/ผู้ขาย ไม่ได้ส่งทั้งหมด
+            # ตอนนี้ส่งชุดที่เหลือต่อ แล้วจบด้วยสถานะ "partial" (บอกว่า Master ล้มเพราะอะไร)
+            master_err = f"Master: {str(e).splitlines()[0][:300]}"
+            st["master_error"] = master_err
+            _dplog(f"[dp] ! ส่ง Master ไม่สำเร็จ: {e} — ส่งชุดที่เหลือต่อ")
+            st.update(step="lot", ts=_now_hm())
         try:
             # --- lot / วันหมดอายุ (ทุกล็อตของบริษัทตาม config → expiry.companies) ---
             async with lock:
@@ -754,10 +781,10 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             st.update(step="po", auth=(st["lots"] or {}).get("auth", ""), ts=_now_hm())
             _l = st["lots"] or {}
             if _l.get("skipped"):
-                print(f"[dp] lot: {_l.get('reason')}")
+                _dplog(f"[dp] lot: {_l.get('reason')}")
             else:
                 # modes: delta = ส่งเฉพาะที่เปลี่ยน · replace = ทั้งชุด (ครั้งแรก/ซ่อม) · nochange = ไม่ยิง (21 ก.ย. 2569 กันโควตา D1)
-                print(f"[dp] ส่ง lot ขึ้น dp แล้ว {_l.get('rows', 0):,} ล็อต ({_l.get('companies')}) · โหมด {_l.get('modes')} "
+                _dplog(f"[dp] ส่ง lot ขึ้น dp แล้ว {_l.get('rows', 0):,} ล็อต ({_l.get('companies')}) · โหมด {_l.get('modes')} "
                       f"· เขียน {_l.get('written', 0):,} แถว (ใหม่/แก้ {_l.get('changed', 0):,} · ลบ {_l.get('pruned', 0):,})")
 
             # --- วันที่ PO ค้างรับ (ตัวกรองเริ่มต้นเดียวกับแท็บ 📅 วันที่ PO) ---
@@ -767,16 +794,16 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 po_rows, _hidden = filter_ex(in_co, False)
             async with dp_lock:
                 st["po"] = await asyncio.to_thread(push_po_dates, po_rows, state["config"], note)
-            print(f"[dp] วันที่ PO: {st['po'].get('reason')}" if st["po"].get("skipped")
+            _dplog(f"[dp] วันที่ PO: {st['po'].get('reason')}" if st["po"].get("skipped")
                   else f"[dp] ส่งวันที่ PO ขึ้น dp แล้ว {st['po']['codes']:,} รหัส (แก้ {st['po']['rowsUpdated']:,} แถว)")
-            st.update(status="ok", step="", ts=_now_hm())
+            st.update(status="partial" if master_err else "ok", error=master_err, step="", ts=_now_hm())
         except DpSyncError as e:                      # ตั้งค่าไม่ครบ / dp ปฏิเสธ — บอกวิธีแก้ ไม่ใช่ traceback
             st.update(status="error", error=str(e), ts=_now_hm())
-            print(f"[dp] ส่งขึ้น dp ไม่สำเร็จ: {e}")
+            _dplog(f"[dp] ส่งขึ้น dp ไม่สำเร็จ: {e}")
             return
         except Exception as e:                        # noqa: BLE001 — ห้ามให้ล้มทั้งโปรแกรมเพราะ sync ไม่ผ่าน
             st.update(status="error", error=str(e), ts=_now_hm())
-            print(f"[dp] ส่งขึ้น dp ไม่สำเร็จ: {e}")
+            _dplog(f"[dp] ส่งขึ้น dp ไม่สำเร็จ: {e}")
             return
 
         # --- ราคาซื้อรายบรรทัด PO สำหรับแท็บ "🤝 ผู้ขาย" ของ dp (เพิ่ม 22 ก.ย. 2569) ---
@@ -790,19 +817,19 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 async with lock:
                     pdata = await fetch_po_prices(state["session"].rpc, pcfg.get("companies") or None,
                                                   int(pcfg.get("months", 12)), since=price_since(),
-                                                  progress=lambda m: print(f"[dp/prices] {m}"))
+                                                  progress=lambda m: _dplog(f"[dp/prices] {m}"))
                 async with dp_lock:
                     st["prices"] = await asyncio.to_thread(push_po_prices, pdata, state["config"], note, None, None, mark)
                 if (st["prices"] or {}).get("skipped"):
-                    print(f"[dp] ราคาซื้อ: {st['prices'].get('reason')}")
+                    _dplog(f"[dp] ราคาซื้อ: {st['prices'].get('reason')}")
                 else:
                     per = " · ".join(f"{k} {v:,}" for k, v in (st["prices"] or {}).get("companies", {}).items())
-                    print(f"[dp] ส่งราคาซื้อรายบรรทัด PO ขึ้น dp แล้ว ({per}) · เขียนจริง {st['prices'].get('changed', 0):,} บรรทัด")
+                    _dplog(f"[dp] ส่งราคาซื้อรายบรรทัด PO ขึ้น dp แล้ว ({per}) · เขียนจริง {st['prices'].get('changed', 0):,} บรรทัด")
             except Exception as e:                        # noqa: BLE001
                 st["prices_error"] = str(e)
-                print(f"[dp] ! ส่งราคาซื้อไม่สำเร็จ: {e} — ส่วนอื่นส่งขึ้นไปเรียบร้อยแล้ว แท็บผู้ขายจะยังไม่มีคอลัมน์ราคา")
+                _dplog(f"[dp] ! ส่งราคาซื้อไม่สำเร็จ: {e} — ส่วนอื่นส่งขึ้นไปเรียบร้อยแล้ว แท็บผู้ขายจะยังไม่มีคอลัมน์ราคา")
         else:
-            print("[dp] price_sync ปิดอยู่ (config.yaml → price_sync.enabled)")
+            _dplog("[dp] price_sync ปิดอยู่ (config.yaml → price_sync.enabled)")
 
         # --- 🖼 รูปสินค้าจาก Odoo → กล่องรูปในหน้า SKU ของ dp (เพิ่ม 23 ก.ย. 2569) ---
         # เฉพาะ SKU ที่ dp ยังไม่มีรูป (ถาม dp ก่อน) · จำกัด max_per_run ต่อรอบ · ล้มแล้วไม่กระทบชุดอื่น
@@ -813,21 +840,21 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 from odoo.image_sync import sync_images
                 async with lock:
                     st["images"] = await sync_images(state["session"].rpc, state["config"], note,
-                                                     progress=lambda m: print(f"[dp/images] {m}"), icfg=icfg)
-                print(f"[dp] รูปสินค้า: เขียนลง dp {st['images'].get('written', 0):,} แถว · "
+                                                     progress=lambda m: _dplog(f"[dp/images] {m}"), icfg=icfg)
+                _dplog(f"[dp] รูปสินค้า: เขียนลง dp {st['images'].get('written', 0):,} แถว · "
                       + " · ".join(f"{k} ขาด {v.get('missing', 0):,} ได้ {v.get('fetched', 0):,}" if 'error' not in v else f"{k} ล้ม: {v['error'][:80]}"
                                    for k, v in (st["images"] or {}).get("companies", {}).items()))
             except Exception as e:                        # noqa: BLE001
                 st["images_error"] = str(e)
-                print(f"[dp] ! ส่งรูปสินค้าไม่สำเร็จ: {e} — ส่วนอื่นส่งขึ้นไปเรียบร้อยแล้ว")
+                _dplog(f"[dp] ! ส่งรูปสินค้าไม่สำเร็จ: {e} — ส่วนอื่นส่งขึ้นไปเรียบร้อยแล้ว")
         else:
-            print("[dp] image_sync ปิดอยู่ (config.yaml → image_sync.enabled)")
+            _dplog("[dp] image_sync ปิดอยู่ (config.yaml → image_sync.enabled)")
 
         # --- ประวัติ PR/PO รายใบ สำหรับแท็บ "🤝 ผู้ขาย" ของ dp (เพิ่ม 18 ก.ย. 2569) ---
         # ชุดนี้ "มีก็ดี ไม่มีก็ยังใช้งาน dp ได้" จึงไม่ให้ error ที่นี่ทำให้ 3 ชุดแรกดูเหมือนล้มไปด้วย
         vcfg = state["config"].get("vendor_sync") or {}
         if not vcfg.get("enabled", True):
-            print("[dp] vendor_sync ปิดอยู่ (config.yaml → vendor_sync.enabled)")
+            _dplog("[dp] vendor_sync ปิดอยู่ (config.yaml → vendor_sync.enabled)")
             return
         st.update(step="vendor", ts=_now_hm())
         try:
@@ -835,19 +862,19 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             async with lock:
                 vdata = await fetch_vendor_docs(state["session"].rpc, vcfg.get("companies") or None,
                                                 int(vcfg.get("months", 24)),
-                                                progress=lambda m: print(f"[dp/vendor] {m}"))
+                                                progress=lambda m: _dplog(f"[dp/vendor] {m}"))
             async with dp_lock:
                 st["vendor"] = await asyncio.to_thread(push_vendor_docs, vdata, state["config"], note)
             per = " · ".join(f"{k} {v:,}" for k, v in (st["vendor"] or {}).get("companies", {}).items())
             if (st["vendor"] or {}).get("skipped"):
-                print(f"[dp] ประวัติ PR/PO: {st['vendor'].get('reason')}")
+                _dplog(f"[dp] ประวัติ PR/PO: {st['vendor'].get('reason')}")
             else:
-                print(f"[dp] ส่งประวัติ PR/PO ขึ้น dp แล้ว ({per}) · โหมด {st['vendor'].get('mode')} · เขียนจริง {st['vendor'].get('changed', 0):,} ใบ")
+                _dplog(f"[dp] ส่งประวัติ PR/PO ขึ้น dp แล้ว ({per}) · โหมด {st['vendor'].get('mode')} · เขียนจริง {st['vendor'].get('changed', 0):,} ใบ")
         except Exception as e:                        # noqa: BLE001
             st["vendor_error"] = str(e)
-            print(f"[dp] ! ส่งประวัติ PR/PO ไม่สำเร็จ: {e} — ส่วนอื่นส่งขึ้นไปเรียบร้อยแล้ว แท็บผู้ขายจะยังไม่มีคอลัมน์ 'ส่งตรงเวลา'")
+            _dplog(f"[dp] ! ส่งประวัติ PR/PO ไม่สำเร็จ: {e} — ส่วนอื่นส่งขึ้นไปเรียบร้อยแล้ว แท็บผู้ขายจะยังไม่มีคอลัมน์ 'ส่งตรงเวลา'")
         finally:
-            st.update(status="ok", step="", ts=_now_hm())
+            st.update(status="partial" if master_err else "ok", error=master_err, step="", ts=_now_hm())
 
     # ไฟล์จำว่าส่งขึ้น dp อัตโนมัติไปแล้ววันไหน (ใช้กันการส่งซ้ำทุกครั้งที่เปิดโปรแกรม)
     _LAST_PUSH = HERE.parent / "logs" / "dp_last_auto_push.txt"
@@ -877,17 +904,28 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         dpcfg = state["config"].get("dp") or {}
         if not dpcfg.get("auto_push", True):
             state["dp_auto"].update(status="off", ts=_now_hm())
-            print("[dp] auto_push ปิดอยู่ (config.yaml → dp.auto_push) — กดปุ่มส่งเองได้")
+            _dplog("[dp] auto_push ปิดอยู่ (config.yaml → dp.auto_push) — กดปุ่มส่งเองได้")
+            return
+        # 30/09/2026: กัน dp บวม/เขียนซ้ำเมื่อมีบอทหลายเครื่อง (โน้ตบุ๊กที่ทำงาน + เครื่องบ้าน) — แต่ละเครื่องจำ "ส่งแล้ววันนี้"
+        # ไว้ใน logs ของตัวเอง ถ้าเปิดทั้ง 2 เครื่อง dp จะโดนส่งวันละ 2 รอบ · ใส่ชื่อเครื่องที่ให้ส่งได้ใน dp.auto_push_hosts
+        hosts = [str(h).strip().lower() for h in (dpcfg.get("auto_push_hosts") or []) if str(h).strip()]
+        me = socket.gethostname().lower()
+        if hosts and me not in hosts:
+            state["dp_auto"].update(status="off", ts=_now_hm())
+            _dplog(f"[dp] เครื่องนี้ ({me}) ไม่อยู่ใน config.yaml → dp.auto_push_hosts {hosts} — ไม่ส่งอัตโนมัติ (กดปุ่ม 🔄 เองได้)")
             return
         if dpcfg.get("auto_push_once_a_day", True) and _pushed_today():
             state["dp_auto"].update(status="skipped", ts=_now_hm())
-            print("[dp] วันนี้ส่งขึ้น dp ไปแล้ว — ข้ามรอบนี้ (กดปุ่ม 🔄 ถ้าต้องการส่งซ้ำ) "
+            _dplog("[dp] วันนี้ส่งขึ้น dp ไปแล้ว — ข้ามรอบนี้ (กดปุ่ม 🔄 ถ้าต้องการส่งซ้ำ) "
                   "· ปิดพฤติกรรมนี้ได้ที่ config.yaml → dp.auto_push_once_a_day")
             return
         await asyncio.sleep(float(dpcfg.get("auto_push_delay", 5) or 0))
         await _dp_run_all("Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม")
-        if state["dp_auto"].get("status") == "ok":
+        st = state["dp_auto"]
+        # partial (Master ล้มแต่ชุดอื่นส่งแล้ว) ก็นับว่าส่งแล้ววันนี้ — ไม่งั้นเปิดโปรแกรมรอบไหนก็ส่ง lot/ราคา/ผู้ขายซ้ำทุกรอบ
+        if st.get("status") in ("ok", "partial"):
             _mark_pushed_today()
+        _dplog(f"[dp] ===== จบ: {st.get('status')} {st.get('error') or ''}".rstrip() + " =====")
 
     @app.post("/api/dp/push_all")
     async def dp_push_all():

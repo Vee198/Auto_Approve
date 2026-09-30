@@ -1,4 +1,4 @@
-"""
+r"""
 Auto Approve Odoo — entry point
   1) เปิด Chromium (profile จำ login)  2) เช็ค/ทำ login  3) เปิด Review UI ที่ localhost
   4) รอคุณติ๊ก + กด Approve Selected   5) ปิดเมื่อกด "ปิดโปรแกรม" หรือ Ctrl+C
@@ -116,7 +116,7 @@ def _sync_via_running_bot(port: int, cfg: dict) -> int | None:
     except Exception as e:  # noqa: BLE001
         print(f"[sync-dp] ส่งไม่สำเร็จ: {e}")
         return 1
-    if body.get("status") == "ok":
+    if body.get("status") in ("ok", "partial"):     # partial = Master ล้มแต่ชุดอื่นส่งแล้ว (30/09/2026)
         _LAST_PUSH.parent.mkdir(parents=True, exist_ok=True)
         _LAST_PUSH.write_text(datetime.now().strftime("%Y-%m-%d"), encoding="utf-8")
         print("[sync-dp] สำเร็จ (ผ่านบอทที่เปิดอยู่)")
@@ -210,7 +210,7 @@ async def main(sync_only: bool = False) -> int:
                 st = state.get("dp_auto") or {}
                 status = st.get("status")
                 print(f"[sync-dp] สถานะ: {status} {st.get('error') or ''}".rstrip())
-                rc = 0 if status in ("ok", "skipped", "off") else 1
+                rc = 0 if status in ("ok", "partial", "skipped", "off") else 1
         finally:
             server.should_exit = True
             if not server_task.done():

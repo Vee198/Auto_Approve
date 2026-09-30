@@ -7,7 +7,7 @@ description: บอท semi-auto ช่วย approve PR/PO/SO ใน Odoo 16 �
 
 บอทรวบรวม PR/PO ที่รอ Veerachai approve ใน Odoo มาหน้าเดียว → ติ๊ก → Approve ครั้งเดียว → กดแทนผ่าน RPC ทีละใบ
 
-โฟลเดอร์โปรเจกต์: `C:\Users\vee.vs\Desktop\Project\Auto_Approve_Odoo`
+โฟลเดอร์โปรเจกต์: `C:\Users\vee.vs\Desktop\Project\Auto_Approve_Odoo` (โน้ตบุ๊กเก่า) · **เครื่องที่ใช้ตอนนี้ (30/09/2026)**: `C:\Users\user\Desktop\SLC\vee_Backup\Project\Auto_Approve_Odoo\Auto_Approve` บน DESKTOP-J7SBPJN — ดู `get_device_info` ก่อนเดา path · git: `github.com/veerachai17449/Auto_Approve` (main)
 **อ่าน `CLAUDE.md` ในโฟลเดอร์ก่อนแก้ทุกครั้ง** — มีข้อเท็จจริงของ Odoo (model, method, flag), กับดัก 9 ข้อ, ตารางว่าแก้ไฟล์ไหน
 
 ---
@@ -198,3 +198,12 @@ description: บอท semi-auto ช่วย approve PR/PO/SO ใน Odoo 16 �
 
 ## 📦 SOH = Available (On hand − Reserved) (23/09/2026 รอบ 3 — รายละเอียดใน CLAUDE.md)
 - `master_sync.py` read_group stock.quant `quantity, reserved_quantity` → `soh_* = max(0, q − reserved)` + `reserved` รวม · fallback On hand ถ้าไม่มีฟิลด์ · เทสต์ `tests\test_master_available.py` (2) · รีสตาร์ท RUN.bat
+
+## 🔌 ไม่ส่งขึ้น dp หลังย้ายเครื่อง (30/09/2026 — รายละเอียดใน CLAUDE.md)
+- สาเหตุ: `_FinanceDailyBots\Finance_Daily\RunAllBots.ps1` ชี้ path เครื่องเก่า (`C:\Users\vee.vs\...`) → AURA "ไม่พบไฟล์" ทุกเช้า · แก้ด้วย PowerShell ที่เจ้าของรันเอง **ห้าม commit .ps1 ผ่าน bridge** (MOTW)
+- ย้ายเครื่อง/เปลี่ยน path เมื่อไร → เช็ค 2 ที่นี้เสมอ: RunAllBots.ps1 (dp Stock Sync + dp Forecast Monthly) และ shortcut OPEN.bat
+- หลักฐานการส่งอยู่ที่ **`logs\dp_push.log`** (ทุกบรรทัด `[dp]` มีเวลา) · อ่านก่อนเดาเสมอ
+- Master ล้ม → ส่งชุดที่เหลือต่อ สถานะ `partial` (นับว่าส่งแล้ววันนี้) · ไม่ return ทิ้งทั้งชุดแบบเดิม
+- **กัน dp บวม**: ให้ส่งอัตโนมัติเครื่องเดียว (`config.yaml → dp.auto_push_hosts`) — 2 เครื่องสลับส่ง = snapshot ไม่ตรง → 409 → replace ~120k แถว/วัน
+- git: ขึ้นเกือบทุกอย่าง ยกเว้น `.env` / `profile/` / `.venv/` / `node_modules/` / `logs/dp_lots_snapshot.json` / `logs/dp_last_auto_push.txt` / ไฟล์ >10MB
+

@@ -1,8 +1,19 @@
 # CLAUDE.md — Auto Approve Odoo
 
+
+> **🚨 30 ก.ย. 2569 — dp ย้ายออกจาก Cloudflare มารันในเครื่องแล้ว** (บริษัทห้ามเอาข้อมูลออกนอก)
+> `config.yaml → dp.url: http://localhost:8787` · **เปิด `...\Demand_Planning\demand-planning-dashboard\dp\Start-Dashboard.bat` ก่อน RUN.bat** (บอทกับ dp ต้องอยู่เครื่องเดียวกัน) · PIN Sync Bot เดิม
+> ข้อความในบอทที่ยังพูดถึง "Cloudflare D1 / โควตา" (dp_sync.py, ui) เป็นของเดิม — ไม่มีโควตาแล้วแต่ตรรกะ delta ยังทำงานได้ปกติ
+> ⚠️ ปุ่ม **🌐 Publish Dashboard** (`dashboard/deploy_cf.py` → Cloudflare Pages) ขัดนโยบายเดียวกัน — **อย่ากด** (ยังไม่ได้ถอดโค้ด รอเจ้าของสั่ง)
+
 บริบทโปรเจกต์สำหรับ Claude (อ่านก่อนแก้อะไรทุกครั้ง) · คู่มือผู้ใช้อยู่ใน `README.md` · แบบระบบอยู่ใน `DESIGN.md`
 
 โฟลเดอร์: `C:\Users\vee.vs\Desktop\Project\Auto_Approve_Odoo` · เจ้าของ: Veerachai (Head of Corporate Finance, SLC)
+
+**มี 2 เครื่อง (ตั้งแต่ 25/09/2026)** — ตัวที่ใช้จริงตอนนี้คือเครื่อง `DESKTOP-J7SBPJN` (user Windows ชื่อ `user`):
+`C:\Users\user\Desktop\SLC\vee_Backup\Project\Auto_Approve_Odoo\Auto_Approve` (โฟลเดอร์ซ้อน 2 ชั้นเพราะ `git clone` ลงไปข้างใน) ·
+git remote = `https://github.com/veerachai17449/Auto_Approve.git` branch `main` · โน้ตบุ๊กเก่า (`vee.vs`) ยังมีสำเนาที่ path ข้างบน ·
+**ห้ามเดา path — ดู `get_device_info` ก่อนทุกครั้ง** · ไม่มี device_bash ในเครื่องนี้ → git ต้องให้เจ้าของรันเอง
 
 ---
 
@@ -671,3 +682,31 @@ adopt 800 ล็อต → เขียน 4 · dp ถูกทับ → 409 �
 - เดิม `master_sync.py` ขั้น 2 อ่าน `stock.quant.quantity` = On Hand → ใหม่ `read_group(["quantity","reserved_quantity"])` → `soh_* = max(0, quantity − reserved_quantity)` ต่อช่อง (EKW/สาขา/TLH/PHM) + ฟิลด์ใหม่ `reserved` = Σ reserved ทุกช่อง (dp เก็บ `items.reserved` โชว์ "จองแล้ว") · ถ้าโมดูลไม่มี `reserved_quantity` → ถอยไป On hand + log "ใช้ On hand แทน Available" ไม่ล้ม
 - **ผล**: รอบ Master ถัดไปตัวเลขคงเหลือใน dp ลดลงเท่าที่มีของถูกจอง → สี/แนะนำสั่งเข้มขึ้น ไม่ใช่บั๊ก · `expiry.py` (lot) ส่ง qty/reserved แยกอยู่แล้ว ไม่แตะ
 - เทสต์ `python tests\test_master_available.py` (2) · master_cost/branches/sync_ctx/image_sync ยังผ่าน · **รีสตาร์ท RUN.bat** (deploy dp ก่อนถึงจะเห็นช่อง "จองแล้ว" — ตัวเลข soh ถูกแม้ dp เก่า)
+
+## 🔌 "ไม่ส่งขึ้น dp" หลังย้ายเครื่อง (30/09/2026) — สาเหตุ + แก้ + กัน dp บวม
+
+**อาการ**: อีเมล AURA ทุกเช้าขึ้น `dp Stock Sync: ไม่พบไฟล์ C:\Users\vee.vs\Desktop\Project\Auto_Approve_Odoo\.venv\Scripts\python.exe`
+และ `ยังไม่เคยส่งสำเร็จ (ไม่พบ logs\dp_last_auto_push.txt)` ตั้งแต่ 25/09 (log AURA `run_20260929_093817.log`)
+
+**สาเหตุหลัก**: `_FinanceDailyBots\Finance_Daily\RunAllBots.ps1` บรรทัด 40 (dp Stock Sync) และ 48 (dp Forecast Monthly)
+ยัง hardcode path ของโน้ตบุ๊กเก่า (`C:\Users\vee.vs\...`) ขณะที่บอทตัวอื่นเปลี่ยนเป็น `C:\Users\user\...` แล้ว → AURA ข้ามไปทุกวัน
+· แก้ด้วยคำสั่ง PowerShell ที่เจ้าของรันเอง (Replace ในไฟล์ + สำรอง `.bak`) — **ห้าม commit `.ps1` ผ่าน device bridge** (ติด MOTW แล้ว AURA ทั้งชุดโดนบล็อก — กับดักข้อ 10)
+· dp Forecast Monthly ใช้ `Exe = "python"` จาก PATH ซึ่งบนเครื่องนี้คือ stub ของ Microsoft Store (`WindowsApps\python.exe`) → exit code ว่าง · เสนอให้ใช้ `C:\Users\user\anaconda3\python.exe` (ยังไม่ยืนยันว่ามี package ครบ)
+
+**ที่แก้ในโค้ด (ui/server.py + app.py + index.html)**
+- `_dplog()` — ทุกบรรทัด `[dp]` ของ `_dp_run_all`/`_dp_auto_push` เขียนลง **`logs\dp_push.log`** ด้วย (UTF-8 BOM · ตัดเหลือ 500 KB เมื่อเกิน 1 MB) · เดิมหลักฐานอยู่แค่หน้าต่างดำ ปิดแล้วหาย
+  อ่าน: `Get-Content logs\dp_push.log -Encoding UTF8 -Tail 40`
+- **Master ล้มไม่หยุดทั้งชุดแล้ว** — เดิม `return` ทันที lot/วันที่ PO/ราคา/รูป/ผู้ขาย ไม่ได้ส่งเลย · ตอนนี้ส่งต่อแล้วจบด้วย `status="partial"` + `error="Master: …"` (UI ขึ้น ⚠ ส่งได้บางส่วน)
+- `partial` นับเป็น "ส่งแล้ววันนี้" (`_mark_pushed_today`) — ไม่งั้นเปิด RUN.bat กี่รอบก็ส่ง lot/ราคา/ผู้ขายซ้ำทุกรอบ · `--sync-dp` คืน exit 0 · `_sync_via_running_bot` รับ partial
+- **`config.yaml → dp.auto_push_hosts`** (ใหม่ · ค่าเริ่มต้น `[]` = ทุกเครื่อง) — ใส่ชื่อเครื่อง (`socket.gethostname()` ไม่สนตัวพิมพ์) ที่ยอมให้ส่งอัตโนมัติ
+- `app.py` docstring เป็น raw string แล้ว (SyntaxWarning `"\S"` ใน err log ของ AURA)
+- เทสต์ stub ผ่าน 4 เคส: Master ล้ม → partial + lot/PO ยังส่ง + mark · เปิดซ้ำวันเดียว → skipped · เครื่องไม่อยู่ในรายการ → off ไม่ mark · อยู่ในรายการ → ok
+
+**⚠ ทำไม 2 เครื่องทำให้ dp บวม (สำคัญ)**: `push_lots` แบบ delta อ้าง `base_fp` จาก `logs\dp_lots_snapshot.json` ของเครื่องตัวเอง
+ถ้าอีกเครื่องส่งแทรก fp บน dp เปลี่ยน → เครื่องนี้โดน 409 `need_full` → **ถอยไป replace ทั้งชุด (~120,000 แถวเขียน D1)** → ถ้า 2 เครื่องสลับกันส่งทุกวัน = replace ทุกวันทั้งคู่
+→ ให้ส่งอัตโนมัติ**เครื่องเดียว** (`auto_push_hosts`) · เครื่องที่ไม่มี snapshot (เพิ่ง clone) ไม่เป็นไร: เข้าโหมด adopt (อ่าน dp แล้ว diff) ถูกกว่า replace มาก
+
+**git (30/09/2026 เจ้าของสั่ง "ไม่ต้อง gitignore เว้นแต่ไฟล์ใหญ่เกิน 10MB")** — ตอนนี้ขึ้น git ทั้ง `logs/`, `exports/`, `output/`, `dashboard/dist/` แล้ว
+ยังกันไว้เฉพาะ: `.env` (ความลับ) · `profile/` (cookie login Odoo ของ Edge = ใครได้ไปเข้า Odoo ในชื่อเจ้าของได้) · `.venv/` `node_modules/` (ติดตั้งใหม่ได้ · ผูกกับเครื่อง) ·
+`__pycache__` · `logs/dp_lots_snapshot.json` (สำเนาเก่าจาก git ทำให้ delta พัง → replace ทั้งชุด = dp บวม) · `logs/dp_last_auto_push.txt` (ตัวจำรายเครื่อง/รายวัน) · ไฟล์ >10MB ใส่ชื่อเพิ่มท้าย `.gitignore`
+

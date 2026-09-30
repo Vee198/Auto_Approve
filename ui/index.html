@@ -822,15 +822,16 @@ async function dpAutoRefresh() {
     idle: ['', ''],
     off: ['', 'ไม่ได้ตั้งให้ส่งอัตโนมัติ'],
     skipped: ['ok', '✓ วันนี้ส่งขึ้น dp ไปแล้ว — ข้ามรอบนี้'],
-    running: ['run', `⏳ กำลังส่งขึ้น dp … (${j.step === 'vendor' ? 'ประวัติ PR/PO (ผู้ขาย)' : j.step === 'po' ? 'วันที่ PO' : j.step === 'lot' ? 'lot / วันหมดอายุ' : 'Master: SOH + การใช้ + PO ค้าง'})`],
+    running: ['run', `⏳ กำลังส่งขึ้น dp … (${j.step === 'vendor' ? 'ประวัติ PR/PO (ผู้ขาย)' : j.step === 'prices' ? 'ราคาซื้อ' : j.step === 'images' ? 'รูปสินค้า' : j.step === 'po' ? 'วันที่ PO' : j.step === 'lot' ? 'lot / วันหมดอายุ' : 'Master: SOH + การใช้ + PO ค้าง'})`],
     ok: ['ok', `✓ ส่งขึ้น dp แล้ว ${j.ts} — ${[mas, lot, po].filter(Boolean).join(' · ')}`],
+    partial: ['err', `⚠ ส่งขึ้น dp ได้บางส่วน ${j.ts} — ${[lot, po].filter(Boolean).join(' · ')} · Master ไม่ผ่าน (ชี้เมาส์ดูสาเหตุ)`],
     error: ['err', `✗ ส่งขึ้น dp ไม่สำเร็จ ${j.ts} (ชี้เมาส์ดูสาเหตุ)`],
   }[j.status] || ['', ''];
   for (const id of ['#xp-auto', '#pd-auto']) {
     const el = $(id); if (!el) continue;
     el.className = 'dp-auto ' + cls;
     el.textContent = txt;
-    el.title = j.status === 'error' ? j.error
+    el.title = (j.status === 'error' || j.status === 'partial') ? (j.error + ' — รายละเอียดทุกรอบอยู่ใน logs\\dp_push.log')
              : j.status === 'ok' ? `ส่งเข้า ${((j.lots || j.po || {}).url) || ''} · เข้าระบบด้วย ${j.auth === 'key' ? 'key ลับ' : 'PIN ของทีม planner'}`
              : j.status === 'off' ? 'เปิดได้ที่ config.yaml → dp.auto_push: true'
              : j.status === 'skipped' ? 'ส่งอัตโนมัติวันละครั้งเพื่อไม่ให้ชนโควตาของ Cloudflare D1 — กดปุ่ม 🔄 ถ้าต้องการส่งซ้ำระหว่างวัน (ปิดได้ที่ config.yaml → dp.auto_push_once_a_day)' : '';

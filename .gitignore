@@ -1,14 +1,20 @@
+# 30/09/2026 เจ้าของสั่ง: ขึ้น git ทุกอย่าง ยกเว้นไฟล์ใหญ่ >10MB
+# ที่ยังกันไว้ด้านล่างมีเหตุผลเฉพาะ (ดู CLAUDE.md หัวข้อ "ไม่ส่งขึ้น dp หลังย้ายเครื่อง")
+
+# ความลับ / session login — ขึ้น git แล้วใครได้ repo ไปเข้า Odoo ในชื่อเจ้าของได้
 .env
-.venv/
 profile/
-logs/
+
+# ติดตั้งใหม่ได้เอง (RUN.bat) และผูกกับเครื่อง — ไฟล์เป็นหมื่นไฟล์
+.venv/
+node_modules/
 __pycache__/
 *.pyc
-node_modules/
-package.json
-package-lock.json
-dashboard/dist/
-exports/
-output/
 .wrangler/
-Claude outputs/
+
+# ตัวจำสถานะรายเครื่อง — สำเนาเก่าจาก git ทำให้ส่ง lot แบบ delta ไม่ได้ → ส่งทั้งชุด (dp บวม)
+logs/dp_lots_snapshot.json
+logs/dp_last_auto_push.txt
+logs/*.tmp
+
+# ไฟล์ใหญ่เกิน 10MB — เพิ่มชื่อไฟล์ที่นี่ (GitHub บล็อกไฟล์ >100MB)
