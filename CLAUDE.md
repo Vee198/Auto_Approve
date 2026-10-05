@@ -710,3 +710,26 @@ adopt 800 ล็อต → เขียน 4 · dp ถูกทับ → 409 �
 **git (30/09/2026 เจ้าของสั่ง "ไม่ต้อง gitignore เว้นแต่ไฟล์ใหญ่เกิน 10MB")** — ตอนนี้ขึ้น git ทั้ง `logs/`, `exports/`, `output/`, `dashboard/dist/` แล้ว
 ยังกันไว้เฉพาะ: `.env` (ความลับ) · `profile/` (cookie login Odoo ของ Edge = ใครได้ไปเข้า Odoo ในชื่อเจ้าของได้) · `.venv/` `node_modules/` (ติดตั้งใหม่ได้ · ผูกกับเครื่อง) ·
 `__pycache__` · `logs/dp_lots_snapshot.json` (สำเนาเก่าจาก git ทำให้ delta พัง → replace ทั้งชุด = dp บวม) · `logs/dp_last_auto_push.txt` (ตัวจำรายเครื่อง/รายวัน) · ไฟล์ >10MB ใส่ชื่อเพิ่มท้าย `.gitignore`
+
+---
+
+## ⚖️ 5 ต.ค. 2569 — ส่งสต็อกรายสาขาให้ dp (`branch_stock`) — สำหรับป้าย "สาขาตุน · คลังขาด"
+
+เจ้าของ: *"สาขาเอาของไปตุน ของในคลังไม่มี ทำให้ต้องสั่งของเข้ามาติดคลัง เสียตัง"* → dp ต้องรู้ว่า**สาขาไหน**ถือของ (เดิมส่งแค่ `soh_branch` ยอดรวม)
+- `odoo/master_sync.py` ขั้น 2 (SOH): ช่อง `soh_branch` / `soh_phm` เปลี่ยน `read_group("stock.quant", …, groupby=["product_id", "location_id"])` (ช่อง `soh_ekw` / `soh_tlh` เหมือนเดิม)
+  → `soh_*` ต่อสินค้า = Σ Available ทุก location (**ค่าเดิมต้องไม่เปลี่ยน** — Available = quantity − reserved_quantity ต่อ location ไม่ต่ำกว่า 0)
+  → แถวละ `branch_stock: {complete_name: Available}` เฉพาะ location ที่ > 0 · ชื่อ location ชุดเดียวกับ `branches` (การเบิก) จึงจับคู่กันได้ตรงๆ
+- จำนวนครั้งที่เรียก Odoo เท่าเดิม แค่ผลต่อครั้งใหญ่ขึ้น (สินค้า×สาขา) · `push_master` ไม่ต้องแก้ (ส่ง row ทั้งก้อนอยู่แล้ว)
+- dp เก็บที่ `items.brstock_json` (รุ่น 2026-10-05a ขึ้นไป) · **dp รุ่นเก่ารับได้** (คีย์เกินถูกข้าม) · บอทรุ่นเก่ากับ dp ใหม่ = brstock เป็น NULL → หน้าเว็บบอกให้เปิด RUN.bat รุ่นใหม่
+- ทดสอบใน cloud ด้วย rpc ปลอม: Σ location = ยอดเดิม · หัก reserved ต่อ location ถูก · ยังไม่ได้รันกับ Odoo จริง (เจ้าของเปิด RUN.bat 1 รอบแล้วดูหน้า ⚖️ ใน dp)
+
+## 📝 6 ต.ค. 2569 — EKW-CNI/RHO ไม่นับใน SOH · ส่งรายการเครื่อง (Assets Running) ขึ้น dp
+
+เจ้าของ: "EKW-CNI/RHO เป็นของไม่มีคุณภาพ รอส่งคืน Sub ไม่ต้องเอามาคำนวณรวมใน Stock on hand" และ "แต่ละเครื่องมีอยู่สาขาไหน ดู Accounting > Assets เอา Status Running เท่านั้น — MPT มีเครื่อง 20 เครื่อง ไม่ควรซื้อ 27 หัว"
+- `odoo/master_sync.py`: `EXCLUDE_LOCATIONS_DEFAULT = ["EKW-CNI/RHO"]` · `is_excluded_location()` (ชื่อเต็มหรือ location ลูก · ไม่สนตัวพิมพ์) · `bucket_of(name, exclude)` → `"soh_rho"` · ส่งช่อง `soh_rho` แยก (dp โชว์ "รอคืน Supplier" ไม่เข้าสูตร) · ของจองใน RHO ไม่นับใน `reserved` · `fetch_master(..., exclude_locations=)` ส่งต่อถึง `_fetch_company_master`
+- `config.yaml → master_sync.exclude_locations` (ไม่ใส่ = ค่าตั้งต้น · `[]` = ปิดการตัด)
+- **ใหม่** `odoo/asset_sync.py`: `fetch_assets` — `account.asset` `state = open` ต่อบริษัท (สลับ `rpc.company_ids` แล้วคืนค่าเดิมเสมอ เหมือน master_sync) · `fields_get` เลือกฟิลด์ analytic (`analytic_distribution` → % มากสุด → ชื่อจาก `account.analytic.account` · รุ่นเก่า `account_analytic_id`) · `branch_of("[1BK] One Bangkok") = "1BK"` · `push_assets` → dp `POST /api/import/assets` (dp ลบของบริษัทนั้นแล้วใส่ใหม่) · read-only ต่อ Odoo
+- `ui/server.py _dp_run_all`: ขั้น "เครื่อง (asset Running)" หลัง Master ก่อน lot · try แยก (ล้ม = log `assets_error` ชุดอื่นส่งต่อ) · `config.yaml → asset_sync {enabled, companies}`
+- เทสต์ใหม่: `tests/test_master_rho.py` (7) · `tests/test_asset_sync.py` (6) · `test_master_branches` ยังผ่าน
+- deploy: dp รุ่น 2026-10-08a ก่อน (ไม่งั้น `/api/import/assets` ตอบ 404 = ขั้นนี้ล้มแยก ชุดอื่นไม่กระทบ) แล้ว**ปิด-เปิด RUN.bat** และกด 🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง
+- ยังไม่ทำ: `expiry.py` ยังส่ง lot ใน RHO เข้า dp

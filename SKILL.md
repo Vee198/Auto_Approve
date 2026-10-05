@@ -207,3 +207,8 @@ description: บอท semi-auto ช่วย approve PR/PO/SO ใน Odoo 16 �
 - **กัน dp บวม**: ให้ส่งอัตโนมัติเครื่องเดียว (`config.yaml → dp.auto_push_hosts`) — 2 เครื่องสลับส่ง = snapshot ไม่ตรง → 409 → replace ~120k แถว/วัน
 - git: ขึ้นเกือบทุกอย่าง ยกเว้น `.env` / `profile/` / `.venv/` / `node_modules/` / `logs/dp_lots_snapshot.json` / `logs/dp_last_auto_push.txt` / ไฟล์ >10MB
 
+
+## 6 ต.ค. 2569 — RHO ไม่นับ + Assets Running → dp
+- `master_sync.exclude_locations` (config) ค่าตั้งต้น `EKW-CNI/RHO` → ช่อง `soh_rho` แยก ไม่อยู่ใน soh_ekw/branch · ของจองใน RHO ไม่นับ
+- `odoo/asset_sync.py` ดึง `account.asset` state=open → `{code,name,profile,analytic,branch}` (branch = [รหัส] ของ analytic) → dp `/api/import/assets` · ขั้นใน `_dp_run_all` หลัง Master · `config.yaml → asset_sync`
+- เทสต์ `test_master_rho.py` · `test_asset_sync.py`

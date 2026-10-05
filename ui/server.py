@@ -748,7 +748,9 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 async with lock:
                     data = await fetch_master(state["session"].rpc, mcfg.get("companies") or None,
                                               int(mcfg.get("months", 12)),
-                                              progress=lambda m: _dplog(f"[dp/master] {m}"))
+                                              progress=lambda m: _dplog(f"[dp/master] {m}"),
+                                              # 6/10/2026: location ที่ไม่นับเป็นของพร้อมใช้ (EKW-CNI/RHO รอคืน Supplier) · ไม่ใส่ = ค่าตั้งต้นในโค้ด
+                                              exclude_locations=mcfg.get("exclude_locations"))
                 async with dp_lock:
                     st["master"] = await asyncio.to_thread(push_master, data, state["config"], note)
                 per = " · ".join(f"{k} {v['rows']:,}" for k, v in (st["master"] or {}).get("companies", {}).items())
@@ -764,6 +766,24 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             st["master_error"] = master_err
             _dplog(f"[dp] ! ส่ง Master ไม่สำเร็จ: {e} — ส่งชุดที่เหลือต่อ")
             st.update(step="lot", ts=_now_hm())
+        # --- 🔧 เครื่องมือแพทย์ที่ Running ต่อสาขา (Accounting › Assets) → หน้า "หัว · เครื่อง" ของ dp (6 ต.ค. 2569) ---
+        # ชุดเล็ก (หลักร้อยแถว) · ล้มแล้วไม่กระทบชุดอื่น — dp แค่ยังไม่รู้จำนวนเครื่อง (ไม่คุมจำนวนหัว)
+        acfg = state["config"].get("asset_sync") or {}
+        if acfg.get("enabled", True):
+            try:
+                from odoo.asset_sync import fetch_assets, push_assets
+                async with lock:
+                    adata = await fetch_assets(state["session"].rpc, acfg.get("companies") or None,
+                                               progress=lambda m: _dplog(f"[dp/assets] {m}"))
+                async with dp_lock:
+                    st["assets"] = await asyncio.to_thread(push_assets, adata, state["config"], note)
+                per = " · ".join(f"{k} {v:,}" for k, v in (st["assets"] or {}).get("companies", {}).items())
+                _dplog(f"[dp] ส่งรายการเครื่อง (asset Running) ขึ้น dp แล้ว ({per})")
+            except Exception as e:                        # noqa: BLE001
+                st["assets_error"] = str(e)
+                _dplog(f"[dp] ! ส่งรายการเครื่องไม่สำเร็จ: {e} — ส่วนอื่นส่งต่อตามปกติ")
+        else:
+            _dplog("[dp] asset_sync ปิดอยู่ (config.yaml → asset_sync.enabled)")
         try:
             # --- lot / วันหมดอายุ (ทุกล็อตของบริษัทตาม config → expiry.companies) ---
             async with lock:

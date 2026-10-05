@@ -35,6 +35,21 @@ DEFAULT_MONTHS = 12       # จำนวนเดือนที่ปิดแ�
 # Odoo company id → ชื่อบริษัทใน dp (คอลัมน์ items.company) · ชื่อพวกนี้โผล่ในแถบเลือกบริษัทของหน้าเว็บ
 DP_COMPANY = {1: "SLC", 2: "Claire", 3: "AAS", 4: "InterLab", 9: "Lumie"}
 
+# 6 ต.ค. 2569 — เจ้าของ: "EKW-CNI/RHO เป็นของไม่มีคุณภาพ รอส่งคืน Sub ไม่ต้องเอามาคำนวณรวมใน Stock on hand"
+#   location ในรายการนี้ (และ location ลูกของมัน) → ช่อง soh_rho แยก **ไม่นับใน soh_ekw/soh_branch/…**
+#   dp โชว์เป็น "รอคืน Supplier" ในการ์ดสต็อกเฉยๆ · แก้รายการได้ที่ config.yaml → master_sync.exclude_locations
+EXCLUDE_LOCATIONS_DEFAULT = ["EKW-CNI/RHO"]
+
+
+def is_excluded_location(complete_name: str, exclude: list[str] | None) -> bool:
+    """ตรงชื่อเต็ม (ไม่สนตัวพิมพ์/ช่องว่างรอบ "/") หรือเป็น location ลูก เช่น "EKW-CNI/RHO/Shelf 1" """
+    n = "/".join(s.strip() for s in (complete_name or "").upper().split("/"))
+    for p in exclude or []:
+        q = "/".join(s.strip() for s in str(p or "").upper().split("/")).strip("/")
+        if q and (n == q or n.startswith(q + "/")):
+            return True
+    return False
+
 
 def dp_company_name(company_id: int, odoo_name: str = "") -> str:
     """ชื่อที่ dp ใช้ — ถ้าเจอบริษัทใหม่ที่ยังไม่ได้ map ให้ใช้คำแรกของชื่อใน Odoo กัน key ชนกัน"""
@@ -43,7 +58,7 @@ def dp_company_name(company_id: int, odoo_name: str = "") -> str:
     return (odoo_name or f"CO{company_id}").split()[0][:12] or f"CO{company_id}"
 
 
-def bucket_of(complete_name: str) -> str:
+def bucket_of(complete_name: str, exclude: list[str] | None = None) -> str:
     """
     location หนึ่งแห่ง → ช่อง SOH ของ dp · กฎนี้เจ้าของยืนยันเองเมื่อ 17 ก.ย. 2569 จากรายชื่อ location จริง
       ชื่อขึ้นต้น EKW  → คลัง (soh_ekw)        เช่น EKW-CNI, EKW-WHS, EKW/Stock
@@ -52,6 +67,8 @@ def bucket_of(complete_name: str) -> str:
       ที่เหลือ         → สาขา (soh_branch)     เช่น CPK-CNI, CLP-CNI, 1BK-CNI
     ถ้ามีสาขาใหม่เพิ่มใน Odoo จะตกมาเป็น "สาขา" อัตโนมัติ ไม่ต้องแก้โค้ด
     """
+    if exclude and is_excluded_location(complete_name, exclude):
+        return "soh_rho"                         # ของรอคืน Supplier — ไม่นับเป็นของพร้อมใช้
     n = (complete_name or "").upper()
     tail = n.split("/")[-1]                      # complete_name อาจเป็น "EKW-CNI/PRO"
     head = n.split("/")[0]
@@ -179,7 +196,8 @@ def pick_cost(p: dict, po: dict | None, vprice: tuple | None) -> tuple[float, st
 
 
 async def fetch_company_master(rpc, company_id: int, months: list[str],
-                               progress: Callable[[str], None] | None = None) -> list[dict]:
+                               progress: Callable[[str], None] | None = None,
+                               exclude_locations: list[str] | None = None) -> list[dict]:
     """
     ดึง Master ของบริษัทเดียว — สลับ rpc.company_ids เป็นบริษัทนั้นชั่วคราว แล้ว **คืนค่าเดิมเสมอ** (try/finally)
 
@@ -191,13 +209,14 @@ async def fetch_company_master(rpc, company_id: int, months: list[str],
     prev = list(getattr(rpc, "company_ids", None) or [])
     rpc.company_ids = [company_id]        # กัน context หลุดไปเห็นของบริษัทอื่น
     try:
-        return await _fetch_company_master(rpc, company_id, months, progress)
+        return await _fetch_company_master(rpc, company_id, months, progress, exclude_locations)
     finally:
         rpc.company_ids = prev
 
 
 async def _fetch_company_master(rpc, company_id: int, months: list[str],
-                                progress: Callable[[str], None] | None = None) -> list[dict]:
+                                progress: Callable[[str], None] | None = None,
+                                exclude_locations: list[str] | None = None) -> list[dict]:
     """
     ดึงข้อมูล Master ของบริษัทเดียวจาก Odoo → list ของแถวที่พร้อมส่งเข้า dp
     แต่ละแถว: {code, inv_id, name, uom, supplier, cost, soh_ekw, soh_branch, soh_tlh, soh_phm,
@@ -210,10 +229,12 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
     locs = await rpc.search_read("stock.location",
                                  [["usage", "=", "internal"], ["company_id", "=", company_id]],
                                  ["complete_name"], limit=5000, order="id asc")
-    buckets: dict[str, list[int]] = {"soh_ekw": [], "soh_branch": [], "soh_tlh": [], "soh_phm": []}
+    excl = EXCLUDE_LOCATIONS_DEFAULT if exclude_locations is None else list(exclude_locations)
+    buckets: dict[str, list[int]] = {"soh_ekw": [], "soh_branch": [], "soh_tlh": [], "soh_phm": [], "soh_rho": []}
     for l in locs:
-        buckets[bucket_of(l.get("complete_name") or "")].append(l["id"])
-    say(f"location {len(locs)} แห่ง (คลัง {len(buckets['soh_ekw'])} · สาขา {len(buckets['soh_branch'])} · รพ. {len(buckets['soh_tlh'])} · ห้องยา {len(buckets['soh_phm'])})")
+        buckets[bucket_of(l.get("complete_name") or "", excl)].append(l["id"])
+    say(f"location {len(locs)} แห่ง (คลัง {len(buckets['soh_ekw'])} · สาขา {len(buckets['soh_branch'])} · รพ. {len(buckets['soh_tlh'])} · ห้องยา {len(buckets['soh_phm'])}"
+        f" · ไม่นับ/รอคืน Supplier {len(buckets['soh_rho'])})")
 
     # ---------- 2) SOH ต่อช่อง (stock.quant = Inventory › Report › Stock on hand) ----------
     # 23/09/2026 — เจ้าของ: "ใน Odoo Available แค่ 2 แต่โปรแกรมโชว์ 6 ควรโชว์แค่ Available" (Motiva Ergonomix: On hand 6 · Reserved 4 · Available 2)
@@ -222,23 +243,40 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
     #   และส่ง `reserved` (Σ reserved_quantity ทุกที่เก็บ) แยกไป ให้ dp โชว์ "จองแล้ว" ไว้เทียบกลับเป็น On hand ได้ (ที่มาที่ไป)
     soh: dict[int, dict[str, float]] = {}
     reserved: dict[int, float] = {}
+    # 5 ต.ค. 2569 — เจ้าของ: "สาขาเอาของไปตุน ของในคลังไม่มี ต้องสั่งของเข้ามาติดคลัง" → dp ต้องรู้ว่า "สาขาไหน" ถือของ
+    #   ช่องที่ไม่ใช่คลังหลัก (soh_branch / soh_phm) group เพิ่มด้วย location_id → branch_stock {complete_name: Available}
+    #   ยอดรวมต่อสินค้ายังเท่าเดิมทุกตัว (Σ location = ค่าเดิม — เทสต์คุม) · เรียก Odoo เท่าเดิม แค่ผลต่อครั้งใหญ่ขึ้น
+    #   Available ต่อ location ไม่ต่ำกว่า 0 แล้วค่อยรวม (เดิมรวมก่อนแล้วตัด 0 — ต่างกันเฉพาะ location ที่จองเกินของ ซึ่ง Odoo ไม่ยอมให้เกิด)
+    by_loc_soh: dict[int, dict[str, float]] = {}
+    loc_name0 = {l["id"]: (l.get("complete_name") or f"LOC-{l['id']}") for l in locs}
     for key, loc_ids in buckets.items():
         if not loc_ids:
             continue
+        gb = ["product_id", "location_id"] if key in ("soh_branch", "soh_phm") else ["product_id"]
         try:
             g = await rpc.read_group("stock.quant", [["location_id", "in", loc_ids], ["quantity", "!=", 0]],
-                                     ["quantity", "reserved_quantity"], ["product_id"])
+                                     ["quantity", "reserved_quantity"], gb)
         except Exception as e:  # noqa: BLE001 — โมดูลไม่มี reserved_quantity → ถอยไป On hand แบบเดิม (บอกใน log)
             say(f"อ่าน reserved_quantity ไม่ได้ ({str(e)[:80]}) — ใช้ On hand แทน Available")
             g = await rpc.read_group("stock.quant", [["location_id", "in", loc_ids], ["quantity", "!=", 0]],
-                                     ["quantity"], ["product_id"])
+                                     ["quantity"], gb)
         for row in g:
             pid = _gid(row.get("product_id"))
             if pid:
                 q = row.get("quantity") or 0
                 rsv = row.get("reserved_quantity") or 0
-                soh.setdefault(pid, {})[key] = max(0.0, q - rsv)
-                if rsv:
+                av = max(0.0, q - rsv)
+                if len(gb) == 1:
+                    soh.setdefault(pid, {})[key] = av
+                else:
+                    sp = soh.setdefault(pid, {})
+                    sp[key] = sp.get(key, 0) + av
+                    if av > 0:
+                        lid = _gid(row.get("location_id"))
+                        ln = loc_name0.get(lid) or (row.get("location_id")[1] if isinstance(row.get("location_id"), (list, tuple)) and len(row["location_id"]) > 1 else f"LOC-{lid}")
+                        bs = by_loc_soh.setdefault(pid, {})
+                        bs[ln] = bs.get(ln, 0) + av
+                if rsv and key != "soh_rho":          # ของรอคืน Supplier ไม่นับทั้ง Available และจอง
                     reserved[pid] = reserved.get(pid, 0) + rsv
     say(f"SOH (Available = On hand − จอง) {len(soh):,} สินค้า · มีของถูกจอง {len(reserved):,} สินค้า")
 
@@ -343,6 +381,7 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
             "cost_po_ref": (po_cost.get(pid) or {}).get("ref"),
             "soh_ekw": ekw, "soh_branch": s.get("soh_branch", 0),
             "soh_tlh": tlh, "soh_phm": s.get("soh_phm", 0),
+            "soh_rho": s.get("soh_rho", 0),         # 6/10/2026: ของใน location ที่ไม่นับ (EKW-CNI/RHO รอคืน Supplier) — แยกไว้โชว์เฉยๆ
             "reserved": round(reserved.get(pid, 0), 3),   # 23/09/2026: ของที่ถูกจองไว้ (On hand = Σ soh_* + reserved)
             # dp เก็บ PO ค้างแยก EKW/TLH แต่ Odoo ให้มาเป็นก้อนเดียวต่อสินค้า → ลงช่อง EKW ช่องเดียว
             # (หน้าเว็บบวก 2 ช่องอยู่แล้ว ตัวเลขรวมจึงถูก) ไม่ได้แยกเพราะ PO ไม่ได้ผูกกับคลังปลายทางใน Odoo
@@ -351,6 +390,8 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
             # การเบิกรายสาขา (location ต้นทางของ move ที่ไปหาลูกค้า) — เก็บเฉพาะสาขาที่มียอด · ลำดับเดือนเดียวกับ usage
             "branches": {ln: [round(m.get(ym, 0), 3) for ym in months]
                          for ln, m in sorted(by_loc.get(pid, {}).items()) if any(m.values())},
+            # 5 ต.ค. 2569: สต็อก (Available) แยกต่อ location ของสาขา/ห้องยา — dp ใช้หา "สาขาตุน · คลังขาด" · เก็บเฉพาะที่มีของ
+            "branch_stock": {ln: round(q, 3) for ln, q in sorted(by_loc_soh.get(pid, {}).items()) if q > 0},
             # ใช้เฉพาะตอน INSERT สินค้าใหม่ที่ dp ยังไม่รู้จัก — ของเดิมไม่ถูกแตะ
             "whs_guess": "Both" if (ekw > 0 and tlh > 0) else ("TLH" if tlh > 0 and ekw == 0 else "EKW"),
             "lt_guess": lt_of.get(pid),
@@ -359,7 +400,8 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
 
 
 async def fetch_master(rpc, company_ids: list[int] | None = None, months_back: int = DEFAULT_MONTHS,
-                       progress: Callable[[str], None] | None = None) -> dict:
+                       progress: Callable[[str], None] | None = None,
+                       exclude_locations: list[str] | None = None) -> dict:
     """
     ดึง Master ของทุกบริษัทที่ระบุ (ไม่ระบุ = ทุกบริษัทใน Odoo)
     คืน {"months": [...], "companies": {dp_name: {"company_id": id, "rows": [...]}}}
@@ -382,7 +424,8 @@ async def fetch_master(rpc, company_ids: list[int] | None = None, months_back: i
         name = dp_company_name(c["id"], c.get("name"))
         say(f"[{name}] เริ่มดึงจาก Odoo …")
         try:
-            rows = await fetch_company_master(rpc, c["id"], months, progress=lambda m, n=name: say(f"[{n}] {m}"))
+            rows = await fetch_company_master(rpc, c["id"], months, progress=lambda m, n=name: say(f"[{n}] {m}"),
+                                              exclude_locations=exclude_locations)
         except Exception as e:  # noqa: BLE001 — บริษัทเดียวล้ม ห้ามทำให้บริษัทอื่นไม่ได้ส่ง
             msg = str(e).splitlines()[0][:200]
             say(f"[{name}] ข้าม — ดึงไม่สำเร็จ: {msg}")
