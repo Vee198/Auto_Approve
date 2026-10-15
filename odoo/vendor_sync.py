@@ -9,10 +9,15 @@ READ-ONLY ล้วน — เรียกแค่ search_read / read เท่
 ไฟล์นี้เติมช่องว่างนั้น โดยส่งเป็น "ระดับหัวเอกสาร" (1 แถว = 1 ใบ) ไม่ส่งรายบรรทัด
 เพราะหน้าเว็บไม่ได้ใช้รายบรรทัด และบรรทัดมีเป็นหมื่นทำให้ payload บวมเปล่าๆ
 
-นิยาม "ส่งตรงเวลา" (on_time) — ตัดสินที่ระดับใบ:
-  รับของครบแล้ว (ทุกบรรทัดมี date_done) และ  max(date_done) <= max(date_planned)  → ตรงเวลา
-  ถ้ายังรับไม่ครบ → on_time = None (ยังตัดสินไม่ได้ ไม่เอาไปคิดเปอร์เซ็นต์)
+นิยาม "ส่งตรงเวลา" (on_time) — ตัดสินที่ระดับใบ **จากใบรับ (stock.picking ขาเข้า)** (แก้ 15/10/2026):
+  รับครบ = มีใบรับ Done อย่างน้อย 1 ใบ และไม่มีใบรับขาเข้าที่ยังเปิดอยู่ (ไม่ใช่ done/cancel)
+  วันที่ส่งจริง = max(stock.picking.date_done) ของใบรับที่ Done (UTC → เวลาไทย)
+  ตรงเวลา = วันที่ส่งจริง <= max(purchase.order.line.date_planned) (UTC → เวลาไทย)
+  ยังมีใบรับเปิดอยู่ / ไม่มีใบรับเลย → on_time = None (ยังตัดสินไม่ได้ ไม่เอาไปคิดเปอร์เซ็นต์)
   late_days = จำนวนวันที่เกินวันนัด (เป็นลบ = มาก่อนกำหนด)
+  ⚠ เดิมใช้ purchase.order.line.date_done ทุกบรรทัด — ฟิลด์นี้ไม่ถูกเติมเมื่อรับผ่านใบรับ/backorder
+    (PO2604-0425 ใบรับ Done ครบแต่ date_done ว่าง) → PO แบบนี้เคยถูกนับว่า "ยังรับไม่ครบ" ตลอด
+  Odoo ที่ไม่มี stock.picking.purchase_id (ไม่ได้ลง purchase_stock) → ถอยไปใช้ date_done แบบเดิม
 """
 from __future__ import annotations
 
@@ -28,6 +33,49 @@ PO_LIMIT = 8000
 def _d(v) -> str | None:
     """datetime/date ของ Odoo → 'YYYY-MM-DD' (ตัด 10 ตัวแรก) · False/None → None"""
     return str(v)[:10] if v else None
+
+
+def _th_day(v) -> str | None:
+    """datetime UTC ของ Odoo ('YYYY-MM-DD HH:MM:SS') → วันที่ไทย 'YYYY-MM-DD' · date ล้วน/False → ตัด 10 ตัว/None
+    (เหมือน expiry.utc_to_th_date — ไม่บวก 7 ชม. ส่งของที่รับ 00:00–07:00 ไทยจะเพี้ยนไป 1 วัน)"""
+    if not v:
+        return None
+    t = str(v)
+    if len(t) >= 19:
+        try:
+            return (datetime.strptime(t[:19], "%Y-%m-%d %H:%M:%S") + timedelta(hours=7)).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    return t[:10]
+
+
+async def fetch_receipts(rpc, po_ids: list[int]) -> dict[int, dict] | None:
+    """สรุปใบรับขาเข้าต่อ PO: {po_id: {"done": วันรับล่าสุด(ไทย)|None, "n_done": int, "n_open": int}}
+    คืน None ถ้าอ่าน stock.picking ไม่ได้ (ไม่มี purchase_id) → ผู้เรียกถอยไปใช้ date_done แบบเดิม"""
+    out: dict[int, dict] = {}
+    try:
+        for i in range(0, len(po_ids), 300):
+            part = po_ids[i:i + 300]
+            picks = await rpc.search_read(
+                "stock.picking", [["purchase_id", "in", part], ["picking_type_code", "=", "incoming"]],
+                ["purchase_id", "state", "date_done"], limit=50000)
+            for pk in picks:
+                pid = _m2o_id(pk.get("purchase_id"))
+                if pid is None:
+                    continue
+                r = out.setdefault(pid, {"done": None, "n_done": 0, "n_open": 0})
+                st = pk.get("state")
+                if st == "done":
+                    r["n_done"] += 1
+                    d = _th_day(pk.get("date_done"))
+                    if d and (r["done"] is None or d > r["done"]):
+                        r["done"] = d
+                elif st != "cancel":
+                    r["n_open"] += 1
+    except Exception as e:  # noqa: BLE001
+        print(f"[vendor_sync] อ่านใบรับไม่ได้ ({str(e).splitlines()[0][:120]}) — ใช้ date_done ของบรรทัดแบบเดิม")
+        return None
+    return out
 
 
 def _cutoff(months_back: int) -> str:
@@ -74,7 +122,7 @@ async def fetch_po_docs(rpc, company_ids: list[int], months_back: int = DEFAULT_
             a["n"] += 1
             a["qty"] += float(l.get("product_qty") or 0)
             a["recv"] += float(l.get("qty_received") or 0)
-            p, dn = _d(l.get("date_planned")), _d(l.get("date_done"))
+            p, dn = _th_day(l.get("date_planned")), _th_day(l.get("date_done"))
             if p and (a["planned"] is None or p > a["planned"]):
                 a["planned"] = p
             if dn:
@@ -83,9 +131,15 @@ async def fetch_po_docs(rpc, company_ids: list[int], months_back: int = DEFAULT_
             else:
                 a["all_done"] = False
 
+    rec = await fetch_receipts(rpc, ids)          # None = ใช้ date_done ของบรรทัดแบบเดิม
     out = []
     for oid, o in by_id.items():
         a = agg.get(oid, dict(n=0, qty=0.0, recv=0.0, planned=None, done=None, all_done=False))
+        if rec is not None:
+            r = rec.get(oid) or {}
+            # รับครบ = มีใบรับ Done และไม่มีใบรับเปิดค้าง (backorder ที่ถูกปฏิเสธ = ไม่มีใบเปิด → นับว่าจบตามวันรับล่าสุด)
+            a["all_done"] = bool(r.get("n_done")) and not r.get("n_open")
+            a["done"] = r.get("done")
         on_time, late = None, None
         if a["all_done"] and a["n"] and a["done"] and a["planned"]:
             late = (datetime.strptime(a["done"], "%Y-%m-%d") - datetime.strptime(a["planned"], "%Y-%m-%d")).days
