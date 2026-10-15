@@ -1,0 +1,31 @@
+﻿ts,user,company,model,id,name,method,state_before,state_after,result,detail,dry_run
+2026-10-12T08:41:53,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13099,PR2610-0035,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-10-12T08:41:53,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13099,PR2610-0035,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-10-12T09:06:59,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13100,PR2610-0072,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-10-12T09:06:59,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13100,PR2610-0072,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-10-12T09:10:32,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13099,PR2610-0035,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-10-12T09:10:33,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13099,PR2610-0035,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-10-12T10:14:31,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13101,PR2610-0073,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-10-12T10:14:31,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13101,PR2610-0073,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-10-12T11:03:12,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19078,PO2610-0048,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T11:03:12,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19077,PO2610-0047,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T14:58:48,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.order,19099,PO2610-0271,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T14:58:48,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.order,19091,PO2610-0268,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T14:58:48,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13110,PR2610-0078,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-10-12T14:58:49,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13110,PR2610-0078,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-10-12T14:58:49,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13107,PR2610-0037,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-10-12T14:58:50,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13107,PR2610-0037,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-10-12T15:01:46,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13111,PR2610-0038,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-10-12T15:01:47,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13111,PR2610-0038,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-10-12T15:58:00,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19108,PO2610-0063,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T15:58:00,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19107,PO2610-0062,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T15:58:01,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19105,PO2610-0060,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T15:58:01,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19106,PO2610-0061,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T15:58:01,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19104,PO2610-0059,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T15:58:02,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,18712,PO2609-0163,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T20:59:39,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19102,PO2610-0058,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T20:59:39,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.order,19101,PO2610-0272,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-12T20:59:39,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13111,PR2610-0038,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-10-12T20:59:40,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13111,PR2610-0038,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-10-12T20:59:40,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13110,PR2610-0078,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-10-12T20:59:40,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13110,PR2610-0078,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False

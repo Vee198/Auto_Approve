@@ -733,3 +733,24 @@ adopt 800 ล็อต → เขียน 4 · dp ถูกทับ → 409 �
 - เทสต์ใหม่: `tests/test_master_rho.py` (7) · `tests/test_asset_sync.py` (6) · `test_master_branches` ยังผ่าน
 - deploy: dp รุ่น 2026-10-08a ก่อน (ไม่งั้น `/api/import/assets` ตอบ 404 = ขั้นนี้ล้มแยก ชุดอื่นไม่กระทบ) แล้ว**ปิด-เปิด RUN.bat** และกด 🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง
 - ยังไม่ทำ: `expiry.py` ยังส่ง lot ใน RHO เข้า dp
+
+## 📦 15 ต.ค. 2569 — แท็บ "PO ค้างรับ" โชว์บรรทัดที่รับของแล้ว → เลิกใช้ `date_done` ตัดสินใจจากใบรับแทน
+
+**อาการ (เจ้าของส่งภาพ)**: PO2604-0425 (พิรานันท์ ภู่ตระกูล · SLC Niacinamide Cream IN000001191 · สั่ง 450) ขึ้นในแท็บ เกินกำหนด 112 วัน
+แต่ใน Odoo ปุ่ม **2 Receipt** มีใบรับ `REC/EKW-WHS-2607-0006` (Effective 02/07/2026 · Done 160) และ backorder `REC/EKW-WHS-2607-0039` (Effective 21/07/2026) **Done ทั้งคู่**
+
+**สาเหตุ**: `fetch_outstanding_po_lines()` กรอง `purchase.order.line.date_done = False` (ตามผล check_po_dates.py 03/09) — ฟิลด์นี้ **ไม่ถูกเติมเมื่อรับผ่านใบรับ/backorder**
+(ยังไม่ได้เปิดดูค่าในระบบจริง: browser pane ของ Claude ไม่ได้ login Odoo · Claude-in-Chrome ต่อไม่ได้ วันนั้น) → ห้ามใช้ `date_done` ตัดสินว่า "รับแล้ว"
+
+**แก้ (`odoo/po_dates.py`)**
+- domain: `order_id.state = purchase` **และ** `move_ids.state not in (done, cancel)` = ยังมีใบรับเปิดอยู่จริง · ใบรับ Done หมด/ถูกยกเลิก = ไม่มีอะไรต้องรอ → ไม่โชว์
+- Odoo ไม่รู้จัก `move_ids` (ไม่ได้ลง purchase_stock) → จับ exception ถอยไปดึงทั้งหมดแล้วกรอง `qty_received < product_qty` ฝั่ง Python
+- `qty` = **สั่ง − รับแล้ว** (ไม่ติดลบ · จำนวนเต็มเป็น int ให้ CSV เหมือนเดิม) + เพิ่ม `qty_ordered`, `qty_received` · กระทบ: ตาราง, CSV ให้ dp, อีเมลสรุป, `aggregate_po_dates` → dp `pr_qty` (ตรงกับ master_sync ที่ใช้ `product_qty − qty_received` อยู่แล้ว)
+- UI (`ui/index.html` → `poDatesRow`): คอลัมน์ "จำนวน" → "ค้างรับ" + บรรทัดเล็ก "สั่ง X · รับแล้ว Y" เมื่อรับไปบางส่วน · ข้อความใต้ตัวกรองเปลี่ยนตาม · อีเมล (`mailer.build_po_dates_summary`) หัวคอลัมน์ "ค้างรับ"
+- เจ้าของเคยบอก 03/09 ว่า "ไม่ต้องแยกสถานะรับบางส่วน" — รอบนี้**ไม่ได้แยกสถานะ** แค่โชว์ยอดที่ยังไม่ได้รับจริง (ถ้าไม่ชอบ ถอยกลับเป็น product_qty ได้ที่บรรทัด `"qty":` บรรทัดเดียว)
+- เทสต์: `tests/test_po_dates_received.py` (4 — domain ใหม่ · ไม่มี date_done · qty 450−160=290 · fallback) · `tests/test_mock.py::test_po_dates` แก้ assert domain แล้วผ่าน
+- dp: รอบแรกหลังรีสตาร์ท `push_po_dates` จะส่งใหม่ 1 ครั้ง (fp เปลี่ยนเพราะรหัสที่รับครบหายไป + qty เปลี่ยน) ไม่ใช่ส่งซ้ำทุกวัน
+
+**ยังค้าง / ต้องถามเจ้าของ**
+- `odoo/vendor_sync.py` นิยาม "ส่งตรงเวลา" ใช้ `date_done` ทุกบรรทัด → PO ที่รับผ่าน backorder น่าจะถูกนับเป็น "ยังรับไม่ครบ" (on_time=None) · ทางแก้ที่น่าจะถูก = ใช้ `max(stock.picking.date_done)` ของใบรับที่ Done แทน
+- dp `/api/import/po-dates` เป็น partial-update ต่อรหัส — รหัสที่รับครบแล้วและหายจากรายการ **ไม่ถูกล้างบน dp** (ถ้า dp ไม่ล้างเอง) ต้องเช็คฝั่ง dp

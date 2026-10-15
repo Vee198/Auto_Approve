@@ -183,7 +183,7 @@
           <select id="pd-year"></select></label>
         <label title="รหัส EX* คือรายการค่าใช้จ่ายใน Odoo (Miscellaneous, Ad. Media, ซ่อมบำรุง, ครุภัณฑ์ ฯลฯ) ไม่ใช่สินค้าคงคลัง — ปกติซ่อนไว้เพราะไม่เกี่ยวกับทีม Demand Planning"><input type="checkbox" id="pd-ex"> รวมรหัส EX (ค่าใช้จ่าย)</label>
       </div>
-      <div class="sub" style="padding:10px 16px 0">ดึงสดจาก Odoo ทุกครั้งที่เปิดแท็บนี้ (read-only) — บรรทัดที่ "รับของแล้ว" (มี Effective Date) จะไม่แสดงในนี้แล้ว · ปุ่ม Export และอีเมลใช้ปีเดียวกับที่เลือกไว้</div>
+      <div class="sub" style="padding:10px 16px 0">ดึงสดจาก Odoo ทุกครั้งที่เปิดแท็บนี้ (read-only) — แสดงเฉพาะบรรทัดที่ใบรับ (Receipt) ยังไม่ Done ครบ · ใบรับ Done หมดแล้ว = ไม่แสดง · ช่อง "ค้างรับ" = สั่ง − รับแล้ว · ปุ่ม Export และอีเมลใช้ปีเดียวกับที่เลือกไว้</div>
       <div id="pd-table"></div>
     </div>
   </div>
@@ -585,7 +585,7 @@ function poDatesRow(r) {
   const code = r.code ? `<span class="sub">(${esc(r.code)})</span>` : '<span class="flag bad">ไม่มีรหัส</span>';
   return `<tr class="${r.late ? 'notready' : ''}"><td class="name">${esc(r.po)}</td>
     <td><span class="co">${esc(coShort(r.company || ''))}</span></td><td>${esc(r.partner || '')}</td>
-    <td>${esc(r.product || '')} ${code}</td><td class="num">${fmt(r.qty)}</td>
+    <td>${esc(r.product || '')} ${code}</td><td class="num">${fmt(r.qty)}${r.qty_received > 0 ? `<div class="sub" title="สั่ง ${fmt(r.qty_ordered)} · รับแล้ว ${fmt(r.qty_received)} — จำนวนที่โชว์คือส่วนที่ยังไม่ได้รับ">สั่ง ${fmt(r.qty_ordered)} · รับแล้ว ${fmt(r.qty_received)}</div>` : ''}</td>
     <td>${esc(r.order_date || '')}</td><td>${esc(r.eta || '—')}</td><td class="num">${overdue}</td></tr>`;
 }
 function renderPoDates() {
@@ -596,7 +596,7 @@ function renderPoDates() {
     + (PD_HIDDEN_EX ? ` · ซ่อนค่าใช้จ่าย (EX) ${PD_HIDDEN_EX}` : '')
     + (PD_HIDDEN_CO ? ` · ซ่อนบริษัทอื่น ${PD_HIDDEN_CO}` : '');
   $('#pd-table').innerHTML = PD_ROWS.length
-    ? `<table><thead><tr><th></th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th class="num">จำนวน</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th class="num">เกินกำหนด (วัน)</th></tr></thead>
+    ? `<table><thead><tr><th></th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th class="num">ค้างรับ</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th class="num">เกินกำหนด (วัน)</th></tr></thead>
        <tbody>${PD_ROWS.map(poDatesRow).join('')}</tbody></table>`
     : '<div class="empty">ไม่มี PO ที่ยังค้างรับตอนนี้ 🎉</div>';
 }

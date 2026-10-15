@@ -372,7 +372,7 @@ async def test_po_dates():
         async def search_read(self, model, domain, fields, limit=1000, order=None):
             assert model == "purchase.order.line"
             FakePoDatesRPC.domain_seen = domain
-            assert domain[:2] == [["order_id.state", "=", "purchase"], ["date_done", "=", False]]
+            assert domain[:2] == [["order_id.state", "=", "purchase"], ["move_ids.state", "not in", ["done", "cancel"]]]  # 15/10/2026 เลิกใช้ date_done
             return [
                 dict(id=1, order_id=[100, "PO2609-0001"], product_id=[10, "[IN000000001] widget"], product_qty=50, date_planned=ETA_A + " 00:00:00"),
                 dict(id=2, order_id=[101, "PO2609-0002"], product_id=[10, "[IN000000001] widget"], product_qty=30, date_planned=ETA_A2 + " 00:00:00"),  # รหัสเดียวกัน วันหลัง -> รวม qty ไม่แทนที่วันที่

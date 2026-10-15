@@ -228,7 +228,7 @@ class Mailer:
     @staticmethod
     def build_po_dates_summary(rows: list[dict], year: int | None = None) -> dict:
         """
-        สรุปอีเมล "PO ค้างรับ" จาก po_dates.fetch_outstanding_po_lines() (state=purchase, date_done ว่าง)
+        สรุปอีเมล "PO ค้างรับ" จาก po_dates.fetch_outstanding_po_lines() (state=purchase, ใบรับยังไม่ Done ครบ — แก้ 15/10/2026)
         คอลัมน์ "เกินกำหนด (วัน)" ขึ้น <b> สีแดงเมื่อเกิน 3 วัน (ตามที่เจ้าของขอ 03/09/2026)
         แถวเรียงตาม eta เร็วสุดก่อนอยู่แล้ว (มาจาก fetch_outstanding_po_lines) → รายการเกินกำหนดมากสุดลอยขึ้นบน
         year: ปีของ PO ที่กรองมา (แสดงในหัวข้อ/เนื้ออีเมลให้ผู้รับรู้ขอบเขต) — None = ทุกปี
@@ -247,7 +247,7 @@ class Mailer:
         else:
             parts.append("<table border='1' cellpadding='4' cellspacing='0' style='border-collapse:collapse;font-size:13px'>"
                          "<tr><th>เลขที่ PO</th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th>รหัส</th>"
-                         "<th style='text-align:right'>จำนวน</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th>เกินกำหนด (วัน)</th></tr>")
+                         "<th style='text-align:right'>ค้างรับ</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th>เกินกำหนด (วัน)</th></tr>")
             for r in rows:
                 days = r.get("days")
                 overdue = "" if days is None else (str(-days) if days < 0 else "0")

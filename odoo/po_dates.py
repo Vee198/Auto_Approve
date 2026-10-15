@@ -11,8 +11,11 @@ READ-ONLY ล้วน — เรียกแค่ search_read / read (เม�
 
 อาศัยผลตรวจสอบจาก check_po_dates.py (logs/po_date_check.json) ที่ยืนยันแล้วว่า:
   - purchase.order.line.date_planned  = วันที่ Odoo คาดว่าของจะเข้า (Expected Arrival) ต่อบรรทัด
-  - purchase.order.line.date_done     = วันที่รับของจริง (Effective Date) — ว่าง (false) แปลว่ายังไม่รับ
-    → นี่คือ field ที่ใช้กรอง "ยังค้างรับอยู่" ทุกจุดในไฟล์นี้ (domain date_done = False)
+  - purchase.order.line.date_done     = วันที่รับของจริง (Effective Date)
+    ⚠ 15/10/2026: **ใช้ตัดสินว่า "รับแล้ว" ไม่ได้** — PO2604-0425 รับครบ 2 ใบ (REC/EKW-WHS-2607-0006 + backorder -0039
+    สถานะ Done ทั้งคู่) แต่บรรทัดยังโผล่ในแท็บ PO ค้างรับ = date_done ของบรรทัดไม่ถูกเติมเมื่อรับผ่านใบรับ/backorder
+    → ตอนนี้ "ค้างรับ" = บรรทัดที่ยังมี **stock.move ขาเข้าที่ยังไม่ Done/Cancel** (move_ids.state) — ตัวเดียวกับที่ทำให้
+      ปุ่ม Receipt ของ PO ยังมีใบรับเปิดอยู่ · จำนวนที่โชว์ = product_qty − qty_received (ยอดที่ยังไม่ได้รับจริง)
   - product.product.ref_old_id        = รหัสสินค้าแบบ SLC-MASTER-INV — ตรงกับ items.code ของ dp เป๊ะ
 """
 from __future__ import annotations
@@ -22,6 +25,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 TH_TZ = timezone(timedelta(hours=7))  # เครื่องผู้ใช้ไม่มี tzdata (ดู CLAUDE.md) ห้ามใช้ ZoneInfo
+
+
+def _num(x) -> float | int:
+    """จำนวนเต็มคืน int (CSV/dp เห็น 80 ไม่ใช่ 80.0 เหมือนเดิม) · มีเศษคืน float"""
+    x = float(x or 0)
+    return int(x) if x.is_integer() else round(x, 4)
 
 
 def _today_str() -> str:
@@ -77,7 +86,7 @@ def filter_ex(rows: list[dict], include_ex: bool = False) -> tuple[list[dict], i
 
 async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]:
     """
-    ดึงบรรทัด PO ที่ "ยืนยันแล้ว" (state=purchase) และ "ยังไม่รับของ" (date_done ว่าง) จาก Odoo
+    ดึงบรรทัด PO ที่ "ยืนยันแล้ว" (state=purchase) และ "ยังมีใบรับเปิดอยู่" (move_ids.state ไม่ใช่ done/cancel) จาก Odoo
     พร้อมรายละเอียดครบต่อบรรทัด — ใช้แสดงในแท็บ "📦 PO ค้างรับ" ของ Review UI
 
     year: กรองเฉพาะ PO ที่ "วันที่สั่ง" (order_id.date_order) อยู่ในปีนั้น (None = ทุกปี)
@@ -94,14 +103,24 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
 
     หมายเหตุ: rpc.company_ids ต้องถูกตั้งไว้แล้วก่อนเรียกฟังก์ชันนี้ (ปกติตั้งครั้งเดียวตอน login)
     """
-    domain = [["order_id.state", "=", "purchase"], ["date_done", "=", False]]
+    year_dom = []
     if year:
-        domain += [["order_id.date_order", ">=", f"{int(year)}-01-01 00:00:00"],
-                   ["order_id.date_order", "<=", f"{int(year)}-12-31 23:59:59"]]
-    lines = await rpc.search_read(
-        "purchase.order.line", domain,
-        ["order_id", "product_id", "product_qty", "date_planned"],
-        limit=5000, order="date_planned asc")
+        year_dom = [["order_id.date_order", ">=", f"{int(year)}-01-01 00:00:00"],
+                    ["order_id.date_order", "<=", f"{int(year)}-12-31 23:59:59"]]
+    fields = ["order_id", "product_id", "product_qty", "qty_received", "date_planned"]
+    # 15/10/2026: เดิมกรอง date_done = False → บรรทัดที่รับครบแล้วผ่านใบรับ/backorder ยังโผล่ (PO2604-0425)
+    # ใหม่: ยังมีใบรับเปิดอยู่ (move ที่ยังไม่ done/cancel) = ของยังมาไม่ครบจริง · ใบรับ Done หมด/ถูกยกเลิก = ไม่มีอะไรต้องรอแล้ว
+    try:
+        lines = await rpc.search_read(
+            "purchase.order.line",
+            [["order_id.state", "=", "purchase"], ["move_ids.state", "not in", ["done", "cancel"]]] + year_dom,
+            fields, limit=5000, order="date_planned asc")
+    except Exception as e:  # noqa: BLE001 — เผื่อ Odoo ไม่มี move_ids (ไม่ได้ลง purchase_stock) → ถอยไปเทียบจำนวนรับ
+        print(f"[po_dates] กรองด้วยใบรับไม่ได้ ({str(e).splitlines()[0][:120]}) — ใช้ จำนวนรับ < จำนวนสั่ง แทน")
+        lines = await rpc.search_read(
+            "purchase.order.line", [["order_id.state", "=", "purchase"]] + year_dom,
+            fields, limit=5000, order="date_planned asc")
+        lines = [l for l in lines if float(l.get("qty_received") or 0) < float(l.get("product_qty") or 0)]
     if not lines:
         return []
 
@@ -130,7 +149,10 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
             "partner": order["partner_id"][1] if order.get("partner_id") else "",
             "code": code,
             "product": prod.get("name") or (l["product_id"][1] if l.get("product_id") else ""),
-            "qty": l.get("product_qty") or 0,
+            # จำนวนที่ยังไม่ได้รับจริง (สั่ง − รับแล้ว) · ไม่ติดลบ · แสดงยอดสั่ง/รับแยกไว้ให้ดูด้วย
+            "qty": _num(max(0.0, float(l.get("product_qty") or 0) - float(l.get("qty_received") or 0))),
+            "qty_ordered": _num(l.get("product_qty")),
+            "qty_received": _num(l.get("qty_received")),
             "order_date": str(order["date_order"])[:10] if order.get("date_order") else "",
             "eta": eta,
             "days": days,
