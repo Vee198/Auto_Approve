@@ -309,7 +309,12 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
         say(f"การใช้ {ym}: {len(n_pid):,} สินค้า ({len(g):,} สินค้า×สาขา)")
 
     # ---------- 4) PO ค้างรับ (จำนวนที่สั่งแล้วแต่ของยังไม่เข้า) ----------
-    po_out: dict[int, float] = {}
+    # 20 ต.ค. 2569: เจ้าของพบ Xeomin dp โชว์ PO ค้าง 2,000 แต่ใน Odoo มีใบรับของรอรับแค่ 1,000 (PO2610-0381)
+    #   สาเหตุ: วิธีเดิม = Σ(product_qty − qty_received) ของ "ทุกบรรทัด PO" ที่ state=purchase/done รวมกันทั้งประวัติ
+    #   บรรทัดเก่าที่ปิดไปแล้วแต่รับไม่ครบ/ไม่เคยกดรับ (เช่น ยกเลิกยอดที่เหลือ, แก้ qty หลังรับ) จะค้างสะสมเป็น "PO ค้าง" ปลอม
+    #   วิธีใหม่ = ของที่ Odoo "รอรับจริง": stock.move จากบรรทัด PO (purchase_line_id) ที่ state ไม่ใช่ done/cancel/draft
+    #   ตรงกับที่ผู้ใช้เห็นในใบรับของ (Receipt) ที่ยังไม่ Validate · ถ้าอ่านไม่ได้ → ถอยไปใช้วิธีเดิม
+    po_out_lines: dict[int, float] = {}
     try:
         g = await rpc.read_group("purchase.order.line",
                                  [["state", "in", ["purchase", "done"]], ["company_id", "=", company_id]],
@@ -319,9 +324,30 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
             if pid:
                 left = (row.get("product_qty") or 0) - (row.get("qty_received") or 0)
                 if left > 0:
-                    po_out[pid] = left
+                    po_out_lines[pid] = left
+    except Exception as e:  # noqa: BLE001
+        say(f"อ่าน PO ค้างรับ (แบบบรรทัด PO) ไม่ได้: {e}")
+    po_out: dict[int, float] = {}
+    try:
+        g = await rpc.read_group("stock.move",
+                                 [["purchase_line_id", "!=", False],
+                                  ["state", "in", ["waiting", "confirmed", "partially_available", "assigned"]],
+                                  ["company_id", "=", company_id]],
+                                 ["product_qty"], ["product_id"])
+        for row in g:
+            pid = _gid(row.get("product_id"))
+            q = row.get("product_qty") or 0
+            if pid and q > 0:
+                po_out[pid] = q
+        diff = sorted(((abs(po_out.get(p, 0) - po_out_lines.get(p, 0)), p) for p in set(po_out) | set(po_out_lines)), reverse=True)
+        n_diff = sum(1 for d, _ in diff if d > 0.5)
+        say(f"PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม {n_diff:,} สินค้า")
+        for d, p in diff[:8]:
+            if d > 0.5:
+                say(f"   product_id {p}: รอรับจริง {po_out.get(p, 0):,.0f} · วิธีเดิม {po_out_lines.get(p, 0):,.0f}")
     except Exception as e:  # noqa: BLE001 — ไม่มี PO ก็ยังส่ง SOH/การใช้ได้ ไม่ต้องล้มทั้งรอบ
-        say(f"อ่าน PO ค้างรับไม่ได้ (ข้ามไป): {e}")
+        say(f"อ่านใบรับของที่รอไม่ได้ ใช้วิธีเดิม (ผลรวมบรรทัด PO): {e}")
+        po_out = po_out_lines
     say(f"PO ค้างรับ {len(po_out):,} สินค้า")
 
     # ---------- 5) รายละเอียดสินค้า ----------
