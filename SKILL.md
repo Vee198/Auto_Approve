@@ -220,3 +220,10 @@ description: บอท semi-auto ช่วย approve PR/PO/SO ใน Odoo 16 �
 - เทสต์ `python tests\test_po_dates_received.py` (4) + `test_mock.test_po_dates` · รีสตาร์ท RUN.bat
 - ✅ เจ้าของยืนยันแล้ว: PO2604-0425 หายจากแท็บ (15/10/2026)
 - ✅ `vendor_sync.py` (on_time แท็บผู้ขาย) แก้เป็นใบรับแล้ว — `fetch_receipts()` · เทสต์ `python tests\test_vendor_ontime.py` (6)
+
+## 20 ต.ค. 2569 — ส่ง "PO ค้างรับรายบรรทัด" ขึ้น dp (ให้ dp ตรงกับหน้า 📦 PO ที่ยังค้างรับ)
+- `po_dates.fetch_outstanding_po_lines` เพิ่มคีย์ `inv_id` (default_code) ในแต่ละแถว
+- `dp_sync.push_open_pos(rows, companies, cfg)` → POST `/api/import/open-pos` ต่อบริษัท (ชื่อตาม master_sync.DP_COMPANY, replace ทั้งชุด, ส่งแม้ไม่มีแถว)
+- `ui/server.py _dp_run_all` เพิ่มขั้น "PO ค้างรับรายบรรทัด" (ใช้ all_rows ที่ดึงไว้แล้ว, ตัด EX*, try/except ไม่กระทบขั้นอื่น; dp รุ่นเก่าไม่มี endpoint → log เตือนแล้วไปต่อ)
+- เมื่อแก้ master_sync (r26) เปลี่ยนชื่อบริษัทซ้ำ (Lumie) ใช้ `ชื่อ-{id}` — push_open_pos ใช้ id→ชื่อ จาก DP_COMPANY โดยตรงจึงไม่ชนกัน
+- ใช้: เปิด RUN.bat ใหม่ → กด 🔄 "ส่งทั้งหมดขึ้น dp อีกครั้ง"

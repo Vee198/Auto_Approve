@@ -475,3 +475,30 @@ def push_po_dates(rows: list[dict], cfg: dict, note: str = "Auto_Approve_Odoo", 
     _add_written(state, written)
     save_push_state(state, log_dir)
     return {"codes": len(items), "rowsUpdated": updated, "url": cl.url, "auth": cl.mode, "written": written}
+
+def push_open_pos(rows: list[dict], companies: list[str], cfg: dict, note: str = "Auto_Approve_Odoo",
+                  progress: Callable[[str], None] | None = None) -> dict:
+    """
+    ส่ง "PO ค้างรับ" รายบรรทัด (po_dates.fetch_outstanding_po_lines — ตัวเดียวกับแท็บ 📦 PO ค้างรับของบอท: ใบรับยังไม่ Done)
+    ขึ้น dp (POST /api/import/open-pos) — เพิ่ม 20 ต.ค. 2569 ให้ตัวเลข "PO ค้าง" ใน dp ตรงกับหน้าบอท/Odoo
+    (เดิม dp ประมาณเองจาก qty_received ของใบ PO + ผลรวมทุกบรรทัด → ได้ PO ค้างปลอม เช่น Xeomin 2,000 ทั้งที่จริง 1,000)
+
+    แต่ละบริษัทแทนที่ทั้งชุด (replace) — ส่งแม้ไม่มีแถว (= ไม่มี PO ค้างเลย) เพื่อล้างของเก่า
+    ชื่อบริษัทใน dp ใช้ตาม master_sync.DP_COMPANY (บริษัทที่ไม่ได้ map ข้าม)
+    คืน {companies: {dp_name: n}, written}
+    """
+    from odoo.master_sync import DP_COMPANY
+    cl = _client(cfg)
+    by_co: dict[str, list[dict]] = {c: [] for c in companies}
+    for r in rows:
+        name = DP_COMPANY.get(r.get("company_id"))
+        if not name or name not in by_co:
+            continue
+        by_co[name].append({k: r.get(k) for k in ("po", "partner", "code", "inv_id", "product", "qty", "qty_ordered", "qty_received", "order_date", "eta")})
+    out: dict[str, int] = {}
+    for name, rs in by_co.items():
+        res = cl.post("/api/import/open-pos", {"company": name, "rows": rs, "replace": True, "note": note})
+        out[name] = int(res.get("rows") or len(rs))
+        if progress:
+            progress(f"{name} {out[name]:,} บรรทัด")
+    return {"companies": out, "written": sum(out.values()), "url": cl.url}

@@ -148,6 +148,7 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
             "company_id": order["company_id"][0] if order.get("company_id") else None,
             "partner": order["partner_id"][1] if order.get("partner_id") else "",
             "code": code,
+            "inv_id": (prod.get("default_code") or "").strip(),   # 20/10/2026: dp จับคู่ SKU ที่ไม่มี ref_old_id ด้วย default_code
             "product": prod.get("name") or (l["product_id"][1] if l.get("product_id") else ""),
             # จำนวนที่ยังไม่ได้รับจริง (สั่ง − รับแล้ว) · ไม่ติดลบ · แสดงยอดสั่ง/รับแยกไว้ให้ดูด้วย
             "qty": _num(max(0.0, float(l.get("product_qty") or 0) - float(l.get("qty_received") or 0))),

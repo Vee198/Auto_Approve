@@ -771,3 +771,10 @@ adopt 800 ล็อต → เขียน 4 · dp ถูกทับ → 409 �
 - ฟิลด์ที่ส่ง dp ไม่เปลี่ยนชื่อ/รูปแบบ (`date_done`, `on_time`, `late_days`) → **ฝั่ง dp ไม่ต้องแก้** · vendor_sync เป็น upsert → รอบแรกหลังรีสตาร์ทเขียนเฉพาะใบที่ค่าเปลี่ยน (ไม่ replace ทั้งชุด · dp ไม่บวม)
 - เทสต์ `tests/test_vendor_ontime.py` (6: PO2604-0425 late 26 · ตรงวันนัดพอดีหลังแปลงเวลาไทย + ใบ cancel ไม่นับเปิด · ใบรับเปิดค้าง = None แม้บรรทัดมี date_done · ไม่มีใบรับ = None · fallback)
 - ยังไม่ได้รันกับ Odoo จริง — หลังรีสตาร์ทดู `logs\dp_push.log` บรรทัด `[dp] ส่งประวัติ PR/PO ขึ้น dp แล้ว … เขียนจริง N ใบ` (รอบแรก N จะมากกว่าปกติเพราะ on_time ของใบเก่าเปลี่ยน)
+
+## 20 ต.ค. 2569 — ส่ง "PO ค้างรับรายบรรทัด" ขึ้น dp (ให้ dp ตรงกับหน้า 📦 PO ที่ยังค้างรับ)
+- `po_dates.fetch_outstanding_po_lines` เพิ่มคีย์ `inv_id` (default_code) ในแต่ละแถว
+- `dp_sync.push_open_pos(rows, companies, cfg)` → POST `/api/import/open-pos` ต่อบริษัท (ชื่อตาม master_sync.DP_COMPANY, replace ทั้งชุด, ส่งแม้ไม่มีแถว)
+- `ui/server.py _dp_run_all` เพิ่มขั้น "PO ค้างรับรายบรรทัด" (ใช้ all_rows ที่ดึงไว้แล้ว, ตัด EX*, try/except ไม่กระทบขั้นอื่น; dp รุ่นเก่าไม่มี endpoint → log เตือนแล้วไปต่อ)
+- เมื่อแก้ master_sync (r26) เปลี่ยนชื่อบริษัทซ้ำ (Lumie) ใช้ `ชื่อ-{id}` — push_open_pos ใช้ id→ชื่อ จาก DP_COMPANY โดยตรงจึงไม่ชนกัน
+- ใช้: เปิด RUN.bat ใหม่ → กด 🔄 "ส่งทั้งหมดขึ้น dp อีกครั้ง"

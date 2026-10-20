@@ -808,6 +808,18 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 st["po"] = await asyncio.to_thread(push_po_dates, po_rows, state["config"], note)
             _dplog(f"[dp] วันที่ PO: {st['po'].get('reason')}" if st["po"].get("skipped")
                   else f"[dp] ส่งวันที่ PO ขึ้น dp แล้ว {st['po']['codes']:,} รหัส (แก้ {st['po']['rowsUpdated']:,} แถว)")
+            # --- PO ค้างรับรายบรรทัด (ใบรับยังไม่ Done) ทุกบริษัท → dp ใช้นับ "PO ค้าง" + แท็บตาม PO (20/10/2026) ---
+            try:
+                from odoo.dp_sync import push_open_pos
+                _open_rows, _ = filter_ex(all_rows, False)
+                _cos = list((st["master"] or {}).get("companies", {}).keys()) if st.get("master") else []
+                async with dp_lock:
+                    st["open_pos"] = await asyncio.to_thread(push_open_pos, _open_rows, _cos, state["config"], note,
+                                                             lambda m: _dplog(f"[dp/open-pos] {m}"))
+                _dplog(f"[dp] ส่ง PO ค้างรับรายบรรทัดขึ้น dp แล้ว ({' · '.join(f'{k} {v:,}' for k, v in st['open_pos']['companies'].items())})")
+            except Exception as e:                    # noqa: BLE001 — dp รุ่นเก่าไม่มี endpoint นี้ ก็ยังใช้งานต่อได้
+                st["open_pos_error"] = str(e)
+                _dplog(f"[dp] ! ส่ง PO ค้างรับรายบรรทัดไม่สำเร็จ: {e} — dp จะใช้วิธีประมาณเดิมแทน")
             st.update(status="partial" if master_err else "ok", error=master_err, step="", ts=_now_hm())
         except DpSyncError as e:                      # ตั้งค่าไม่ครบ / dp ปฏิเสธ — บอกวิธีแก้ ไม่ใช่ traceback
             st.update(status="error", error=str(e), ts=_now_hm())
