@@ -113,12 +113,12 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
     try:
         lines = await rpc.search_read(
             "purchase.order.line",
-            [["order_id.state", "=", "purchase"], ["move_ids.state", "not in", ["done", "cancel"]]] + year_dom,
+            [["order_id.state", "in", ["purchase", "done"]], ["move_ids.state", "not in", ["done", "cancel"]]] + year_dom,
             fields, limit=5000, order="date_planned asc")
     except Exception as e:  # noqa: BLE001 — เผื่อ Odoo ไม่มี move_ids (ไม่ได้ลง purchase_stock) → ถอยไปเทียบจำนวนรับ
         print(f"[po_dates] กรองด้วยใบรับไม่ได้ ({str(e).splitlines()[0][:120]}) — ใช้ จำนวนรับ < จำนวนสั่ง แทน")
         lines = await rpc.search_read(
-            "purchase.order.line", [["order_id.state", "=", "purchase"]] + year_dom,
+            "purchase.order.line", [["order_id.state", "in", ["purchase", "done"]]] + year_dom,
             fields, limit=5000, order="date_planned asc")
         lines = [l for l in lines if float(l.get("qty_received") or 0) < float(l.get("product_qty") or 0)]
     if not lines:

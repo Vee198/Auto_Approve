@@ -227,3 +227,4 @@ description: บอท semi-auto ช่วย approve PR/PO/SO ใน Odoo 16 �
 - `ui/server.py _dp_run_all` เพิ่มขั้น "PO ค้างรับรายบรรทัด" (ใช้ all_rows ที่ดึงไว้แล้ว, ตัด EX*, try/except ไม่กระทบขั้นอื่น; dp รุ่นเก่าไม่มี endpoint → log เตือนแล้วไปต่อ)
 - เมื่อแก้ master_sync (r26) เปลี่ยนชื่อบริษัทซ้ำ (Lumie) ใช้ `ชื่อ-{id}` — push_open_pos ใช้ id→ชื่อ จาก DP_COMPANY โดยตรงจึงไม่ชนกัน
 - ใช้: เปิด RUN.bat ใหม่ → กด 🔄 "ส่งทั้งหมดขึ้น dp อีกครั้ง"
+- (แก้ต่อ) `po_dates` นับ PO ที่ state = purchase **หรือ done (Locked)** — เดิมนับแค่ purchase ทำให้ PO ที่ถูกล็อกแต่ใบรับยังค้าง (เช่น Xeomin PO2610-0381) หายจากหน้าบอทและ dp
