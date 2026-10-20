@@ -820,6 +820,18 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             except Exception as e:                    # noqa: BLE001 — dp รุ่นเก่าไม่มี endpoint นี้ ก็ยังใช้งานต่อได้
                 st["open_pos_error"] = str(e)
                 _dplog(f"[dp] ! ส่ง PO ค้างรับรายบรรทัดไม่สำเร็จ: {e} — dp จะใช้วิธีประมาณเดิมแทน")
+            # --- แค็ตตาล็อกสินค้าทั้งหมด (รหัส+ชื่อ) ให้ช่องค้นหา dp ค้นเจอสินค้าที่ไม่มีสต็อก/ยอดใช้ (20/10/2026) ---
+            try:
+                from odoo.master_sync import fetch_catalog, push_catalog
+                async with lock:
+                    _cat = await fetch_catalog(state["session"].rpc, (state["config"].get("master_sync") or {}).get("companies") or None,
+                                               progress=lambda m: _dplog(f"[dp/catalog] {m}"))
+                async with dp_lock:
+                    st["catalog"] = await asyncio.to_thread(push_catalog, _cat, state["config"], note)
+                _dplog(f"[dp] ส่งแค็ตตาล็อกสินค้าขึ้น dp แล้ว ({' · '.join(f'{k} {v:,}' for k, v in st['catalog']['companies'].items())})")
+            except Exception as e:                    # noqa: BLE001 — dp รุ่นเก่า/ดึงไม่ได้ ไม่กระทบขั้นอื่น
+                st["catalog_error"] = str(e)
+                _dplog(f"[dp] ! ส่งแค็ตตาล็อกสินค้าไม่สำเร็จ: {e} — ช่องค้นหาจะค้นได้เฉพาะสินค้าที่มีใน dp")
             st.update(status="partial" if master_err else "ok", error=master_err, step="", ts=_now_hm())
         except DpSyncError as e:                      # ตั้งค่าไม่ครบ / dp ปฏิเสธ — บอกวิธีแก้ ไม่ใช่ traceback
             st.update(status="error", error=str(e), ts=_now_hm())

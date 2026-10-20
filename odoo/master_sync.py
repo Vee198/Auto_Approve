@@ -112,14 +112,27 @@ _LEAD_CODES = re.compile(r"^(\s*\[[^\]]*\]\s*)+")
 
 
 def full_product_name(p: dict) -> str:
-    """ชื่อเต็มสำหรับ dp: display_name ตัด [รหัส] นำหน้าออก · ถ้า display_name ว่าง/สั้นกว่า name ให้ใช้ name"""
+    """
+    ชื่อเต็มสำหรับ dp: display_name ตัด [รหัส] นำหน้าออก · ถ้า display_name ว่าง/สั้นกว่า name ให้ใช้ name
+    20/10/2026: บางสินค้า (225 รายการ) display_name ที่ได้กลับเหลือแค่ "(Size: …)" ไม่มีชื่อสินค้า → ค้นชื่อไม่เจอ
+    (เช่น "Gauze Drain Sterile") — ถ้าผลลัพธ์ขึ้นต้นด้วย "(" หรือไม่มีชื่อ template อยู่ ให้เติมชื่อ template (name / product_tmpl_id) หน้าให้
+    """
     name = (p.get("name") or "").strip()
+    tmpl = p.get("product_tmpl_id")
+    tname = (tmpl[1] if isinstance(tmpl, (list, tuple)) and len(tmpl) > 1 else "") or ""
+    tname = _LEAD_CODES.sub("", str(tname)).strip()
+    base = name or tname
     dn = (p.get("display_name") or "").strip()
+    out = name
     if dn:
         stripped = _LEAD_CODES.sub("", dn).strip()
         if stripped and len(stripped) >= len(name):
-            return stripped
-    return name
+            out = stripped
+    if base and out.startswith("(") :
+        out = f"{base} {out}".strip()
+    elif not out:
+        out = base
+    return out
 
 
 def _gid(v):
@@ -358,11 +371,11 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
     # ถ้าอ่าน avg_cost ไม่ได้ (โมดูลเปลี่ยน) ถอยไปอ่านแค่ standard_price — ห้ามให้ Master ทั้งรอบล้มเพราะต้นทุน
     try:
         prods = await _read_chunked(rpc, "product.product", pids,
-                                    ["ref_old_id", "default_code", "name", "display_name", "uom_name", "standard_price", "avg_cost"])
+                                    ["ref_old_id", "default_code", "name", "display_name", "product_tmpl_id", "uom_name", "standard_price", "avg_cost"])
     except Exception as e:  # noqa: BLE001
         say(f"อ่าน avg_cost ไม่ได้ ({str(e)[:80]}) — ใช้ standard_price อย่างเดียว")
         prods = await _read_chunked(rpc, "product.product", pids,
-                                    ["ref_old_id", "default_code", "name", "display_name", "uom_name", "standard_price"])
+                                    ["ref_old_id", "default_code", "name", "display_name", "product_tmpl_id", "uom_name", "standard_price"])
     say(f"อ่านรายละเอียดสินค้า {len(prods):,} รายการ")
     po_cost = await fetch_last_po_cost(rpc, pids, company_id, say)
 
@@ -457,6 +470,15 @@ async def fetch_master(rpc, company_ids: list[int] | None = None, months_back: i
             say(f"[{name}] ข้าม — ดึงไม่สำเร็จ: {msg}")
             out["failed"][name] = msg
             continue
+        # 19 ต.ค. 2569 — บั๊ก: Odoo มีบริษัทที่ชื่อขึ้นต้น "Lumie" อยู่ 2 บริษัท (id 9 ที่ map ไว้ + อีกบริษัทที่ยังไม่ map)
+        #   dp_company_name() ตัดคำแรกของชื่อ → ได้ "Lumie" เหมือนกัน → บริษัทที่ 2 (0 สินค้า) เขียนทับ Lumie ตัวจริงใน out["companies"]
+        #   → dp ไม่เคยได้ข้อมูล Lumie จากบอทเลย (ค้างที่ชีท 8 ก.ย.) · แก้: ชื่อชนกัน → ถ้าไม่มีสินค้าให้ข้าม, ถ้ามีให้ต่อท้าย -<id>
+        if name in out["companies"]:
+            if not rows:
+                say(f"[{name}] บริษัท id {c['id']} ({c.get('name')}) ชื่อซ้ำกับที่ดึงไว้แล้วและไม่มีสินค้า — ข้าม (ไม่เขียนทับ)")
+                continue
+            name = f"{name}-{c['id']}"
+            say(f"[{name}] ชื่อซ้ำ → ใช้ชื่อ {name} แทน")
         out["companies"][name] = {"company_id": c["id"], "odoo_name": c.get("name"), "rows": rows}
         say(f"[{name}] ได้ {len(rows):,} สินค้า")
     if not out["companies"] and out["failed"]:
@@ -514,4 +536,77 @@ def push_master(data: dict, cfg: dict, note: str = "Auto_Approve_Odoo",
         out["companies"][name] = {"rows": len(rows), "updated": upd, "inserted": ins, "untouched": untouched}
         out["rows"] += len(rows)
     out["auth"] = cl.mode
+    return out
+
+
+# ============================================================
+#  📚 แค็ตตาล็อกสินค้าทั้งหมดจาก Odoo (20/10/2026) — ให้ช่องค้นหา dp ค้นเจอ "ทุกรหัส/ทุกชื่อ"
+# ============================================================
+# เจ้าของ: "SKU มันไม่ครบ ค้นรหัส/ชื่อไม่เจอ" (เช่น Lafullan) — Master ส่งเฉพาะสินค้าที่มีสต็อก/ยอดใช้/PO ค้างในรอบ
+#   สินค้าที่ไม่ขยับเลยจึงไม่มีใน dp · ชุดนี้ส่งแค่ รหัส+ชื่อ ของสินค้าทุกตัวที่มี default_code (ไม่สร้างแถว SKU ใน dp)
+CATALOG_CHUNK = 1500
+
+
+async def fetch_catalog(rpc, company_ids: list[int] | None = None,
+                        progress: Callable[[str], None] | None = None) -> dict:
+    """คืน {dp_name: [{code, inv_id, name}]} — อ่านอย่างเดียว (search_read) · บริษัทไหนล้มก็ข้าม"""
+    say = progress or (lambda _m: None)
+    comps = await rpc.search_read("res.company", [], ["name"], limit=100, order="id asc")
+    if company_ids:
+        comps = [c for c in comps if c["id"] in company_ids]
+    allowed = await allowed_company_ids(rpc)
+    if allowed:
+        comps = [c for c in comps if c["id"] in allowed]
+    out: dict[str, list[dict]] = {}
+    for c in comps:
+        name = dp_company_name(c["id"], c.get("name"))
+        prev = list(getattr(rpc, "company_ids", None) or [])
+        rpc.company_ids = [c["id"]]
+        try:
+            rows: list[dict] = []
+            off = 0
+            while True:
+                part = await rpc.call("product.product", "search_read", [[["default_code", "!=", False]]],
+                                      {"fields": ["ref_old_id", "default_code", "name", "display_name", "product_tmpl_id"],
+                                       "limit": 2000, "offset": off, "order": "id asc"})
+                for p in part:
+                    inv = (p.get("default_code") or "").strip()
+                    code = (p.get("ref_old_id") or "").strip() or inv
+                    if code:
+                        rows.append({"code": code, "inv_id": inv, "name": full_product_name(p)})
+                if len(part) < 2000:
+                    break
+                off += 2000
+        except Exception as e:  # noqa: BLE001
+            say(f"[{name}] แค็ตตาล็อก: ข้าม — {str(e).splitlines()[0][:160]}")
+            continue
+        finally:
+            rpc.company_ids = prev
+        if name in out:                       # ชื่อซ้ำ (เช่น Lumie 2 บริษัท) → รวมเข้าชุดเดิม ไม่เขียนทับ
+            out[name].extend(rows)
+        else:
+            out[name] = rows
+        say(f"[{name}] แค็ตตาล็อก {len(rows):,} รหัส")
+    return out
+
+
+def push_catalog(data: dict, cfg: dict, note: str = "Auto_Approve_Odoo",
+                 progress: Callable[[str], None] | None = None) -> dict:
+    """ส่งแค็ตตาล็อกเข้า dp (POST /api/import/catalog) — แต่ละบริษัทแทนที่ทั้งชุด · บริษัทที่ไม่มีแถวไม่ส่ง (กันล้างของเดิม)"""
+    say = progress or (lambda _m: None)
+    cl = _client(cfg)
+    out = {"companies": {}, "rows": 0}
+    for name, rows in data.items():
+        if not rows:
+            continue
+        seen: dict[str, dict] = {}
+        for r in rows:
+            seen[r["code"]] = r
+        rows = list(seen.values())
+        for i in range(0, len(rows), CATALOG_CHUNK):
+            cl.post("/api/import/catalog", {"company": name, "rows": rows[i:i + CATALOG_CHUNK],
+                                           "replace": i == 0, "note": note}, timeout=120)
+        out["companies"][name] = len(rows)
+        out["rows"] += len(rows)
+        say(f"{name} {len(rows):,} รหัส")
     return out

@@ -779,3 +779,5 @@ adopt 800 ล็อต → เขียน 4 · dp ถูกทับ → 409 �
 - เมื่อแก้ master_sync (r26) เปลี่ยนชื่อบริษัทซ้ำ (Lumie) ใช้ `ชื่อ-{id}` — push_open_pos ใช้ id→ชื่อ จาก DP_COMPANY โดยตรงจึงไม่ชนกัน
 - ใช้: เปิด RUN.bat ใหม่ → กด 🔄 "ส่งทั้งหมดขึ้น dp อีกครั้ง"
 - (แก้ต่อ) `po_dates` นับ PO ที่ state = purchase **หรือ done (Locked)** — เดิมนับแค่ purchase ทำให้ PO ที่ถูกล็อกแต่ใบรับยังค้าง (เช่น Xeomin PO2610-0381) หายจากหน้าบอทและ dp
+- (20 ต.ค. แก้ชื่อสินค้าหาย) `master_sync.full_product_name`: สินค้า ~225 รายการ display_name เหลือแค่ "(Size: …)" → ค้นชื่อเช่น Gauze Drain Sterile ไม่เจอ · ตอนนี้ถ้าผลขึ้นต้นด้วย "(" จะเติมชื่อ template (name / product_tmpl_id) นำหน้า — ต้องกด 🔄 ส่งใหม่ถึงจะแก้ชื่อใน dp
+- **20 ต.ค. 2569 แค็ตตาล็อกสินค้าทั้งหมด:** `master_sync.fetch_catalog` (product.product ที่มี default_code ทุกบริษัท, อ่านอย่างเดียว) + `push_catalog` → dp `/api/import/catalog` (รหัส+ชื่อ ไม่สร้าง SKU) · `ui/server.py _dp_run_all` เพิ่มขั้นหลังขั้น PO ค้างรับ (try/except) — ให้ช่องค้นหา dp หาสินค้าที่ไม่มีสต็อก/ยอดใช้เจอ
