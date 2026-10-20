@@ -738,7 +738,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             from odoo.dp_sync import ensure_dp_up
             await asyncio.to_thread(ensure_dp_up, state["config"], _dplog)
         except Exception as e:  # noqa: BLE001
-            st.update(status="error", step="", error=str(e).splitlines()[0][:300], ts=_now_hm())
+            st.update(status="error", step="", error=(str(e).splitlines() or [repr(e)])[0][:300], ts=_now_hm())
             _dplog(f"[dp] ! {e}")
             return
         try:
@@ -762,7 +762,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         except Exception as e:  # noqa: BLE001
             # 30/09/2026: เดิม return ตรงนี้ → Master ล้มทีเดียว lot/วันที่ PO/ราคา/ผู้ขาย ไม่ได้ส่งทั้งหมด
             # ตอนนี้ส่งชุดที่เหลือต่อ แล้วจบด้วยสถานะ "partial" (บอกว่า Master ล้มเพราะอะไร)
-            master_err = f"Master: {str(e).splitlines()[0][:300]}"
+            master_err = f"Master: {(str(e).splitlines() or [repr(e)])[0][:300]}"
             st["master_error"] = master_err
             _dplog(f"[dp] ! ส่ง Master ไม่สำเร็จ: {e} — ส่งชุดที่เหลือต่อ")
             st.update(step="lot", ts=_now_hm())

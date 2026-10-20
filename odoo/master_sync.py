@@ -33,7 +33,7 @@ MASTER_CHUNK = 120        # แถวต่อ request เข้า dp (D1 จ�
 DEFAULT_MONTHS = 12       # จำนวนเดือนที่ปิดแล้วที่ส่งให้ dp (dp ใช้ avgWindow 12 เดือนเป็นค่าเริ่มต้น)
 
 # Odoo company id → ชื่อบริษัทใน dp (คอลัมน์ items.company) · ชื่อพวกนี้โผล่ในแถบเลือกบริษัทของหน้าเว็บ
-DP_COMPANY = {1: "SLC", 2: "Claire", 3: "AAS", 4: "InterLab", 9: "Lumie"}
+DP_COMPANY = {1: "SLC", 2: "Claire", 3: "AAS", 4: "InterLab", 9: "Lumie", 15: "LumieLab"}   # 15 = Lumie Lab (เพิ่ม 20/10/2026 · เดิมชื่อชนกับ Lumie House)
 
 # 6 ต.ค. 2569 — เจ้าของ: "EKW-CNI/RHO เป็นของไม่มีคุณภาพ รอส่งคืน Sub ไม่ต้องเอามาคำนวณรวมใน Stock on hand"
 #   location ในรายการนี้ (และ location ลูกของมัน) → ช่อง soh_rho แยก **ไม่นับใน soh_ekw/soh_branch/…**
@@ -466,7 +466,7 @@ async def fetch_master(rpc, company_ids: list[int] | None = None, months_back: i
             rows = await fetch_company_master(rpc, c["id"], months, progress=lambda m, n=name: say(f"[{n}] {m}"),
                                               exclude_locations=exclude_locations)
         except Exception as e:  # noqa: BLE001 — บริษัทเดียวล้ม ห้ามทำให้บริษัทอื่นไม่ได้ส่ง
-            msg = str(e).splitlines()[0][:200]
+            msg = (str(e).splitlines() or [repr(e)])[0][:200]
             say(f"[{name}] ข้าม — ดึงไม่สำเร็จ: {msg}")
             out["failed"][name] = msg
             continue
@@ -578,7 +578,7 @@ async def fetch_catalog(rpc, company_ids: list[int] | None = None,
                     break
                 off += 2000
         except Exception as e:  # noqa: BLE001
-            say(f"[{name}] แค็ตตาล็อก: ข้าม — {str(e).splitlines()[0][:160]}")
+            say(f"[{name}] แค็ตตาล็อก: ข้าม — {(str(e).splitlines() or [repr(e)])[0][:160]}")
             continue
         finally:
             rpc.company_ids = prev

@@ -1,0 +1,4 @@
+﻿ts,user,company,model,id,name,method,state_before,state_after,result,detail,dry_run
+2026-10-17T13:33:07,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.order,19296,PO2610-0406,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-17T13:33:07,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.order,19279,PO2610-0392,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-10-17T13:33:08,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.order,19273,PO2610-0386,action_sign_prepare,draft,to verify,ok,draft → to verify,False

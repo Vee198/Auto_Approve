@@ -256,7 +256,8 @@ cd "C:\Users\vee.vs\Desktop\Project\Auto_Approve_Odoo"
 
 | ค่า | ทำอะไร | ตัวอย่าง / ค่าที่ใช้อยู่ |
 |---|---|---|
-| `companies` | **บริษัทที่บอทดึงใบมาให้ approve** — 1 = Aesthetic Answer, 9 = Lumie House (อื่นๆ: 2 Claire Aesthetic, 3 Aesthetic Solution, 4 SLC Inter Lab) | `[1, 9]` |
+| `companies` | **บริษัทที่บอทดึงใบมาให้ approve** — 1 = Aesthetic Answer, 2 = Claire Aesthetic, 3 = Aesthetic Solution, 4 = SLC Inter Lab, 9 = Lumie House, 15 = Lumie Lab · บริษัทที่ account ไม่มีสิทธิ์ถูกข้ามเอง | `[1, 2, 3, 4, 9, 15]` |
+| `so.enabled` / `so.companies` | แท็บ Sale Order (กด Confirm SO) เปิด/ปิด · บริษัทที่ดึง SO มาให้ confirm (ไม่ใส่ = เท่ากับ `companies`) | `true` / `[1, 2, 3, 4, 9, 15]` |
 | `po_dates.companies` | **บริษัทที่แสดงในแท็บ "📦 PO ค้างรับ"** (รวมถึงไฟล์ CSV ที่ส่งให้ dp และอีเมลสรุป) — คนละตัวกับข้างบน · `[1, 9]` = ดูทั้ง 2 บริษัท · `[]` หรือลบบรรทัดทิ้ง = ทุกบริษัท | `[1]` (เฉพาะ Aesthetic Answer) |
 | `dp.url` | URL ของเว็บ dp ที่จะส่ง lot / วันที่ PO ขึ้นไป | `https://demand-planning.vee-vs.workers.dev` |
 | `dp.pin` | PIN ทีม planner บนเว็บ dp ที่บอทใช้ login (ทางเลือก: ตั้ง `DP_IMPORT_KEY` ใน `.env` แทน) | `"111111"` |

@@ -28,7 +28,7 @@ TH_TZ = timezone(timedelta(hours=7))          # Windows ไม่มีฐาน
 PR_MODEL = "purchase.request"
 LINE_MODEL = "product.request.line"
 # ชื่อบริษัทฝั่ง dp → id ของ Odoo (ตรงข้ามกับ DP_COMPANY ใน expiry.py)
-CO_ID = {"SLC": 1, "Claire": 2, "AAS": 3, "InterLab": 4, "Lumie": 9}
+CO_ID = {"SLC": 1, "Claire": 2, "AAS": 3, "InterLab": 4, "Lumie": 9, "LumieLab": 15}
 # เมธอดที่ห้ามเรียกจากไฟล์นี้เด็ดขาด — มีไว้ให้เทสต์ grep เจอ และให้คนอ่านโค้ดเห็นเจตนา
 FORBIDDEN = ("action_approve_dept_manager", "action_approve_head_manager", "action_sign_prepare", "button_confirm")
 

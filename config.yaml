@@ -1,7 +1,9 @@
 # Auto Approve Odoo — การตั้งค่า
 odoo_url: https://odoo.slc-group.com
-companies: [1, 9]      # บริษัทที่ต้อง approve: 1 = Aesthetic Answer Co., Ltd., 9 = Lumie House Co., Ltd.
-                       # (อื่นๆ: 2 Claire Aesthetic, 3 Aesthetic Solution, 4 SLC Inter Lab)
+companies: [1, 2, 3, 4, 9, 15]   # บริษัทที่ต้อง approve PR/PO (เพิ่มครบ 6 บริษัท 20/10/2026)
+                       #   1 = Aesthetic Answer · 2 = Claire Aesthetic · 3 = Aesthetic Solution · 4 = SLC Inter Lab
+                       #   9 = Lumie House · 15 = Lumie Lab
+                       #   บริษัทที่ account ไม่มีสิทธิ์จะถูกตัดออกเองตอนเปิดโปรแกรม (ดูบรรทัด [app] ในหน้าต่างดำ)
 ui_port: 8765
 dry_run: false         # true = ปุ่ม Dry-run ติ๊กไว้ตั้งแต่เปิด (แนะนำ true ตอนรันครั้งแรก)
 headless: false        # ต้องเป็น false เพื่อให้ login เองได้เมื่อ session หมด
@@ -9,7 +11,7 @@ browser: auto          # auto = ลอง Edge → Chrome → Chromium ของ
 
 so:                    # แท็บ "🛍️ Sale Order" — กด Confirm Sales Order (draft → sale)
   enabled: true        # true = โชว์แท็บ SO · false = ซ่อนแท็บ SO (ถ้ายังไม่อยากใช้)
-  companies: [1, 9]    # บริษัทที่ต้อง confirm SO: ปกติเป็นตัวเดียวกับ `companies` ข้างบน (PO/PR) แต่ตั้งแยกได้ถ้า SO ที่รอเจ้าของอยู่คนละบริษัท
+  companies: [1, 2, 3, 4, 9, 15]   # บริษัทที่ต้อง confirm SO: ปกติเป็นตัวเดียวกับ `companies` ข้างบน (PO/PR) แต่ตั้งแยกได้ถ้า SO ที่รอเจ้าของอยู่คนละบริษัท
 
 po_dates:              # แท็บ "📦 PO ค้างรับ" + ปุ่ม Export ให้ dp + อีเมลสรุป (คนละเรื่องกับการ approve ข้างบน)
   companies: [1]       # แสดงเฉพาะบริษัทนี้ — 1 = Aesthetic Answer (Lumie House id 9 ไม่เกี่ยวกับทีม Demand Planning)

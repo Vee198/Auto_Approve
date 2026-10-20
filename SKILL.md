@@ -58,7 +58,7 @@ description: บอท semi-auto ช่วย approve PR/PO/SO ใน Odoo 16 �
 - PO "Confirm" = `purchase.order.action_sign_prepare` → state `to verify`
 - PR "Approved" ×2 = `action_approve_dept_manager` → `action_approve_head_manager` → state `approved` (บอททำต่อกันในคลิกเดียว)
 - ตัดสินผลจาก **state หลังกด** เท่านั้น — ค่าที่ method คืน (`ir.actions.client reload`) เชื่อไม่ได้
-- 2 บริษัท: Aesthetic Answer id 1, Lumie House id 9 → `context.allowed_company_ids`
+- **6 บริษัท (20/10/2026)**: 1 Aesthetic Answer · 2 Claire Aesthetic · 3 Aesthetic Solution · 4 SLC Inter Lab · 9 Lumie House · 15 Lumie Lab → `context.allowed_company_ids` · app.py ตัดบริษัทที่ account ไม่มีสิทธิ์ออกเอง (ไม่งั้นทุก call ล้ม)
 - **PR ไม่มียอดเงิน** (ระบบไม่เก็บราคา) — ยอดเงินแสดงเฉพาะ PO · เคยทำยอดประมาณแล้วผู้ใช้สั่งถอด ห้ามเพิ่มกลับโดยไม่ถาม
 - เครื่องผู้ใช้: Python 3.14, AppLocker บล็อก AppData → ใช้ Edge (`browser: auto`) · บล็อก Rust `.pyd` ด้วย (cryptography, blake3) → ใช้เฉพาะ pure-Python lib; เข้ารหัส dashboard = `dashboard/aesgcm_pure.py` · ไม่มี tzdata → เวลาไทยใช้ `timezone(timedelta(hours=7))` ห้าม ZoneInfo
 - Dashboard: `dashboard/build.py` (AES-GCM + PBKDF2 ต่อ user) · `dashboard/deploy_cf.py` (Cloudflare Pages Direct Upload) · lead time จาก `requested_at`/`created_at` ในประวัติ
@@ -230,3 +230,9 @@ description: บอท semi-auto ช่วย approve PR/PO/SO ใน Odoo 16 �
 - (แก้ต่อ) `po_dates` นับ PO ที่ state = purchase **หรือ done (Locked)** — เดิมนับแค่ purchase ทำให้ PO ที่ถูกล็อกแต่ใบรับยังค้าง (เช่น Xeomin PO2610-0381) หายจากหน้าบอทและ dp
 - (20 ต.ค. แก้ชื่อสินค้าหาย) `master_sync.full_product_name`: สินค้า ~225 รายการ display_name เหลือแค่ "(Size: …)" → ค้นชื่อเช่น Gauze Drain Sterile ไม่เจอ · ตอนนี้ถ้าผลขึ้นต้นด้วย "(" จะเติมชื่อ template (name / product_tmpl_id) นำหน้า — ต้องกด 🔄 ส่งใหม่ถึงจะแก้ชื่อใน dp
 - **20 ต.ค. 2569 แค็ตตาล็อกสินค้าทั้งหมด:** `master_sync.fetch_catalog` (product.product ที่มี default_code ทุกบริษัท, อ่านอย่างเดียว) + `push_catalog` → dp `/api/import/catalog` (รหัส+ชื่อ ไม่สร้าง SKU) · `ui/server.py _dp_run_all` เพิ่มขั้นหลังขั้น PO ค้างรับ (try/except) — ให้ช่องค้นหา dp หาสินค้าที่ไม่มีสต็อก/ยอดใช้เจอ
+
+## 🏢 ครบ 6 บริษัท (20/10/2026 — รายละเอียดใน CLAUDE.md)
+- `config.yaml → companies` + `so.companies` = `[1, 2, 3, 4, 9, 15]` · หน้ารอ approve PR/PO/SO ดึงทุกบริษัท · `po_dates`/`expiry` ยัง `[1]` ตามเดิม (เจ้าของเลือก)
+- Lumie Lab = **id 15** · ชื่อบน dp **`LumieLab`** (เพิ่มใน `DP_COMPANY` ของ master_sync / vendor_sync / image_sync / expiry + `pr_create.CO_ID`) — ห้ามปล่อยให้ `dp_company_name()` เดาจากคำแรก (ชนกับ Lumie House)
+- เพิ่มบริษัทใหม่ครั้งหน้า: config `companies` + `so.companies` + `DP_COMPANY` ทุกไฟล์ (grep `DP_COMPANY`) + `pr_create.CO_ID` + ตารางใน CLAUDE.md
+- รีสตาร์ท RUN.bat แล้วดูบรรทัด `[app] บริษัท: …` ต้องครบ 6 · `[app] ! account นี้ไม่มีสิทธิ์บริษัท id …` = ขอสิทธิ์ Odoo

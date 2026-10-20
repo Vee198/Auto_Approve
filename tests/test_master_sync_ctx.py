@@ -28,7 +28,7 @@ def main():
     assert r.company_ids == [1, 2, 3, 4], f"พังกลางทางแล้วไม่คืนค่า: {r.company_ids}"
 
     seen = []
-    async def ok(rpc, cid, months, progress):
+    async def ok(rpc, cid, months, progress, *a, **k):   # 20/10: รับ exclude_locations ที่เพิ่ม 6 ต.ค.
         seen.append(list(rpc.company_ids))
         return []
     orig = m._fetch_company_master

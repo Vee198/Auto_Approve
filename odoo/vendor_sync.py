@@ -24,7 +24,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 TH_TZ = timezone(timedelta(hours=7))          # เครื่องผู้ใช้ไม่มี tzdata — ห้ามใช้ ZoneInfo (ดู CLAUDE.md ข้อ 9)
-DP_COMPANY = {1: "SLC", 2: "Claire", 3: "AAS", 4: "InterLab", 9: "Lumie"}
+DP_COMPANY = {1: "SLC", 2: "Claire", 3: "AAS", 4: "InterLab", 9: "Lumie", 15: "LumieLab"}   # 15 = Lumie Lab (เพิ่ม 20/10/2026 · เดิมชื่อชนกับ Lumie House)
 CHUNK = 150
 DEFAULT_MONTHS = 24
 PO_LIMIT = 8000
@@ -73,7 +73,7 @@ async def fetch_receipts(rpc, po_ids: list[int]) -> dict[int, dict] | None:
                 elif st != "cancel":
                     r["n_open"] += 1
     except Exception as e:  # noqa: BLE001
-        print(f"[vendor_sync] อ่านใบรับไม่ได้ ({str(e).splitlines()[0][:120]}) — ใช้ date_done ของบรรทัดแบบเดิม")
+        print(f"[vendor_sync] อ่านใบรับไม่ได้ ({(str(e).splitlines() or [repr(e)])[0][:120]}) — ใช้ date_done ของบรรทัดแบบเดิม")
         return None
     return out
 

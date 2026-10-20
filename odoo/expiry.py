@@ -355,7 +355,7 @@ async def fetch_expiry_rows(rpc, warn_days: int = DEFAULT_WARN_DAYS, watch_days:
 
 
 # company id ใน Odoo → ชื่อบริษัทที่ dp ใช้เป็นกุญแจ (dp แยกข้อมูล SLC / Lumie ด้วยคำนี้ ดู CLAUDE.md ของ dp)
-DP_COMPANY = {1: "SLC", 9: "Lumie"}
+DP_COMPANY = {1: "SLC", 2: "Claire", 3: "AAS", 4: "InterLab", 9: "Lumie", 15: "LumieLab"}   # ครบทุกบริษัท 20/10/2026 (เดิม 1,9 · บริษัทอื่นถูกเดาเป็น SLC ใน dp_sync.push_lots)
 DP_LOT_COLUMNS = ["company", "code", "product_code", "product", "lot", "location", "qty", "reserved", "exp", "mfg", "in_date"]
 
 

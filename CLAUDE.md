@@ -20,7 +20,7 @@ git remote = `https://github.com/veerachai17449/Auto_Approve.git` branch `main` 
 
 ## โปรเจกต์นี้คืออะไร
 
-บอท semi-auto ช่วย approve **PR / PO ใน Odoo 16** (`odoo.slc-group.com`) ของ 2 บริษัท (Aesthetic Answer id 1, Lumie House id 9)
+บอท semi-auto ช่วย approve **PR / PO ใน Odoo 16** (`odoo.slc-group.com`) ของ **6 บริษัท** (ตั้งแต่ 20/10/2026: Aesthetic Answer 1 · Claire Aesthetic 2 · Aesthetic Solution 3 · SLC Inter Lab 4 · Lumie House 9 · Lumie Lab 15 — เดิมแค่ 1, 9)
 รวบรวมใบที่รอคุณมาหน้าเดียว → ติ๊ก → Approve ครั้งเดียว → บอทกดแทนทีละใบผ่าน RPC + ตรวจ state + log
 **คนยังเป็นผู้ approve** บอทไม่กดเองโดยไม่มีคนยืนยัน (หลักการข้อ 1 ห้ามละเมิด)
 
@@ -41,12 +41,12 @@ git remote = `https://github.com/veerachai17449/Auto_Approve.git` branch `main` 
 | PR ปุ่ม Approved ×2 | ขั้น 1 `action_approve_dept_manager` (flag `is_dept_manager`) → ขั้น 2 `action_approve_head_manager` (flag `is_head_dept_manager`) · คุณเป็นทั้ง 2 ขั้น → บอททำต่อกันในคลิกเดียว |
 | ค่าที่ปุ่ม PR ตอบกลับ | `{"type":"ir.actions.client","tag":"reload"}` = แค่สั่งรีเฟรช **ไม่ใช่ wizard** — ตัดสินผลจาก state ที่เปลี่ยนจริงเท่านั้น |
 | ใบที่ "รอคุณ" | 2 ชั้น: `mail.activity` ที่ `user_id = 2768` (= filter "Today Activities") **และ** state + flag ของ record |
-| multi-company | ส่ง `context.allowed_company_ids=[1,9]` ทุก call · ตอนกดปุ่มเอาบริษัทของใบนั้นขึ้นตัวแรก · ไม่ต้องสลับบริษัทบนหน้าจอ |
+| multi-company | ส่ง `context.allowed_company_ids=[1,2,3,4,9,15]` ทุก call (ตัดบริษัทที่ account ไม่มีสิทธิ์ออกตอนเปิดโปรแกรม — ไม่งั้น Odoo ปฏิเสธทุก call) · ตอนกดปุ่มเอาบริษัทของใบนั้นขึ้นตัวแรก · ไม่ต้องสลับบริษัทบนหน้าจอ |
 | อีเมล | ส่งผ่าน mail server ของ Odoo (`OdooNoreply`) ด้วย `mail.mail` create+send · reply-to = อีเมลคุณ · **ไม่ใช้ SMTP/Outlook** |
 | ถามทีม | `message_post` ลง chatter ของใบนั้น + `partner_ids` → Odoo ส่งอีเมลแจ้ง · marker `[Auto Approve ❓]` ใช้แยกคำถามจาก comment อื่น |
 | ทีม Demand Planning | Nasreen `reen.ns` (partner 133) · Jaruwat `hongte.jb` (140667) · Patcharee `jum.ps` (174) · Nattawat `louis.ns` (139646, head approver อีกคน) |
 | อีเมลสรุป | TO: reen.ns, hongte.jb, jum.ps · CC: louis.ns, katai.su, king.ap, vee.vs (ตัวเอง) — แก้ที่ `config.yaml → mail.summary` |
-| บริษัทอื่นในระบบ | Claire Aesthetic 2 · Aesthetic Solution 3 · SLC Inter Lab 4 (ยังไม่ต้อง approve) |
+| บริษัทในระบบ (20/10/2026) | approve ครบทั้ง 6: 1 Aesthetic Answer · 2 Claire Aesthetic · 3 Aesthetic Solution · 4 SLC Inter Lab · 9 Lumie House · **15 Lumie Lab** (ใหม่) · ชื่อบน dp: SLC / Claire / AAS / InterLab / Lumie / **LumieLab** |
 | ยังอยู่นอก scope | `sale.order` มี activity ถึงคุณด้วย — โครงเดียวกันเพิ่มได้ |
 
 ### กับดักที่เจอมาแล้ว
@@ -781,3 +781,32 @@ adopt 800 ล็อต → เขียน 4 · dp ถูกทับ → 409 �
 - (แก้ต่อ) `po_dates` นับ PO ที่ state = purchase **หรือ done (Locked)** — เดิมนับแค่ purchase ทำให้ PO ที่ถูกล็อกแต่ใบรับยังค้าง (เช่น Xeomin PO2610-0381) หายจากหน้าบอทและ dp
 - (20 ต.ค. แก้ชื่อสินค้าหาย) `master_sync.full_product_name`: สินค้า ~225 รายการ display_name เหลือแค่ "(Size: …)" → ค้นชื่อเช่น Gauze Drain Sterile ไม่เจอ · ตอนนี้ถ้าผลขึ้นต้นด้วย "(" จะเติมชื่อ template (name / product_tmpl_id) นำหน้า — ต้องกด 🔄 ส่งใหม่ถึงจะแก้ชื่อใน dp
 - **20 ต.ค. 2569 แค็ตตาล็อกสินค้าทั้งหมด:** `master_sync.fetch_catalog` (product.product ที่มี default_code ทุกบริษัท, อ่านอย่างเดียว) + `push_catalog` → dp `/api/import/catalog` (รหัส+ชื่อ ไม่สร้าง SKU) · `ui/server.py _dp_run_all` เพิ่มขั้นหลังขั้น PO ค้างรับ (try/except) — ให้ช่องค้นหา dp หาสินค้าที่ไม่มีสต็อก/ยอดใช้เจอ
+
+## 🏢 20 ต.ค. 2569 — หน้ารอ approve (PR/PO/SO) ครบ 6 บริษัท + Lumie Lab แยกชื่อบน dp
+
+เจ้าของ: "บ.ใน odoo เพิ่มขึ้น ไม่ใช่แค่ SLC กับ Lumie … เพิ่มทั้งหมดให้หน่อย" → ถามขอบเขตแล้ว เลือก **เฉพาะหน้ารอ approve (PR/PO/SO)** + **Lumie Lab แยกชื่อบน dp เป็น `LumieLab`**
+
+| บริษัท | Odoo id | ชื่อบน dp |
+|---|---|---|
+| Aesthetic Answer | 1 | SLC |
+| Claire Aesthetic | 2 | Claire |
+| Aesthetic Solution | 3 | AAS |
+| SLC Inter Lab | 4 | InterLab |
+| Lumie House | 9 | Lumie |
+| Lumie Lab | **15** (ยืนยันจาก `logs\dp_push.log` 20/10: "บริษัท id 15 (Lumie Lab Co.,Ltd.)") | **LumieLab** |
+
+**ที่แก้**
+- `config.yaml → companies` และ `so.companies` = `[1, 2, 3, 4, 9, 15]` (เดิม `[1, 9]`) · **ไม่แตะ** `po_dates.companies: [1]` / `expiry.companies: [1]` (เจ้าของไม่ได้เลือก — ทีม Demand Planning ดูแค่ Aesthetic Answer)
+- `app.py` — ก่อนตั้ง `rpc.company_ids` เรียก `master_sync.allowed_company_ids()` ตัดบริษัทที่ account ไม่มีสิทธิ์ออก + print `[app] ! account นี้ไม่มีสิทธิ์บริษัท id …`
+  (เหตุผล: ถ้า `allowed_company_ids` มีบริษัทที่ไม่มีสิทธิ์ปน Odoo ตอบ "Access to unauthorized or invalid companies" กับ **ทุก** call = หน้ารอ approve ล่มทั้งหน้า)
+- `DP_COMPANY` เพิ่ม `15: "LumieLab"` ใน `master_sync.py`, `vendor_sync.py` (→ `price_sync.py` ใช้ตัวนี้), `image_sync.py` · `pr_create.CO_ID` เพิ่ม `"LumieLab": 15`
+- `expiry.DP_COMPANY` เดิมมีแค่ `{1, 9}` → ใส่ครบ 6 (เดิมบริษัทที่ไม่อยู่ในแมพถูก `dp_sync.push_lots` เดาเป็น "SLC" — ยังไม่เคยเกิดเพราะ expiry.companies = [1])
+- กันพังเล็ก: `str(e).splitlines()[0]` → `(str(e).splitlines() or [repr(e)])[0]` ใน master_sync / po_dates / vendor_sync / server.py (exception ไม่มีข้อความ เช่น AssertionError ทำให้ IndexError ทับ error จริง — เจอตอนรันเทสต์)
+- `tests/test_mock.py::test_po_dates` แก้ assert domain ให้ตรงกับโค้ดปัจจุบัน `order_id.state in (purchase, done)` (session 20/10 แก้โค้ดแต่ไม่ได้แก้เทสต์)
+- UI ไม่ต้องแก้ — ป้ายบริษัท (`coShort`) / อีเมลสรุป / ประวัติ / dashboard จัดกลุ่มตามชื่อบริษัทที่มากับเอกสารอยู่แล้ว
+
+**ผลกับ dp**: Lumie Lab ยังไม่มีสินค้า (0) → `push_master` ข้ามบริษัทที่ไม่มีแถว จึง**ยังไม่มีอะไรส่งขึ้น dp** จนกว่าจะมีของ · พอมีของจะขึ้นเป็นบริษัทใหม่ `LumieLab` (dp ต้องรับชื่อนี้ — ถ้าตัวเลือกบริษัทบน dp เป็นรายการตายตัวต้องเพิ่มฝั่ง dp)
+· ข้อความเดิม "ชื่อซ้ำกับที่ดึงไว้แล้วและไม่มีสินค้า — ข้าม" ใน dp_push.log จะหายไป
+
+**ยังไม่ได้ทดสอบกับ Odoo จริง** — หลังรีสตาร์ท RUN.bat ให้ดูหน้าต่างดำบรรทัด `[app] บริษัท: …` ต้องเห็นครบ 6 ชื่อ · ถ้ามี `[app] ! account นี้ไม่มีสิทธิ์บริษัท id …` = ต้องขอสิทธิ์ใน Odoo
+· หน้ารอ approve จะดึงเอกสารมากขึ้น (6 บริษัท) อาจโหลดช้าลงเล็กน้อย · ใบของบริษัทใหม่จะขึ้นเฉพาะที่ state/flag ตรงกับสิทธิ์ของเจ้าของ หรือมี activity ถึงเจ้าของ (ตรรกะเดิมของ collector)

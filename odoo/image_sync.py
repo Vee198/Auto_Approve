@@ -29,7 +29,7 @@ from typing import Any, Callable
 
 from .dp_sync import DpSyncError, _client
 
-DP_COMPANY = {1: "SLC", 2: "Claire", 3: "AAS", 4: "InterLab", 9: "Lumie"}
+DP_COMPANY = {1: "SLC", 2: "Claire", 3: "AAS", 4: "InterLab", 9: "Lumie", 15: "LumieLab"}   # 15 = Lumie Lab (เพิ่ม 20/10/2026 · เดิมชื่อชนกับ Lumie House)
 CO_ID = {v: k for k, v in DP_COMPANY.items()}
 CHUNK = 20                 # รูปต่อ 1 POST (≤ 400KB × 20 = 8MB)
 MAX_DATAURL = 400_000      # ตรงกับที่ dp ตรวจ (src/index.js /api/import/sku-images)

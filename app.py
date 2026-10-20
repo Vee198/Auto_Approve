@@ -155,6 +155,17 @@ async def main(sync_only: bool = False) -> int:
     assert session.rpc and session.uid
     # allowed_company_ids ต้องครอบทุกบริษัทที่จะอ่าน ไม่งั้น Odoo ตอบ "Access to unauthorized or invalid companies"
     all_co = list(dict.fromkeys(cfg["companies"] + (cfg["so"]["companies"] if cfg["so"]["enabled"] else [])))
+    # 20/10/2026: เพิ่มเป็น 6 บริษัท — ถ้ามีบริษัทที่ account ไม่มีสิทธิ์ปนอยู่ Odoo จะปฏิเสธ "ทุก" call
+    # ("Access to unauthorized or invalid companies") → ตัดออกก่อน แล้วบอกในหน้าต่างดำ
+    from odoo.master_sync import allowed_company_ids
+    allowed = await allowed_company_ids(session.rpc)
+    if allowed:
+        dropped = [c for c in all_co if c not in allowed]
+        if dropped:
+            print(f"[app] ! account นี้ไม่มีสิทธิ์บริษัท id {dropped} ใน Odoo — ข้ามบริษัทเหล่านี้ (ขอสิทธิ์จาก IT แล้วเปิดใหม่)")
+            all_co = [c for c in all_co if c in allowed]
+            cfg["companies"] = [c for c in cfg["companies"] if c in allowed]
+            cfg["so"]["companies"] = [c for c in cfg["so"]["companies"] if c in allowed]
     session.rpc.company_ids = all_co
     names = await session.rpc.read("res.company", all_co, ["name"])
     print("[app] บริษัท:", ", ".join(f"{c['name']} (id {c['id']})" for c in names))
