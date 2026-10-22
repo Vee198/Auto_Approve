@@ -236,3 +236,4 @@ description: บอท semi-auto ช่วย approve PR/PO/SO ใน Odoo 16 �
 - Lumie Lab = **id 15** · ชื่อบน dp **`LumieLab`** (เพิ่มใน `DP_COMPANY` ของ master_sync / vendor_sync / image_sync / expiry + `pr_create.CO_ID`) — ห้ามปล่อยให้ `dp_company_name()` เดาจากคำแรก (ชนกับ Lumie House)
 - เพิ่มบริษัทใหม่ครั้งหน้า: config `companies` + `so.companies` + `DP_COMPANY` ทุกไฟล์ (grep `DP_COMPANY`) + `pr_create.CO_ID` + ตารางใน CLAUDE.md
 - รีสตาร์ท RUN.bat แล้วดูบรรทัด `[app] บริษัท: …` ต้องครบ 6 · `[app] ! account นี้ไม่มีสิทธิ์บริษัท id …` = ขอสิทธิ์ Odoo
+- **22 ต.ค. 2569 ยอดเบิกเดือนปัจจุบัน (MTD):** `master_sync.fetch_mtd` (stock.move.line done → ลูกค้า ตั้งแต่วันที่ 1 ถึงตอนรัน, group ต่อสินค้า, อ่านอย่างเดียว) + `push_mtd` → dp `/api/import/mtd` · `ui/server.py _dp_run_all` เพิ่มขั้นหลังแค็ตตาล็อก (try/except — ไม่กระทบขั้นอื่น) · ใช้โชว์แท่ง Actual เดือนนี้บนกราฟใน dp เท่านั้น ไม่ปนเข้า usage/AVG

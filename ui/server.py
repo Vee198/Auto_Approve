@@ -832,6 +832,30 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             except Exception as e:                    # noqa: BLE001 — dp รุ่นเก่า/ดึงไม่ได้ ไม่กระทบขั้นอื่น
                 st["catalog_error"] = str(e)
                 _dplog(f"[dp] ! ส่งแค็ตตาล็อกสินค้าไม่สำเร็จ: {e} — ช่องค้นหาจะค้นได้เฉพาะสินค้าที่มีใน dp")
+            # --- ยอดเบิกเดือนปัจจุบันถึงวันนี้ (MTD) ให้กราฟรายเดือนของ dp มีเดือนล่าสุด (21/10/2026) ---
+            try:
+                from odoo.master_sync import fetch_mtd, push_mtd
+                async with lock:
+                    _mtd = await fetch_mtd(state["session"].rpc, (state["config"].get("master_sync") or {}).get("companies") or None,
+                                           progress=lambda m: _dplog(f"[dp/mtd] {m}"))
+                async with dp_lock:
+                    st["mtd"] = await asyncio.to_thread(push_mtd, _mtd, state["config"], note)
+                _dplog(f"[dp] ส่งยอดเบิก {st['mtd']['month']} ถึง {st['mtd']['asof']} ขึ้น dp แล้ว ({' · '.join(f'{k} {v:,}' for k, v in st['mtd']['companies'].items())})")
+            except Exception as e:                    # noqa: BLE001 — ไม่กระทบขั้นอื่น (กราฟแค่ไม่มีแท่ง Actual ของเดือนนี้)
+                st["mtd_error"] = str(e)
+                _dplog(f"[dp] ! ส่งยอดเบิกเดือนปัจจุบันไม่สำเร็จ: {e}")
+            # --- สำรวจข้อมูลที่รู้ล่วงหน้า (อ่านอย่างเดียว ไม่ส่งขึ้น dp) → logs/forward_probe.json (22/10/2026) ---
+            if (state["config"].get("forward_probe") or {}).get("enabled", True):
+                try:
+                    import json as _json
+                    from odoo.forward_probe import probe as _fprobe
+                    async with lock:
+                        _fp = await _fprobe(state["session"].rpc, (state["config"].get("master_sync") or {}).get("companies") or None,
+                                            progress=lambda m: _dplog(f"[dp/probe] {m}"))
+                    (HERE.parent / "logs" / "forward_probe.json").write_text(_json.dumps(_fp, ensure_ascii=False, indent=2), encoding="utf-8")
+                    _dplog("[dp] สำรวจข้อมูลล่วงหน้าเสร็จ → logs/forward_probe.json")
+                except Exception as e:                # noqa: BLE001 — แค่สำรวจ ไม่กระทบขั้นอื่น
+                    _dplog(f"[dp] ! สำรวจข้อมูลล่วงหน้าไม่สำเร็จ: {e}")
             st.update(status="partial" if master_err else "ok", error=master_err, step="", ts=_now_hm())
         except DpSyncError as e:                      # ตั้งค่าไม่ครบ / dp ปฏิเสธ — บอกวิธีแก้ ไม่ใช่ traceback
             st.update(status="error", error=str(e), ts=_now_hm())
