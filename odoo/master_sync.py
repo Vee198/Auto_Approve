@@ -327,10 +327,17 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
     #   บรรทัดเก่าที่ปิดไปแล้วแต่รับไม่ครบ/ไม่เคยกดรับ (เช่น ยกเลิกยอดที่เหลือ, แก้ qty หลังรับ) จะค้างสะสมเป็น "PO ค้าง" ปลอม
     #   วิธีใหม่ = ของที่ Odoo "รอรับจริง": stock.move จากบรรทัด PO (purchase_line_id) ที่ state ไม่ใช่ done/cancel/draft
     #   ตรงกับที่ผู้ใช้เห็นในใบรับของ (Receipt) ที่ยังไม่ Validate · ถ้าอ่านไม่ได้ → ถอยไปใช้วิธีเดิม
+    # 03/11/2026 (PO ผี) — เจ้าของ: "พวก PO ที่ Cancel ไปแล้ว แต่ยังค้างวนเวียนในระบบ ไอพวกนี้คือขยะ"
+    #   รากของปัญหา: ยกเลิก **ใบ PO** แต่ไม่ได้ยกเลิก **ใบรับ (picking/stock.move)** → move ยังเป็น
+    #   waiting/confirmed/assigned ตลอดไป · query เดิมนับ move พวกนี้ด้วยเพราะดูแค่ state ของ move ไม่ได้ดู state ของใบ PO
+    #   หลักฐาน: dp ขึ้นว่า "Odoo ว่าค้าง 17,000 แต่ยืนยันด้วยเลข PO ได้ 3,000" — ส่วนต่าง 14,000 คือพวกนี้
+    #   (po_dates.fetch_outstanding_po_lines กรอง order_id.state อยู่แล้ว จึงได้แค่ของจริง 3,000)
+    #   ตัวเลขที่ตัดออกพิมพ์ให้เห็นทุกรอบ (ghost_qty) · รายละเอียดรายใบดูด้วย ghost_po_report.py
+    from odoo.ghost_po import LIVE_PO_STATES, OPEN_MOVE_STATES
     po_out_lines: dict[int, float] = {}
     try:
         g = await rpc.read_group("purchase.order.line",
-                                 [["state", "in", ["purchase", "done"]], ["company_id", "=", company_id]],
+                                 [["order_id.state", "in", LIVE_PO_STATES], ["company_id", "=", company_id]],
                                  ["product_qty", "qty_received"], ["product_id"])
         for row in g:
             pid = _gid(row.get("product_id"))
@@ -342,16 +349,27 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
         say(f"อ่าน PO ค้างรับ (แบบบรรทัด PO) ไม่ได้: {e}")
     po_out: dict[int, float] = {}
     try:
-        g = await rpc.read_group("stock.move",
-                                 [["purchase_line_id", "!=", False],
-                                  ["state", "in", ["waiting", "confirmed", "partially_available", "assigned"]],
-                                  ["company_id", "=", company_id]],
+        mv_dom = [["purchase_line_id", "!=", False],
+                  ["state", "in", OPEN_MOVE_STATES],
+                  ["company_id", "=", company_id]]
+        # ★ กันผี: ต้องเป็นใบ PO ที่ "สั่งจริง" เท่านั้น (ยกเลิก/ยังไม่ยืนยัน = ของไม่ได้กำลังมา)
+        g = await rpc.read_group("stock.move", mv_dom + [["purchase_line_id.order_id.state", "in", LIVE_PO_STATES]],
                                  ["product_qty"], ["product_id"])
         for row in g:
             pid = _gid(row.get("product_id"))
             q = row.get("product_qty") or 0
             if pid and q > 0:
                 po_out[pid] = q
+        # รายงานว่าตัดผีออกไปเท่าไร — ถ้าตัวเลขนี้โตขึ้นเรื่อย ๆ แปลว่าทีมยกเลิก PO โดยไม่ยกเลิกใบรับ
+        try:
+            gh = await rpc.read_group("stock.move", mv_dom + [["purchase_line_id.order_id.state", "not in", LIVE_PO_STATES]],
+                                      ["product_qty"], ["product_id"])
+            ghost_q = sum(float(r.get("product_qty") or 0) for r in gh)
+            if ghost_q > 0:
+                say(f"   🧹 ตัด PO ผีออก {len(gh):,} สินค้า รวม {ghost_q:,.0f} หน่วย "
+                    f"(ใบ PO ยกเลิก/ยังไม่ยืนยัน แต่ใบรับยังเปิดค้าง) — ดูรายใบ: ghost_po_report.py")
+        except Exception as e:  # noqa: BLE001 — รายงานเฉย ๆ ล้มได้ ไม่กระทบตัวเลขหลัก
+            say(f"   (นับ PO ผีไม่ได้: {e})")
         diff = sorted(((abs(po_out.get(p, 0) - po_out_lines.get(p, 0)), p) for p in set(po_out) | set(po_out_lines)), reverse=True)
         n_diff = sum(1 for d, _ in diff if d > 0.5)
         say(f"PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม {n_diff:,} สินค้า")
@@ -609,4 +627,79 @@ def push_catalog(data: dict, cfg: dict, note: str = "Auto_Approve_Odoo",
         out["companies"][name] = len(rows)
         out["rows"] += len(rows)
         say(f"{name} {len(rows):,} รหัส")
+    return out
+
+
+# ============================================================
+#  📅 การใช้ "เดือนปัจจุบัน ถึงวันนี้" (MTD) — ให้กราฟรายเดือนของ dp มีเดือนล่าสุด (21/10/2026)
+# ============================================================
+# เจ้าของ: "ทำไม trend สุดแค่กันยายน ตอนนี้ตุลาคมแล้ว — ขอ Actual กับ Forecast เต็มเดือนให้เลือกได้"
+#   Master ส่งเฉพาะเดือนที่ปิดแล้ว (การใช้ในเดือนนี้ยังไม่จบ จึงไม่ปนเข้า AVG/ROP — ถูกต้องแล้ว ห้ามเปลี่ยน)
+#   ชุดนี้ส่ง "ยอดเบิกตั้งแต่วันที่ 1 ถึงตอนนี้" แยกต่างหาก ใช้โชว์บนกราฟอย่างเดียว · นิยามเดียวกับการใช้รายเดือน
+#   (stock.move.line done → ปลายทางลูกค้า) · อ่านอย่างเดียว
+
+
+async def fetch_mtd(rpc, company_ids: list[int] | None = None,
+                    progress: Callable[[str], None] | None = None) -> dict:
+    """คืน {"month": "YYYY-MM", "asof": "YYYY-MM-DD", "companies": {dp_name: [{code, inv_id, qty}]}}"""
+    say = progress or (lambda _m: None)
+    now = datetime.now(TH)
+    ym = f"{now.year:04d}-{now.month:02d}"
+    a, _b = _utc_range(ym)
+    b = now.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    comps = await rpc.search_read("res.company", [], ["name"], limit=100, order="id asc")
+    if company_ids:
+        comps = [c for c in comps if c["id"] in company_ids]
+    allowed = await allowed_company_ids(rpc)
+    if allowed:
+        comps = [c for c in comps if c["id"] in allowed]
+    out: dict = {"month": ym, "asof": now.strftime("%Y-%m-%d"), "companies": {}}
+    for c in comps:
+        name = dp_company_name(c["id"], c.get("name"))
+        prev = list(getattr(rpc, "company_ids", None) or [])
+        rpc.company_ids = [c["id"]]
+        try:
+            g = await rpc.read_group("stock.move.line",
+                                     [["state", "=", "done"], ["location_dest_id.usage", "=", "customer"],
+                                      ["date", ">=", a], ["date", "<", b], ["company_id", "=", c["id"]]],
+                                     ["qty_done"], ["product_id"])
+            qty: dict[int, float] = {}
+            for row in g:
+                pid = _gid(row.get("product_id"))
+                if pid:
+                    qty[pid] = qty.get(pid, 0) + (row.get("qty_done") or 0)
+            prods = await _read_chunked(rpc, "product.product", sorted(qty), ["ref_old_id", "default_code"]) if qty else []
+        except Exception as e:  # noqa: BLE001
+            say(f"[{name}] MTD: ข้าม — {str(e).splitlines()[0][:160]}")
+            continue
+        finally:
+            rpc.company_ids = prev
+        rows = []
+        for p in prods:
+            inv = (p.get("default_code") or "").strip()
+            code = (p.get("ref_old_id") or "").strip() or inv
+            q = round(qty.get(p["id"], 0), 3)
+            if code and q:
+                rows.append({"code": code, "inv_id": inv, "qty": q})
+        out["companies"].setdefault(name, []).extend(rows)
+        say(f"[{name}] ยอดเบิก {ym} ถึงวันนี้ {len(rows):,} สินค้า")
+    return out
+
+
+def push_mtd(data: dict, cfg: dict, note: str = "Auto_Approve_Odoo") -> dict:
+    """ส่ง MTD เข้า dp (POST /api/import/mtd) — แต่ละบริษัทแทนที่ทั้งชุด · ส่งแม้ไม่มีแถว (เดือนใหม่เริ่ม = ล้างของเดือนก่อน)"""
+    cl = _client(cfg)
+    out = {"companies": {}, "month": data["month"], "asof": data["asof"]}
+    for name, rows in data["companies"].items():
+        seen: dict[str, dict] = {}
+        for r in rows:
+            if r["code"] in seen:
+                seen[r["code"]]["qty"] = round(seen[r["code"]]["qty"] + r["qty"], 3)
+            else:
+                seen[r["code"]] = dict(r)
+        rows = list(seen.values())
+        for i in range(0, max(len(rows), 1), 1500):
+            cl.post("/api/import/mtd", {"company": name, "month": data["month"], "asof": data["asof"],
+                                        "rows": rows[i:i + 1500], "replace": i == 0, "note": note}, timeout=120)
+        out["companies"][name] = len(rows)
     return out
