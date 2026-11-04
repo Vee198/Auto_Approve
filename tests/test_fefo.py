@@ -34,7 +34,8 @@ LINES = [ml(P, [101, "NEW"], L, "2026-10-01 03:00:00"),        # ผิด: OLD 
          ml(P2, [103, "G1"], L, "2026-10-01 03:00:00"),        # ถูก: ไม่มี lot อื่น
          ml(TIP, [104, "T1"], L, "2026-10-01 03:00:00"),       # ไม่นับ: TIP
          ml(P, [106, "NOEXP"], L, "2026-10-01 03:00:00"),      # ไม่นับ: ไม่มีวันหมดอายุ
-         ml(P, [101, "NEW"], L, "2026-10-01 03:00:00", dest=L)]
+         ml(P, [101, "NEW"], L, "2026-10-01 03:00:00", dest=L),
+         ml(P, [101, "NEW"], L, "2026-09-11 03:00:00", dest=[98, "Virtual Locations/Inventory adjustment"], qty=0)]   # ปรับยอดตรวจนับ
 
 
 def run():
@@ -52,6 +53,9 @@ def run():
     assert "หยิบถูกตาม FEFO 60.0%" in h and "SKV/Stock" in h and "EKW-CNI" not in h; ok += 1
     assert "อ่านข้อมูลการหยิบจาก Odoo ไม่ได้" in fefo_html({"error": "x", "days": 90}); ok += 1
     assert analyze([], [], {}, {}, 90)["rate"] is None; ok += 1
+    # Virtual Location: ค่าเริ่มต้นไม่นับ · *_all รวม (Dashboard checkbox)
+    assert f["n_all"] == 6 and f["wrong_all"] == 3 and f["rate_all"] == 50.0 and loc["SKV/Stock"]["picks_v"] == 1 and loc["SKV/Stock"]["wrong_v"] == 1; ok += 1
+    assert sum(1 for x in f["violations"] if x["virtual"]) == 1 and "ไม่นับการเคลื่อนไหวไป Virtual Location" in h; ok += 1
     if len(sys.argv) > 1:
         import json
         Path(sys.argv[1]).write_text(json.dumps(f, default=str, ensure_ascii=False), encoding="utf-8")

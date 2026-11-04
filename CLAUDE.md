@@ -1031,3 +1031,12 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - **อีเมลรวม**: `combined_mail.build(po, ex, year, ff)` เพิ่ม **"🔄 ส่วนที่ 3 — FIFO Analysis"** (`fefo_html`: % หยิบถูก สีตามเกณฑ์ · จำนวนผิด · lot เก่าหมดอายุคาที่ · 10 location ที่หยิบผิดมากสุด) · stats เพิ่ม `ff` · หัวพรีวิวในแอปโชว์ "หยิบถูก FEFO x%"
 - เทสต์ `python tests\test_fefo.py` (8: ผิด/ถูก/lot มาถึงหลังหยิบ/TIP/ไม่มีวันหมดอายุ/โอนในที่เดียวกัน/expired_due/ต่อ location/อีเมล) · `test_combined_mail` 10 · ทดสอบคลิกใน Chromium ทั้ง 3 แท็บ (ข้อมูลจำลอง)
 - **ยังไม่ได้รันกับ Odoo จริง** — stock.move.line 90 วันอาจหลายหมื่นแถว ทำให้พรีวิว/ส่งเมลช้าขึ้น (ครั้งแรกดูเวลาใน log `[fefo]`) · ถ้าช้าเกินลด `fefo.days`
+
+## ☑️ 4 พ.ย. 2569 รอบ 10 — FIFO Analysis: checkbox "รวม Virtual Location"
+
+เจ้าของเห็นรายการหยิบผิดที่ปลายทาง **"Virtual Locations/Inventory adjustment"** (เอกสาร `Stock_Count_EKW-CNI_20260911`, จำนวน 0) — การปรับยอดตรวจนับไม่ใช่การหยิบไปใช้ → ขอ checkbox เลือกรวม/ไม่รวม
+- `fefo.analyze`: ทุกแถวมี `virtual` = ชื่อปลายทางขึ้นต้น "Virtual Locations" (ไม่สนตัวพิมพ์ — ครอบคลุม Inventory adjustment, Scrap, Production ฯลฯ ที่อยู่ใต้ Virtual Locations)
+  · **ตัวเลขหลัก `n/wrong/rate/expired_due` และ `locs[].picks/wrong/rate` = ไม่รวม virtual (ค่าเริ่มต้น)** · `n_all/wrong_all/rate_all/expired_due_all` และ `locs[].picks_v/wrong_v/rate_all` = ส่วนที่รวม · `violations` มีทั้งหมด (ติดธง `virtual`)
+- Dashboard แท็บ FIFO: checkbox **"รวม Virtual Location"** (ค่าเริ่มต้น **ไม่ติ๊ก**) → การ์ด/% ต่อที่เก็บ/ตาราง location (คำนวณ+เรียงใหม่)/สินค้า/รายการหยิบผิด/lot หมดอายุคาที่ เปลี่ยนตาม · แถวที่เป็น virtual มีป้าย "Virtual" ในคอลัมน์ "ไปที่"
+- อีเมลส่วนที่ 3 ใช้ตัวเลขแบบ **ไม่รวม virtual** เสมอ + หมายเหตุ "ไม่นับการเคลื่อนไหวไป Virtual Location"
+- `po_dashboard.fefo_payload` ส่งคีย์ `*_all` เพิ่ม · เทสต์ `test_fefo` 10 (เพิ่มแถวปรับยอดตรวจนับ)

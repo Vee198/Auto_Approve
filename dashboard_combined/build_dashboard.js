@@ -111,6 +111,7 @@ input,select,button{background:var(--panel);color:var(--text);border:1px solid v
   <div class="sub">1 lot = สินค้า × lot × ที่เก็บ (หน่วยนับปนกันจึงไม่บวกชิ้น) · มูลค่า = คงเหลือ × ต้นทุน/หน่วย · กราฟ/heat map นับเฉพาะของหมดอายุที่ไม่ใช่สินค้า TIP (TIP = วันหมดประกัน)</div>
 </section>
 <section id="s-ff">
+  <div class="bar-row"><label style="cursor:pointer"><input type="checkbox" id="f-virt"> รวม Virtual Location <span class="sub">(ปลายทาง "Virtual Locations/…" เช่น ปรับยอดตรวจนับ Inventory adjustment, Scrap — ไม่ใช่การหยิบไปใช้ ค่าเริ่มต้นจึงไม่นับ)</span></label></div>
   <div class="chips" id="f-chips"></div>
   <div class="tiles" id="f-tiles"></div>
   <div class="card"><h2>% หยิบถูก (FEFO) ราย location <span class="sub">— เรียงตามจำนวนครั้งที่หยิบผิด · คลิกแถว = กรอง</span></h2><div class="scroll" style="max-height:520px" id="f-loc"></div></div>
@@ -249,17 +250,18 @@ function fRender(){
   if(!FF||FF.error){$('#f-tiles').innerHTML='<div class="sub">'+esc(FF&&FF.error?'อ่านข้อมูลการหยิบจาก Odoo ไม่ได้: '+FF.error:'ไม่มีข้อมูล FIFO ในไฟล์นี้')+'</div>';return;}
   const ch=[];if(G.kind)ch.push(['kind',(KIND[G.kind]||{}).label||G.kind]);if(G.loc)ch.push(['loc',G.loc]);if(G.prod)ch.push(['prod',G.prod]);
   chips($('#f-chips'),ch,k=>{G[k]='';fRender();},()=>{G.loc='';G.prod='';G.kind='';$('#f-q').value='';fRender();},'คลิกการ์ด / location / สินค้า เพื่อกรอง');
-  const locs=FF.locs.filter(l=>!G.kind||l.kind===G.kind),V=FF.violations.filter(v=>(!G.kind||v.kind===G.kind)&&(!G.loc||v.location===G.loc)&&(!G.prod||v.product===G.prod));
-  const n=locs.filter(l=>!G.loc||l.location===G.loc).reduce((a,l)=>a+l.picks,0),w=locs.filter(l=>!G.loc||l.location===G.loc).reduce((a,l)=>a+l.wrong,0),rate=n?(100*(n-w)/n):null;
-  const kk=k=>FF.locs.filter(l=>l.kind===k),kr=k=>{const a=kk(k),p=a.reduce((s,l)=>s+l.picks,0),x=a.reduce((s,l)=>s+l.wrong,0);return p?Math.round(1000*(p-x)/p)/10+'%':'-';};
+  const VI=$('#f-virt').checked,lp=l=>l.picks+(VI?(l.picks_v||0):0),lw=l=>l.wrong+(VI?(l.wrong_v||0):0),lr=l=>lp(l)?Math.round(1000*(lp(l)-lw(l))/lp(l))/10:null;
+  const locs=FF.locs.filter(l=>(!G.kind||l.kind===G.kind)&&lp(l)>0).sort((a,b)=>lw(b)-lw(a)||(lr(a)??100)-(lr(b)??100)),V=FF.violations.filter(v=>(VI||!v.virtual)&&(!G.kind||v.kind===G.kind)&&(!G.loc||v.location===G.loc)&&(!G.prod||v.product===G.prod));
+  const n=locs.filter(l=>!G.loc||l.location===G.loc).reduce((a,l)=>a+lp(l),0),w=locs.filter(l=>!G.loc||l.location===G.loc).reduce((a,l)=>a+lw(l),0),rate=n?(100*(n-w)/n):null;
+  const kk=k=>FF.locs.filter(l=>l.kind===k),kr=k=>{const a=kk(k),p=a.reduce((s,l)=>s+lp(l),0),x=a.reduce((s,l)=>s+lw(l),0);return p?Math.round(1000*(p-x)/p)/10+'%':'-';};
   $('#f-tiles').innerHTML=tile('หยิบถูกตาม FEFO',rate==null?'-':rate.toFixed(1)+'%',n.toLocaleString()+' ครั้งที่หยิบ (มี lot+วันหมดอายุ) · '+FF.days+' วัน',rate==null?'':rate>=95?'color:var(--good)':rate>=80?'color:var(--warn)':'color:var(--bad)','*',!G.kind&&!G.loc&&!G.prod)+
     tile('หยิบผิด',w.toLocaleString()+' ครั้ง','หยิบ lot ที่หมดช้ากว่า ทั้งที่ lot ที่หมดก่อนอยู่ตรงนั้น','color:var(--bad)','*',false)+
-    (X.kinds||[]).map(k=>tile(esc(k.label),kr(k.key),kk(k.key).reduce((s,l)=>s+l.wrong,0)+' ครั้งผิด จาก '+kk(k.key).reduce((s,l)=>s+l.picks,0),'',k.key,G.kind===k.key)).join('')+
-    tile('lot เก่าที่หมดอายุไปแล้ว',(FF.expired_due||0)+' lot','เคยถูกข้ามตอนหยิบ แล้วหมดอายุคาที่ — เสียหายจากการไม่ FEFO','color:var(--bad)','*',false);
+    (X.kinds||[]).map(k=>tile(esc(k.label),kr(k.key),kk(k.key).reduce((s,l)=>s+lw(l),0)+' ครั้งผิด จาก '+kk(k.key).reduce((s,l)=>s+lp(l),0),'',k.key,G.kind===k.key)).join('')+
+    tile('lot เก่าที่หมดอายุไปแล้ว',((VI?FF.expired_due_all:FF.expired_due)||0)+' lot','เคยถูกข้ามตอนหยิบ แล้วหมดอายุคาที่ — เสียหายจากการไม่ FEFO','color:var(--bad)','*',false);
   document.querySelectorAll('#f-tiles .tile').forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(k==='*'){G.kind='';G.loc='';G.prod='';}else G.kind=G.kind===k?'':k;fRender();});
-  const L=locs.filter(l=>l.picks>0);
-  $('#f-loc').innerHTML='<table><thead><tr><th>Location</th><th>ที่เก็บ</th><th class="num">หยิบ</th><th class="num">ผิด</th><th>% หยิบถูก</th></tr></thead><tbody>'+L.map(l=>{const r=l.rate==null?0:l.rate,c=r>=95?'var(--good)':r>=80?'var(--warn)':'var(--bad)';
-    return '<tr class="row'+(G.loc===l.location?' sel':'')+'" data-l="'+esc(l.location)+'"><td>'+esc(l.location)+'</td><td class="sub">'+esc((KIND[l.kind]||{}).label||l.kind)+'</td><td class="num">'+l.picks+'</td><td class="num'+(l.wrong?' bad':'')+'">'+l.wrong+'</td><td><span class="hb" style="width:'+Math.max(2,Math.round(r*1.6))+'px;background:'+c+'"></span> <b>'+(l.rate==null?'-':l.rate+'%')+'</b></td></tr>';}).join('')+'</tbody></table>';
+  const L=locs;
+  $('#f-loc').innerHTML=L.length?'<table><thead><tr><th>Location</th><th>ที่เก็บ</th><th class="num">หยิบ</th><th class="num">ผิด</th><th>% หยิบถูก</th></tr></thead><tbody>'+L.map(l=>{const rr=lr(l),r=rr==null?0:rr,c=r>=95?'var(--good)':r>=80?'var(--warn)':'var(--bad)';
+    return '<tr class="row'+(G.loc===l.location?' sel':'')+'" data-l="'+esc(l.location)+'"><td>'+esc(l.location)+'</td><td class="sub">'+esc((KIND[l.kind]||{}).label||l.kind)+'</td><td class="num">'+lp(l)+'</td><td class="num'+(lw(l)?' bad':'')+'">'+lw(l)+'</td><td><span class="hb" style="width:'+Math.max(2,Math.round(r*1.6))+'px;background:'+c+'"></span> <b>'+(rr==null?'-':rr+'%')+'</b></td></tr>';}).join('')+'</tbody></table>':'<div class="sub">ไม่มีการหยิบในตัวกรองนี้</div>';
   document.querySelectorAll('#f-loc .row').forEach(tr=>tr.onclick=()=>{const l=tr.dataset.l;G.loc=G.loc===l?'':l;fRender();});
   const pm={};V.forEach(v=>{const o=pm[v.product]=pm[v.product]||{p:v.product,c:v.code,n:0,locs:new Set()};o.n++;o.locs.add(v.location);});
   const PR=Object.values(pm).sort((a,b)=>b.n-a.n).slice(0,30),pmx=Math.max(1,...PR.map(p=>p.n));
@@ -268,10 +270,10 @@ function fRender(){
   const t=$('#f-q').value.trim().toLowerCase(),dv=V.filter(v=>!t||[v.product,v.code,v.lot,v.older_lot,v.location,v.ref].join(' ').toLowerCase().includes(t));
   $('#f-cnt').textContent=dv.length.toLocaleString()+' ครั้ง'+(dv.length>2000?' (แสดง 2,000 แรก)':'');
   $('#f-dt').innerHTML='<thead><tr><th>วันที่หยิบ</th><th>จาก Location</th><th>ไปที่</th><th>สินค้า</th><th>Lot ที่หยิบ (หมดอายุ)</th><th>Lot ที่ควรหยิบ (หมดอายุ)</th><th class="num">หมดก่อน (วัน)</th><th class="num">จำนวน</th><th>เอกสาร</th></tr></thead><tbody>'+
-    dv.slice(0,2000).map(v=>'<tr><td>'+esc(v.date)+'</td><td>'+esc(v.location)+'</td><td class="sub">'+esc(v.dest)+'</td><td>'+esc(v.product)+' <span class="sub">('+esc(v.code)+')</span></td><td>'+esc(v.lot)+' <span class="sub">('+esc(v.exp)+')</span></td><td><b>'+esc(v.older_lot)+'</b> <span class="sub">('+esc(v.older_exp)+')</span>'+(v.older_expired_now?' <span class="tag bad">หมดอายุแล้ว</span>':'')+'</td><td class="num bad">'+v.gap+'</td><td class="num">'+v.qty+'</td><td class="sub">'+esc(v.ref)+'</td></tr>').join('')+'</tbody>';
+    dv.slice(0,2000).map(v=>'<tr><td>'+esc(v.date)+'</td><td>'+esc(v.location)+'</td><td class="sub">'+esc(v.dest)+(v.virtual?' <span class="tag">Virtual</span>':'')+'</td><td>'+esc(v.product)+' <span class="sub">('+esc(v.code)+')</span></td><td>'+esc(v.lot)+' <span class="sub">('+esc(v.exp)+')</span></td><td><b>'+esc(v.older_lot)+'</b> <span class="sub">('+esc(v.older_exp)+')</span>'+(v.older_expired_now?' <span class="tag bad">หมดอายุแล้ว</span>':'')+'</td><td class="num bad">'+v.gap+'</td><td class="num">'+v.qty+'</td><td class="sub">'+esc(v.ref)+'</td></tr>').join('')+'</tbody>';
   $('#f-note').textContent='เกณฑ์ FEFO: ณ เวลาที่หยิบ ที่ location เดียวกัน มี lot ของสินค้าเดียวกันที่หมดอายุก่อน (≥1 วัน) ยังไม่หมดอายุ และอยู่ที่นั่นแล้ว = หยิบผิด · ใช้ lot ที่ยังค้างอยู่ตอนนี้เป็นหลักฐาน จึงอาจนับต่ำกว่าจริง (lot เก่าที่ถูกใช้หมดไปทีหลังจะมองไม่เห็น) แต่ที่นับได้คือผิดจริง · ไม่นับสินค้า TIP และ lot ที่ไม่มีวันหมดอายุ';
 }
-$('#f-q').oninput=fRender;
+$('#f-q').oninput=fRender;$('#f-virt').onchange=fRender;
 pRender();xRender();fRender();
 </script></body></html>`;
 

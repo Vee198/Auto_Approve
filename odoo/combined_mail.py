@@ -46,7 +46,7 @@ def fefo_html(ff: dict | None) -> str:
             + (f" · lot เก่าที่ถูกข้ามแล้วหมดอายุคาที่ <b>{ff.get('expired_due', 0):,}</b> lot" if ff.get("expired_due") else "") + "</p>"
             + (f"<table cellpadding='0' cellspacing='0' style='border-collapse:collapse;font-size:12px'><tr><th {th}>Location ที่หยิบผิดมากสุด</th><th {th}>ที่เก็บ</th>"
                f"<th {th}>หยิบ</th><th {th}>ผิด</th><th {th}>% ถูก</th></tr>{rows}</table>" if rows else "")
-            + "<p style='color:#6b7280;font-size:12px'>หยิบผิด = ตอนหยิบมี lot ของสินค้าเดียวกันที่หมดอายุก่อน (และยังไม่หมด) อยู่ที่เดียวกัน · "
+            + "<p style='color:#6b7280;font-size:12px'>ไม่นับการเคลื่อนไหวไป Virtual Location (ปรับยอดตรวจนับ/Scrap ฯลฯ) · หยิบผิด = ตอนหยิบมี lot ของสินค้าเดียวกันที่หมดอายุก่อน (และยังไม่หมด) อยู่ที่เดียวกัน · "
               "นับจาก lot ที่ยังค้างอยู่ตอนนี้ จึงอาจต่ำกว่าจริง · รายการเต็มดูแท็บ 🔄 FIFO Analysis ใน Dashboard</p>")
 
 

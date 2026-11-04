@@ -107,7 +107,7 @@ def fefo_payload(ff: dict | None, cap: int = 5000) -> dict | None:
     if ff.get("error"):
         return {"error": ff["error"]}
     v = sorted(ff.get("violations", []), key=lambda r: r.get("date") or "", reverse=True)[:cap]
-    return {k: ff.get(k) for k in ("days", "n", "wrong", "rate", "expired_due", "locs")} | {"violations": v}
+    return {k: ff.get(k) for k in ("days", "n", "wrong", "rate", "expired_due", "locs", "n_all", "wrong_all", "rate_all", "expired_due_all")} | {"violations": v}
 
 
 COMBINED_SCRIPT = ROOT / "dashboard_combined" / "build_dashboard.js"

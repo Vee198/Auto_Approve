@@ -95,21 +95,31 @@ def analyze(lines, quants, lots, prods, days: int = DAYS, kind_of=None) -> dict:
         row = {"date": _th(t), "location": loc, "kind": kind_of(loc), "dest": l["location_dest_id"][1],
                "product": name, "code": prod.get("default_code") or "", "category": category_key(prod.get("default_code")),
                "lot": lot.get("name") or l["lot_id"][1], "exp": _th(exp), "qty": float(l.get("qty_done") or l.get("quantity") or 0),
-               "ref": l.get("reference") or "", "ok": b is None}
+               "ref": l.get("reference") or "", "ok": b is None,
+               "virtual": str(l["location_dest_id"][1] or "").strip().lower().startswith("virtual locations")}
         if b:
             row.update({"older_lot": b["lot"], "older_exp": _th(b["exp"]), "gap": (exp - b["exp"]).days,
                         "older_qty": b["qty"], "older_expired_now": b["exp"] < datetime.utcnow()})
             viol.append(row)
         picks.append(row)
+    # 4/11/2026 รอบ 10: ปลายทาง "Virtual Locations/…" (ปรับยอดตรวจนับ, scrap ฯลฯ) ไม่ใช่การหยิบไปใช้ — ค่าเริ่มต้นไม่นับ
+    # ตัวเลขหลัก (n/wrong/rate/locs.picks/wrong) = ไม่รวม virtual · *_all / picks_v / wrong_v = ส่วนที่รวม (Dashboard มี checkbox)
     locs: dict[str, dict] = {}
     for r in picks:
-        d = locs.setdefault(r["location"], {"location": r["location"], "kind": r["kind"], "picks": 0, "wrong": 0})
-        d["picks"] += 1
-        d["wrong"] += 0 if r["ok"] else 1
+        d = locs.setdefault(r["location"], {"location": r["location"], "kind": r["kind"], "picks": 0, "wrong": 0, "picks_v": 0, "wrong_v": 0})
+        sfx = "_v" if r["virtual"] else ""
+        d["picks" + sfx] += 1
+        d["wrong" + sfx] += 0 if r["ok"] else 1
     for d in locs.values():
         d["rate"] = round(100 * (d["picks"] - d["wrong"]) / d["picks"], 1) if d["picks"] else None
-    n, w = len(picks), len(viol)
+        pa, wa = d["picks"] + d["picks_v"], d["wrong"] + d["wrong_v"]
+        d["rate_all"] = round(100 * (pa - wa) / pa, 1) if pa else None
+    real = [r for r in picks if not r["virtual"]]
+    n, w = len(real), sum(1 for r in real if not r["ok"])
+    na, wa = len(picks), len(viol)
     return {"days": days, "picks": picks, "violations": viol, "n": n, "wrong": w,
             "rate": round(100 * (n - w) / n, 1) if n else None,
-            "locs": sorted(locs.values(), key=lambda d: (-d["wrong"], d["rate"] if d["rate"] is not None else 100)),
-            "expired_due": len({(r["older_lot"], r["location"]) for r in viol if r.get("older_expired_now")})}
+            "n_all": na, "wrong_all": wa, "rate_all": round(100 * (na - wa) / na, 1) if na else None,
+            "locs": sorted(locs.values(), key=lambda d: (-d["wrong"], d["rate"] if d["rate"] is not None else 100, -d["wrong_v"])),
+            "expired_due": len({(r["older_lot"], r["location"]) for r in viol if r.get("older_expired_now") and not r["virtual"]}),
+            "expired_due_all": len({(r["older_lot"], r["location"]) for r in viol if r.get("older_expired_now")})}

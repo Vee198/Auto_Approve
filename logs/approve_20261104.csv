@@ -23,3 +23,4 @@
 2026-11-04T10:06:30,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13483,PR2611-0012,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
 2026-11-04T10:23:19,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19838,PO2611-0021,action_sign_prepare,draft,to verify,ok,draft → to verify,False
 2026-11-04T10:23:27,Veerachai Suwatvanich,"SLC Inter Lab Co.,Ltd.",purchase.order,19836,PO2611-0007,action_sign_prepare,draft,draft,skipped,ไม่มีสิทธิ์: ['is_manager_approval'] เป็น false,False
+2026-11-04T13:11:17,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19842,PO2611-0023,action_sign_prepare,draft,to verify,ok,draft → to verify,False
