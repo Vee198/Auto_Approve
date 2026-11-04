@@ -291,3 +291,25 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - `ghost_po`: ใบยกเลิก + ยังไม่ยืนยัน → `cancelled` ✓ · รับไม่ครบไม่มี move → `orphan` ✓ · เปิดจริงแต่เก่า → `stale` ✓ ·
   **PO ของจริงไม่ติดแม้แต่ใบเดียว** ✓ · move ที่ done/cancel ไม่ถูกดึง ✓ · ยอดรวมถูก ✓ · ไม่มีขยะ = ไม่เขียนไฟล์ ✓
 - `master_sync` domain: ของจริง 1,650 ผ่าน · ผี 1,100 ถูกตัด (เดิมนับรวม 2,750) ✓
+
+## 🔎 PO ค้างรับ: ตัดใบคืนของ / ขยะ / ค่าบริการ (4/11/2026 — รายละเอียดใน CLAUDE.md)
+- นับจาก `stock.move` ขาเข้าคลัง (`location_dest_id.usage = internal`) เท่านั้น — **ใบคืนของ (Return) ของ SLC มี picking_type_code = incoming** แยกด้วย code ไม่ได้
+- ค้างรับ = min(move เปิด, สั่ง − รับแล้ว) · ≤0 = `is_junk` ตัดเสมอ · รหัส Odoo `OSX*` = ค่าบริการ รวมใน checkbox EX
+- ชื่อใบรับ "/" = ปกติ (ยังไม่ Validate) ไม่ใช่ขยะ · `master_sync` PO ค้างก็กรอง usage internal แล้ว
+- เทสต์ `python tests\test_po_dates_moves.py` (8) · บอทห้ามกด Cancel ใบรับ/ใบคืนเอง
+
+## 📊 PO ค้างรับ รอบ 2 (4/11/2026 — รายละเอียดใน CLAUDE.md)
+- `filter_ex(..., view=True)` ซ่อนไม่มีรหัส + backorder ที่รับไปบางส่วนแล้ว (qty_received>0) — เฉพาะหน้าจอ/Excel/อีเมล · **dp ใช้ view=False**
+- ห้ามตีความ "ตัด '/' + ไม่ใช่ Done" ตรงตัว: ใบรับค้างทุกใบไม่ Done และเกือบทั้งหมดชื่อ "/" (ได้เลขตอน Validate)
+- กล่อง Aging `#pd-aging` (renderAging, ฝั่ง browser) · แถวมี `value` บาทไม่รวม VAT (÷ currency_rate) · Excel มีคอลัมน์มูลค่า
+- เทสต์ `python tests\test_po_view.py` (4)
+
+## 📧 อีเมล PO ค้างรับมีกราฟ Aging (4/11/2026 — รายละเอียดใน CLAUDE.md)
+- `Mailer.po_aging_html()` การ์ดยอด + แท่ง 5 ช่วง (ยังไม่ถึง / 0–30 / 31–60 / 60+ / ไม่มีวันนัด) · กราฟในอีเมล = table + bgcolor เท่านั้น ห้าม JS/SVG
+- เทสต์ `python tests\test_po_email_aging.py` (7)
+
+## 📧 อีเมล PO ค้างรับ รอบ 4 (4/11/2026 — รายละเอียดใน CLAUDE.md)
+- body = สรุป + กราฟแท่ง**แนวตั้ง** 2 อัน (มูลค่า ฿ / จำนวน PO แยกช่วงอายุ) · **นับเป็น PO ไม่ใช่บรรทัด** · ตารางรายบรรทัดย้ายไปเป็น**ไฟล์ Excel แนบ** (`Mailer.send_mail(attachments=...)` → `ir.attachment`)
+- CC เพิ่มผ่าน `config.yaml → mail.po_dates.cc_extra` (ตอนนี้ nan.aa@slc-group.com) เฉพาะอีเมล PO ค้างรับ
+- เทสต์ `python tests\test_po_email_aging.py` (13)
+- กล่อง Aging ในแท็บ PO ค้างรับก็เป็นกราฟแท่งแนวตั้ง 2 อัน (`vchart()`) นับเป็น PO แล้วเช่นกัน

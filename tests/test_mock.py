@@ -456,10 +456,11 @@ async def test_po_dates():
 
     # อีเมลสรุป "PO ค้างรับ" (Mailer.build_po_dates_summary) — คอลัมน์ "เกินกำหนด (วัน)" ตัวหนา-แดงเฉพาะเกิน 3 วัน
     summ = Mailer.build_po_dates_summary(rows, 2026)
-    assert summ["stats"] == {"lines": 5, "late": 1, "late_gt3": 1}, summ["stats"]
+    assert {k: summ["stats"][k] for k in ("lines", "late", "late_gt3")} == {"lines": 5, "late": 1, "late_gt3": 1}, summ["stats"]
+    assert summ["stats"]["late_pos"] == 1 and summ["stats"]["late_gt3_pos"] == 1
     assert "EX000000082" not in summ["html"]   # อีเมลสรุปก็ต้องไม่มีรายการค่าใช้จ่าย
-    od = -next(r for r in rows if r["po"] == "PO2609-0003")["days"]   # เกินกำหนดกี่วัน (นับจากวันที่รันเทสต์)
-    assert "PO2609-0003" in summ["html"] and f"<b style='color:#dc2626'>{od}</b>" in summ["html"]   # เกิน 3 วัน -> ตัวหนา/แดง
+    # 4/11/2026: รายละเอียดรายบรรทัดย้ายไปไฟล์แนบ Excel — body มีแต่สรุป + กราฟ
+    assert "PO2609-0003" not in summ["html"] and "สรุปภาพรวม" in summ["html"] and "ไฟล์ Excel ที่แนบ" in summ["html"]
     assert "เกิน 3 วัน" in summ["subject"] and "ปี 2026" in summ["subject"] and "PO ปี 2026" in summ["html"]
     assert "PO ทุกปี" in Mailer.build_po_dates_summary(rows)["html"]   # ไม่ระบุปี = ทุกปี
     # ขอบเขต: เกินกำหนดแล้วแต่ยังไม่ถึง 3 วัน -> เลขธรรมดา ไม่ตัวหนา/แดง
@@ -468,8 +469,8 @@ async def test_po_dates():
         {"po": "PO-B2", "company": "A", "partner": "V", "code": "C2", "product": "P2", "qty": 1, "order_date": "2026-09-01", "eta": "2026-09-10", "days": 7, "late": False},
     ]
     b = Mailer.build_po_dates_summary(boundary_rows)
-    assert b["stats"] == {"lines": 2, "late": 1, "late_gt3": 0}, b["stats"]
-    assert ">2<" in b["html"] and "<b style='color:#dc2626'>2</b>" not in b["html"]
+    assert {k: b["stats"][k] for k in ("lines", "late", "late_gt3")} == {"lines": 2, "late": 1, "late_gt3": 0}, b["stats"]
+    assert b["stats"]["late_pos"] == 1 and b["stats"]["late_gt3_pos"] == 0
     assert "ไม่มี PO ที่ยังค้างรับตอนนี้" in Mailer.build_po_dates_summary([])["html"]
     print("po_dates mailer OK:", summ["subject"])
 

@@ -341,7 +341,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
     async def po_dates_list(req: Request):
         """รายละเอียด PO ที่ยังค้างรับของจริงจาก Odoo ทีละบรรทัด (read-only ล้วน) — ใช้แสดงในแท็บ "📦 PO ค้างรับ"
         ?year=2026 (ค่าเริ่มต้น = ปีปัจจุบัน) · ?year=all = ทุกปี · ?include_ex=1 = รวมรหัส EX (ค่าใช้จ่าย) ด้วย"""
-        from odoo.po_dates import companies_in, fetch_outstanding_po_lines, filter_companies, filter_ex
+        from odoo.po_dates import companies_in, count_junk, fetch_outstanding_po_lines, filter_companies, filter_ex
         year = _year(req.query_params.get("year"))
         include_ex = _flag(req.query_params.get("include_ex"))
         company_ids = _companies(req.query_params.get("company"))
@@ -351,8 +351,12 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
         in_co, hidden_company = filter_companies(all_rows, company_ids)
-        rows, hidden_ex = filter_ex(in_co, include_ex)
+        rows, hidden_ex = filter_ex(in_co, include_ex, view=True)
+        from odoo.po_dates import hidden_counts
+        hc = hidden_counts(in_co, include_ex)
         return {"rows": rows, "year": year, "include_ex": include_ex, "hidden_ex": hidden_ex,
+                "hidden_junk": count_junk(in_co),   # 4/11/2026: ใบรับค้างทั้งที่รับครบแล้ว (ตัดเสมอ)
+                "hidden_no_code": hc["no_code"], "hidden_partial": hc["partial"],   # 4/11/2026 รอบ 2 (เฉพาะหน้าจอ)
                 "company": company_ids, "hidden_company": hidden_company,
                 "companies": companies_in(all_rows)}   # ให้หน้า UI สร้าง dropdown บริษัทเองจากข้อมูลจริง
 
@@ -376,6 +380,49 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 return JSONResponse({"error": str(e)}, status_code=500)
         return {**res, "year": year}
 
+    def _po_cc(mcfg: dict) -> list[str]:
+        """CC ของอีเมล PO ค้างรับ = mail.summary.cc + mail.po_dates.cc_extra (ไม่ซ้ำ ไม่สนตัวพิมพ์) — เพิ่ม nan.aa 4/11/2026"""
+        extra = state["config"].get("mail", {}).get("po_dates", {}).get("cc_extra", []) or []
+        out: list[str] = []
+        for a in list(mcfg.get("cc", []) or []) + list(extra):
+            if a and a.lower() not in [x.lower() for x in out]:
+                out.append(a)
+        return out
+
+    def _po_attachments(rows: list[dict], year) -> list[tuple[str, bytes, str]]:
+        """สร้างไฟล์ Excel รายบรรทัด (ชุดเดียวกับปุ่ม Export) แล้วอ่านเป็น bytes เพื่อแนบอีเมล · ไม่มีแถว = ไม่แนบ"""
+        from odoo.po_dates import build_po_report
+        if not rows:
+            return []
+        res = build_po_report(rows, HERE.parent / "exports", "ปี " + str(year) if year else "ทุกปี")
+        if not res.get("path"):
+            return []
+        p = Path(res["path"])
+        ext = p.suffix.lower()
+        mime = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if ext == ".xlsx"
+                else "text/csv")
+        return [(f"po_outstanding_{datetime.now():%Y%m%d}{ext}", p.read_bytes(), mime)]
+
+    @app.post("/api/export_po_report")
+    async def export_po_report(req: Request):
+        """📗 Export Excel แท็บ "📦 PO ค้างรับ" — รายบรรทัด คอลัมน์เหมือนตารางในแอป (3 พ.ย. 2569)
+        ใช้ตัวกรองเดียวกับตาราง (บริษัท/ปี/รวม EX) · ดึงสดจาก Odoo อีกครั้ง (read-only)  body: {year, include_ex, company, scope}"""
+        from odoo.po_dates import build_po_report, fetch_outstanding_po_lines, filter_companies, filter_ex
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        year = _year(body.get("year"))
+        async with lock:
+            try:
+                all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
+                in_co, _hc = filter_companies(all_rows, _companies(body.get("company")))
+                rows, _hx = filter_ex(in_co, _flag(body.get("include_ex")), view=True)
+                res = build_po_report(rows, HERE.parent / "exports", str(body.get("scope") or ""))
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        return {**res, "year": year}
+
     @app.get("/api/po_dates_summary")
     async def po_dates_summary(req: Request):
         """พรีวิวอีเมลสรุป "PO ค้างรับ" (ดึงสดจาก Odoo) — ใช้ก่อนกด "ส่งอีเมล" ในแท็บ "📦 PO ค้างรับ"  ?year=…"""
@@ -392,10 +439,11 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
         in_co, _hc = filter_companies(all_rows, company_ids)
-        rows, _hidden = filter_ex(in_co, include_ex)
+        rows, _hidden = filter_ex(in_co, include_ex, view=True)
         summ = mailer.build_po_dates_summary(rows, year)
         mcfg = state["config"].get("mail", {}).get("summary", {})
-        return {**summ, "year": year, "to": mcfg.get("to", []), "cc": mcfg.get("cc", [])}
+        att = f"po_outstanding_{datetime.now():%Y%m%d}.xlsx · {len(rows)} บรรทัด" if rows else ""
+        return {**summ, "year": year, "to": mcfg.get("to", []), "cc": _po_cc(mcfg), "attachment": att}
 
     @app.post("/api/mail/po_dates")
     async def mail_po_dates(req: Request):
@@ -413,19 +461,20 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         if body.get("to_self"):
             to, cc = [state["session"].user_email], []
         else:
-            to, cc = list(mcfg.get("to", [])), list(mcfg.get("cc", []))
+            to, cc = list(mcfg.get("to", [])), _po_cc(mcfg)
         if not to:
             return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
         async with lock:
             try:
                 all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
                 in_co, _hc = filter_companies(all_rows, company_ids)
-                rows, _hidden = filter_ex(in_co, include_ex)
+                rows, _hidden = filter_ex(in_co, include_ex, view=True)
                 summ = mailer.build_po_dates_summary(rows, year)
-                res = await mailer.send_mail(summ["subject"], summ["html"], to, cc)
+                atts = _po_attachments(rows, year)   # รายละเอียดรายบรรทัด = ไฟล์ Excel แนบ (ไม่ใส่ใน body)
+                res = await mailer.send_mail(summ["subject"], summ["html"], to, cc, attachments=atts)
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
-        return {"ok": True, "to": to, "cc": cc, "year": year, **res}
+        return {"ok": True, "to": to, "cc": cc, "year": year, "attached": [a[0] for a in atts], **res}
 
     # ------------------------------------------------------------ ⏳ วันหมดอายุ (stock.quant + stock.lot.expiration_date) — read-only ล้วน
     def _expiry_cfg() -> dict:
@@ -507,6 +556,11 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         async with lock:
             try:
                 rows, meta = await _expiry_fetch(filters)
+                try:      # 3 พ.ย. 2569: ต้นทุน/หน่วย + มูลค่าคงเหลือ (เฉพาะไฟล์ Excel) — อ่านต้นทุนไม่ได้ก็ยัง export ได้
+                    from odoo.expiry import attach_costs
+                    await attach_costs(state["session"].rpc, rows, progress=lambda m: print(f"[expiry/cost] {m}"))
+                except Exception as ce:  # noqa: BLE001
+                    print(f"[expiry/cost] ! อ่านต้นทุนไม่ได้ (export ต่อโดยไม่มีคอลัมน์มูลค่า): {ce}")
                 res = build_expiry_export(rows, HERE.parent / "exports", _expiry_scope(filters, meta),
                                           meta["warn_days"], meta["watch_days"])
             except Exception as e:  # noqa: BLE001

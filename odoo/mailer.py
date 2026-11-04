@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import base64
 import html
 import re
 from collections import defaultdict
@@ -229,43 +230,100 @@ class Mailer:
     def build_po_dates_summary(rows: list[dict], year: int | None = None) -> dict:
         """
         สรุปอีเมล "PO ค้างรับ" จาก po_dates.fetch_outstanding_po_lines() (state=purchase, ใบรับยังไม่ Done ครบ — แก้ 15/10/2026)
-        คอลัมน์ "เกินกำหนด (วัน)" ขึ้น <b> สีแดงเมื่อเกิน 3 วัน (ตามที่เจ้าของขอ 03/09/2026)
-        แถวเรียงตาม eta เร็วสุดก่อนอยู่แล้ว (มาจาก fetch_outstanding_po_lines) → รายการเกินกำหนดมากสุดลอยขึ้นบน
+        4/11/2026 รอบ 4: เนื้ออีเมลมีแต่ "สรุปภาพรวม" (การ์ด + กราฟแท่งแนวตั้ง 2 อัน: มูลค่า / จำนวน PO แยกช่วงอายุ)
+        ไม่มีตารางรายบรรทัดแล้ว — รายละเอียดอยู่ในไฟล์ Excel แนบ (po_dates.build_po_report) · นับเป็น "จำนวน PO" ไม่ใช่บรรทัด
         year: ปีของ PO ที่กรองมา (แสดงในหัวข้อ/เนื้ออีเมลให้ผู้รับรู้ขอบเขต) — None = ทุกปี
-        คืน {"subject", "html", "stats": {lines, late, late_gt3}}
+        คืน {"subject", "html", "stats": {lines, late, late_gt3, value, pos, late_pos, late_gt3_pos}}
         """
         now = datetime.now()
         late_rows = [r for r in rows if r.get("late")]
-        n_late_gt3 = sum(1 for r in late_rows if -(r.get("days") or 0) > 3)
+        gt3_rows = [r for r in late_rows if -(r.get("days") or 0) > 3]
+        n_late_gt3 = len(gt3_rows)
+        pos = len({r.get("po") for r in rows})
+        late_pos = len({r.get("po") for r in late_rows})
+        gt3_pos = len({r.get("po") for r in gt3_rows})
+        value = round(sum(float(r.get("value") or 0) for r in rows), 2)
         scope = f"PO ปี {year}" if year else "PO ทุกปี"
 
         parts = [f"<p>สรุปสถานะ PO ที่ยังค้างรับ (ยังไม่ได้รับของ) — <b>{scope}</b> · ข้อมูล ณ {now:%d/%m/%Y %H:%M}"
-                 f" — ทั้งหมด {len(rows)} บรรทัด"
-                 + (f", เกินกำหนดแล้ว {len(late_rows)} บรรทัด" if late_rows else "") + "</p>"]
+                 f" — ทั้งหมด {pos} PO"
+                 + (f", เกินกำหนดแล้ว {late_pos} PO" if late_rows else "")
+                 + "<br><span style='color:#6b7280'>รายละเอียดรายบรรทัดอยู่ในไฟล์ Excel ที่แนบมากับอีเมลนี้</span></p>"]
         if not rows:
             parts.append("<p>— ไม่มี PO ที่ยังค้างรับตอนนี้ —</p>")
         else:
-            parts.append("<table border='1' cellpadding='4' cellspacing='0' style='border-collapse:collapse;font-size:13px'>"
-                         "<tr><th>เลขที่ PO</th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th>รหัส</th>"
-                         "<th style='text-align:right'>ค้างรับ</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th>เกินกำหนด (วัน)</th></tr>")
-            for r in rows:
-                days = r.get("days")
-                overdue = "" if days is None else (str(-days) if days < 0 else "0")
-                bold_red = days is not None and days < 0 and -days > 3
-                cell = f"<b style='color:#dc2626'>{overdue}</b>" if bold_red else overdue
-                parts.append(f"<tr><td>{html.escape(r.get('po') or '')}</td><td>{html.escape(_short_co(r.get('company') or ''))}</td>"
-                             f"<td>{html.escape(r.get('partner') or '')}</td><td>{html.escape(r.get('product') or '')}</td>"
-                             f"<td>{html.escape(r.get('code') or '')}</td><td style='text-align:right'>{r.get('qty') or 0:g}</td>"
-                             f"<td>{html.escape(r.get('order_date') or '')}</td><td>{html.escape(r.get('eta') or '-')}</td>"
-                             f"<td style='text-align:center'>{cell}</td></tr>")
-            parts.append("</table>")
+            parts.append(Mailer.po_aging_html(rows))
         parts.append("<p style='color:#6b7280;font-size:12px'>อีเมลนี้สร้างอัตโนมัติจากระบบ Auto Approve Odoo — ตอบกลับได้ที่ผู้ส่ง</p>")
 
-        subject = (f"[PO ค้างรับ{f' ปี {year}' if year else ''}] {len(rows)} บรรทัด"
-                   + (f" — เกินกำหนด {len(late_rows)} ({n_late_gt3} เกิน 3 วัน)" if late_rows else " — ไม่มีเกินกำหนด")
+        subject = (f"[PO ค้างรับ{f' ปี {year}' if year else ''}] {pos} PO"
+                   + (f" · {value:,.0f} ฿" if rows else "")
+                   + (f" — เกินกำหนด {late_pos} PO ({gt3_pos} เกิน 3 วัน)" if late_rows else " — ไม่มีเกินกำหนด")
                    + f" — {now:%d/%m/%Y}")
         return {"subject": subject, "html": "".join(parts),
-                "stats": {"lines": len(rows), "late": len(late_rows), "late_gt3": n_late_gt3}}
+                "stats": {"lines": len(rows), "late": len(late_rows), "late_gt3": n_late_gt3, "value": value,
+                          "pos": pos, "late_pos": late_pos, "late_gt3_pos": gt3_pos}}
+
+    # ช่วงอายุสำหรับอีเมล (4/11/2026 — เจ้าของ: "ส่งสรุปว่า PO ค้างเท่าไร เป็น Bar chart แยก Aging 0-30, 31-60, 60+")
+    # นับจากวันนัดส่ง (eta) เทียบวันนี้ · หยาบกว่ากล่องในแท็บ (7 ช่วง) ตั้งใจให้อ่านในอีเมลง่าย
+    PO_EMAIL_BUCKETS = [
+        ("ยังไม่ถึงกำหนด", "#16a34a", lambda d: d is not None and d >= 0),
+        ("เกิน 0–30 วัน", "#f59e0b", lambda d: d is not None and 0 < -d <= 30),
+        ("เกิน 31–60 วัน", "#ea580c", lambda d: d is not None and 30 < -d <= 60),
+        ("เกิน 60 วันขึ้นไป", "#dc2626", lambda d: d is not None and -d > 60),
+        ("ไม่มีวันนัด", "#9ca3af", lambda d: d is None),
+    ]
+
+    @staticmethod
+    def _vbar_chart(title: str, items: list[tuple[str, str, float]], fmt, height: int = 150) -> str:
+        """กราฟแท่งแนวตั้ง (แกน X = ช่วงอายุ, แกน Y = ค่า) — <table> + td height(px)/bgcolor ล้วน ไม่ใช้ JS/SVG/รูป
+        (Outlook ไม่รับ CSS height บน div แต่รับ height attribute ของ td) · แท่งชิดขอบล่างด้วย valign=bottom
+        items = [(ป้าย, สี, ค่า)] · fmt(ค่า) → ข้อความเหนือแท่ง"""
+        vmax = max([v for _, _, v in items] + [0]) or 1
+        w = 84
+        tops, bars, labs = [], [], []
+        for label, color, v in items:
+            h = max(int(round(height * v / vmax)), 2) if v > 0 else 0
+            bar = (f"<table align='center' cellpadding='0' cellspacing='0'><tr>"
+                   f"<td width='46' height='{h}' bgcolor='{color}' style='background:{color};font-size:0;line-height:0'>&nbsp;</td>"
+                   f"</tr></table>") if h else ""
+            bars.append(f"<td width='{w}' align='center' valign='bottom' height='{height + 20}' style='padding:0 4px'>"
+                        f"<div style='font-size:12px;font-weight:700;color:#111827;padding-bottom:3px'>{fmt(v)}</div>{bar}</td>")
+            labs.append(f"<td width='{w}' align='center' valign='top' style='padding:5px 4px;font-size:11px;color:#374151'>{label}</td>")
+        n = len(items)
+        return (f"<p style='margin:14px 0 4px'><b>{title}</b></p>"
+                "<table cellpadding='0' cellspacing='0' style='border-collapse:collapse;font-size:12px'>"
+                f"<tr>{''.join(bars)}</tr>"
+                f"<tr><td colspan='{n}' height='1' bgcolor='#9ca3af' style='background:#9ca3af;font-size:0;line-height:0'></td></tr>"
+                f"<tr>{''.join(labs)}</tr></table>")
+
+    @staticmethod
+    def po_aging_html(rows: list[dict]) -> str:
+        """สรุปยอด + กราฟแท่งแนวตั้ง 2 อัน แยกช่วงอายุ (มูลค่า ฿ / จำนวน PO) — ทำด้วย <table> + bgcolor ล้วน
+        (อีเมลไม่รัน JS/SVG ได้ไม่ทุกโปรแกรม · Outlook แสดง td height/bgcolor ได้ทั้ง Outlook / Gmail / มือถือ)"""
+        total_v = sum(float(r.get("value") or 0) for r in rows)
+        late = [r for r in rows if r.get("days") is not None and r["days"] < 0]
+        late_v = sum(float(r.get("value") or 0) for r in late)
+        bk = []
+        for label, color, fn in Mailer.PO_EMAIL_BUCKETS:
+            rs = [r for r in rows if fn(r.get("days"))]
+            bk.append((label, color, len({r.get("po") for r in rs}), sum(float(r.get("value") or 0) for r in rs)))
+        cards = (
+            "<table cellpadding='0' cellspacing='0' style='margin:8px 0 4px'><tr>"
+            + "".join(
+                f"<td style='padding:10px 16px;border:1px solid #e5e7eb;border-radius:6px;background:#f9fafb'>"
+                f"<div style='font-size:12px;color:#6b7280'>{t}</div>"
+                f"<div style='font-size:20px;font-weight:700;color:{col}'>{v:,.0f} ฿</div>"
+                f"<div style='font-size:12px;color:#6b7280'>{n}</div></td><td width='10'></td>"
+                for t, col, v, n in [
+                    ("มูลค่า PO ค้างรับทั้งหมด", "#1d4ed8", total_v, f"{len({r.get('po') for r in rows})} PO"),
+                    ("เกินกำหนดแล้ว", "#dc2626", late_v, f"{len({r.get('po') for r in late})} PO"),
+                ])
+            + "</tr></table>")
+        chart_v = Mailer._vbar_chart("มูลค่า PO ค้างรับ (฿) แยกตามช่วงอายุ", [(l, c, v) for l, c, _n, v in bk], lambda v: f"{v:,.0f}")
+        chart_n = Mailer._vbar_chart("จำนวน PO ค้างรับ แยกตามช่วงอายุ", [(l, c, n) for l, c, n, _v in bk], lambda v: f"{int(v):,}")
+        note = ("<p style='color:#6b7280;font-size:12px;margin:8px 0 0'>ช่วงอายุนับจากวันนัดส่งเทียบวันนี้ · มูลค่า = ราคาซื้อต่อหน่วยใน PO (ไม่รวม VAT, แปลงเป็นบาท) × จำนวนที่ยังค้างรับ"
+                " · PO ที่มีหลายสินค้าอยู่คนละช่วงจะนับในทุกช่วงที่มี · ไม่นับค่าใช้จ่าย/ค่าบริการ (EX/OSX), รายการไม่มีรหัส และ backorder ที่รับไปบางส่วนแล้ว (ตามตัวกรองในแท็บ)</p>")
+        return "<p style='margin:12px 0 4px'><b>สรุปภาพรวม</b></p>" + cards + chart_v + chart_n + note
 
     # ------------------------------------------------------------ expiry (⏳ วันหมดอายุ)
     @staticmethod
@@ -346,8 +404,15 @@ class Mailer:
                 "stats": {"rows": len(rows), "expired": len(expired), "soon": len(soon), "watch": n_watch, "ok": n_ok,
                           "shown": shown, "truncated": max(0, len(expired) + len(soon) - shown)}}
 
-    async def send_mail(self, subject: str, body_html: str, to: list[str], cc: list[str] | None = None) -> dict:
-        """สร้าง mail.mail แล้วสั่งส่งทันที คืน {id, state}"""
+    async def send_mail(self, subject: str, body_html: str, to: list[str], cc: list[str] | None = None,
+                        attachments: list[tuple[str, bytes, str]] | None = None) -> dict:
+        """สร้าง mail.mail แล้วสั่งส่งทันที คืน {id, state}
+        attachments = [(ชื่อไฟล์, bytes, mimetype)] → สร้าง ir.attachment (แบบเดียวกับตัวแนบของ composer) แล้วผูกกับ mail.mail (4/11/2026)"""
+        att_ids: list[int] = []
+        for name, data, mime in attachments or []:
+            att_ids.append(await self.rpc.call("ir.attachment", "create", [{
+                "name": name, "datas": base64.b64encode(data).decode("ascii"), "mimetype": mime,
+                "res_model": "mail.compose.message", "res_id": 0, "type": "binary"}]))
         vals = {
             "subject": subject,
             "body_html": body_html,
@@ -357,6 +422,8 @@ class Mailer:
             "author_id": self.me,
             "auto_delete": False,
         }
+        if att_ids:
+            vals["attachment_ids"] = [(6, 0, att_ids)]
         mail_id = await self.rpc.call("mail.mail", "create", [vals])
         try:
             await self.rpc.call("mail.mail", "send", [[mail_id]], {"raise_exception": True})

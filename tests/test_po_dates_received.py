@@ -24,6 +24,8 @@ class RPC:
         self.domains = []
 
     async def search_read(self, model, domain, fields, limit=1000, order=None):
+        if model == "stock.move":       # 4/11/2026: ทางหลักใหม่อ่าน stock.move — เทสต์นี้ทดสอบทางสำรอง (move_ids) จึงทำให้ล้ม
+            raise RuntimeError("stock.move ปิด (จำลองทางสำรอง) — ทางหลักดู tests/test_po_dates_moves.py")
         self.domains.append(domain)
         has_moves = any(d[0] == "move_ids.state" for d in domain if isinstance(d, list))
         if has_moves:

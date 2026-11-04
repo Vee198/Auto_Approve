@@ -888,3 +888,71 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - `ghost_po`: ใบยกเลิก + ยังไม่ยืนยัน → `cancelled` ✓ · รับไม่ครบไม่มี move → `orphan` ✓ · เปิดจริงแต่เก่า → `stale` ✓ ·
   **PO ของจริงไม่ติดแม้แต่ใบเดียว** ✓ · move ที่ done/cancel ไม่ถูกดึง ✓ · ยอดรวมถูก ✓ · ไม่มีขยะ = ไม่เขียนไฟล์ ✓
 - `master_sync` domain: ของจริง 1,650 ผ่าน · ผี 1,100 ถูกตัด (เดิมนับรวม 2,750) ✓
+
+## 🔎 4 พ.ย. 2569 — แท็บ "PO ค้างรับ": ตัดใบคืนของ / ขยะ / ค่าบริการ (สำรวจ Odoo จริงผ่าน Claude-in-Chrome, read-only)
+
+เจ้าของ: *"Professional Service fee ไม่นับ เป็นการบริการ"* + *"PO ค้างบางตัว Source Document ขึ้นว่า Return เช่น Ulthera 2355 … Junk PO, Ghost PO … กรองออก"*
+
+### ผลสำรวจ (Aesthetic Answer · move ที่ผูก PO ใบ purchase/done และยังไม่ done/cancel = 2,264 move)
+| เรื่อง | ข้อเท็จจริง |
+|---|---|
+| PO2602-0114 Ulthera Tip "ค้างรับ 2,355" | PO มี 8 ใบ: รับ 1 (REC/…-2602-0037) + **ใบคืนของ 7 ใบ** · ใบที่ค้าง = ใบคืน "/" state confirmed 2,355 (EKW-WHS → **Partners/Vendors**) ซ้ำกับ RET/EKW-WHS-2608-0025 ที่ Done แล้ว = **ใบคืนซ้ำที่จัดซื้อไม่ลบ** |
+| ใบคืนของ (Returns) | **`picking_type_code` = incoming เหมือนใบรับ** (custom ของ SLC) → แยกด้วย code ไม่ได้ · แยกได้ด้วย **`location_dest_id.usage`**: ใบรับ = internal · ใบคืน = supplier (และมี `origin_returned_move_id`) |
+| ชื่อใบรับ "/" | 510/518 ใบรับเปิดของ PO ปี 2026 ชื่อ "/" (ได้เลขตอน Validate) — **ไม่ใช่สัญญาณขยะ** ห้ามใช้กรอง |
+| รับครบแล้วแต่ใบรับค้าง | 17 บรรทัด (เช่น PO2601-0478 TheraFill 250/250 ค้าง 9 · PO2605-0156 Surgical Gown 75/75) = **ขยะ** |
+| ค่าบริการ | 13 รายการ ทุกตัวรหัส Odoo **`OSX-xx-G00000-00`** (Service fee / Professional servises / Maintenance / Logistics / Project service) · ตั้งเป็น `consu` ไม่ใช่ `service` → ดูจากรหัสเท่านั้น |
+| ค้างนาน | บรรทัดปี 2026 ที่ยังรับไม่ครบและเกินนัด > 180 วัน = 32 (> 90 วัน 52) — อาจเป็นผีหรือของล่าช้าจริง **ยังไม่ได้กรอง รอเจ้าของตัดสิน** |
+| ทุกปีรวม | move ขาเข้าเปิดค้าง > 1 ปี = 1,467 — ส่วนใหญ่ PO ปีก่อน (แท็บกรองปีปัจจุบันอยู่แล้ว ตาม `ghost_po.py` หัวข้อ 3 พ.ย.) |
+
+### ที่แก้
+- `po_dates.fetch_outstanding_po_lines` ทางหลักใหม่: อ่าน **`stock.move`** ที่ `purchase_line_id != False`, state ไม่ใช่ done/cancel, `purchase_line_id.order_id.state in (purchase, done)`,
+  **`location_dest_id.usage = internal`** (+ ปีบน `purchase_line_id.order_id.date_order`) → รวมยอดต่อบรรทัด → `read` บรรทัด
+  · **ค้างรับ = min(ยอด move ขาเข้าที่เปิด, สั่ง − รับแล้ว)** (`qty_left`) · ≤ 0 → `is_junk` · อ่าน stock.move ไม่ได้ → ถอยไปวิธี 15/10 (`move_ids.state`) → ถอยต่อไป `qty_received < product_qty`
+- `is_service_code(default_code)` = ขึ้นต้น `OSX` → แถวมี `is_service` และ **`is_ex` = EX หรือ OSX** (checkbox เดียว "รวมค่าใช้จ่าย/ค่าบริการ (EX, OSX)")
+- `filter_ex()` **ตัด `is_junk` เสมอ** (ไม่มีทางเปิดดู) + ซ่อน EX/OSX ถ้าไม่ติ๊ก · `count_junk()` → `/api/po_dates` คืน `hidden_junk` → บรรทัดนับ "ตัดใบรับค้างที่รับครบแล้ว n"
+  · ทุกจุดที่ใช้ `filter_ex` ได้ผลด้วย: ตาราง / Export Excel / CSV ให้ dp / อีเมล / push_po_dates / **push_open_pos (dp)**
+- `master_sync.py` (PO ค้างฝั่ง Master → `po_out_odoo` บน dp) เพิ่ม `["location_dest_id.usage", "=", "internal"]` ใน `mv_dom` — ใบคืนของค้างเคยถูกนับเป็นของกำลังมาเหมือนกัน
+- เทสต์ใหม่ `tests/test_po_dates_moves.py` (8) · `test_po_dates_received.py` ปรับให้ทดสอบทางสำรอง (stock.move ล้ม) · `test_po_report` ยังผ่าน
+- **ไม่ได้แก้อะไรใน Odoo** — ใบคืน "/" ของ PO2602-0114 ยังค้างในระบบ ต้องให้คลัง/จัดซื้อ Cancel เอง (กติกา ghost_po: บอทห้ามยกเลิกเอง)
+- รีสตาร์ท RUN.bat · รอบ dp ถัดไปตัวเลข PO ค้างบน dp จะลดลง (ตัดใบคืน + ขยะ + OSX ออก)
+
+## 📊 4 พ.ย. 2569 รอบ 2 — แท็บ "PO ค้างรับ": ซ่อนไม่มีรหัส / backorder หลังรับบางส่วน + กล่อง Aging มูลค่า
+
+เจ้าของขอ: ตัด "ไม่มีรหัส" · ตัด Reference "/" · ตัดที่ Status ไม่ใช่ Done + ทำ Dashboard Aging (มูลค่า)
+· **ถามกลับแล้ว** (ใบรับค้างทุกใบไม่ Done อยู่แล้ว และ 510/518 ใบค้างชื่อ "/" ตัดตรงตัวอักษร = ตารางว่าง) → เจ้าของเลือก
+**"ตัด backorder '/' ที่ค้างหลังมีใบ Done แล้ว"** (เคส PO2610-0268: REC/EKW-CNI-2610-0238, 0239 Done + ใบ "/" Ready ค้าง) และ Aging เป็น **กล่องในแท็บ** (ไม่ใช่ไฟล์ html แยก)
+
+**ที่ทำ**
+- `po_dates.filter_ex(rows, include_ex, view=False)` — `view=True` ตัดเพิ่ม: ไม่มีรหัส (`code` = ref_old_id ว่าง) และ `qty_received > 0` (มีการรับไปแล้วบางส่วน = มีใบรับ Done แล้ว)
+  · ใช้ `view=True` เฉพาะ **ตาราง / Export Excel / พรีวิว+ส่งอีเมล** · **ข้อมูลที่ส่ง dp (ปุ่ม 🚀, `_dp_run_all`, push_open_pos, CSV ให้ dp) ยังเป็น view=False** — dp ยังต้องรู้ยอดค้างของ backorder และจับคู่ SKU ไม่มี ref_old_id ด้วย default_code · ถ้าจะตัดฝั่ง dp ต้องถามเจ้าของ
+  · `hidden_counts()` → `/api/po_dates` คืน `hidden_no_code`, `hidden_partial` → บรรทัดนับ "ซ่อนไม่มีรหัส n · ซ่อน backorder ที่รับไปบางส่วนแล้ว n"
+- แถวมี **`value`** = (price_subtotal ÷ product_qty) × ค้างรับ ÷ `purchase.order.currency_rate` (บาท ไม่รวม VAT · อ่าน currency_rate ไม่ได้ → ถือเป็นบาท)
+- **กล่อง Aging** (`renderAging()` ใน `ui/index.html`, `#pd-aging` เหนือตาราง — คิดฝั่ง browser จากแถวที่โชว์): 3 การ์ด (มูลค่าค้างรับทั้งหมด / เกินกำหนดแล้ว / เกิน 90 วัน) ·
+  ตารางช่วงอายุเทียบวันนัดส่ง **ยังไม่ถึงกำหนด · 1–30 · 31–60 · 61–90 · 91–180 · >180 · ไม่มีวันนัด** (บรรทัด / จำนวน PO / มูลค่า / แท่ง) · Top 8 Vendor ที่ค้างเกินกำหนดตามมูลค่า
+- Export Excel เพิ่มคอลัมน์ **มูลค่าค้างรับ (บาท)** ต่อจาก "รับแล้ว" (13 คอลัมน์ A–M)
+- เทสต์ `tests/test_po_view.py` (4 — view filter · dp ไม่โดน · นับแยกเหตุผล · มูลค่า USD→บาท) · `test_po_report` ปรับตามคอลัมน์ใหม่ · moves/received ยังผ่าน · screenshot กล่อง Aging ตรวจด้วยตาแล้ว
+- รีสตาร์ท RUN.bat (po_dates.py + server.py)
+
+## 📧 4 พ.ย. 2569 รอบ 3 — อีเมลสรุป "PO ค้างรับ": การ์ดยอดรวม + กราฟแท่ง Aging
+
+เจ้าของ: *"ใน Feature ส่งเมล ใน Body ส่งสรุปหน่อยว่า PO ค้างเท่าไร เป็น Bar chart แยก Aging 0-30, 31-60, 60+"*
+- `Mailer.po_aging_html(rows)` (odoo/mailer.py) ต่อหน้าตารางรายบรรทัดใน `build_po_dates_summary`:
+  การ์ด **มูลค่า PO ค้างรับทั้งหมด** / **เกินกำหนดแล้ว** + ตาราง-กราฟแท่ง 5 ช่วง `PO_EMAIL_BUCKETS`:
+  **ยังไม่ถึงกำหนด · เกิน 0–30 · 31–60 · 60 วันขึ้นไป · ไม่มีวันนัด** (บรรทัด / PO / มูลค่า ฿ / แท่ง)
+  — หยาบกว่ากล่องในแท็บ (7 ช่วง) ตั้งใจให้อ่านง่ายในอีเมล
+- **กราฟทำด้วย `<table>` + `td width=% bgcolor` ล้วน** — ห้ามใช้ JS/SVG/canvas/รูป (Outlook ไม่แสดง / Odoo mail อาจตัด) · div+CSS width ไม่ติดใน Outlook
+- ตารางรายบรรทัดเพิ่มคอลัมน์ **มูลค่า (฿)** · หัวข้ออีเมลมี `· N ฿` · `stats.value`
+- ข้อมูลเดียวกับตารางในแท็บ (`filter_ex(view=True)` — ไม่นับ EX/OSX, ไม่มีรหัส, backorder ที่รับบางส่วนแล้ว) · เขียนไว้ในหมายเหตุใต้กราฟ
+- เทสต์ `tests/test_po_email_aging.py` (7) — ใส่ path ต่อท้ายเพื่อเซฟ HTML ไว้เปิดดู · screenshot ตรวจด้วยตาแล้ว · รีสตาร์ท RUN.bat (mailer.py)
+
+## 📧 4 พ.ย. 2569 รอบ 4 — อีเมล PO ค้างรับ: รายละเอียดเป็นไฟล์แนบ · กราฟแท่งแนวตั้ง 2 อัน · นับเป็น PO · CC เพิ่ม nan.aa
+
+เจ้าของ (หลังเห็นพรีวิวรอบ 3): *"รายละเอียดไม่ต้องใส่ใน body มันรก ทำเป็น attachment · ไม่เอาจำนวนบรรทัด เอาแค่จำนวน PO · กราฟ Bar แนวตั้ง แกน X = ช่วง aging แกน Y = จำนวนเงิน และอีกกราฟแกน Y = จำนวน PO · CC เพิ่ม nan.aa@slc-group.com"*
+- **body** (`Mailer.build_po_dates_summary` / `po_aging_html`) = ย่อหน้าสรุป ("ทั้งหมด N PO, เกินกำหนด M PO") + การ์ด 2 ใบ (มูลค่ารวม / เกินกำหนด — บอกเป็น PO) + **กราฟแท่งแนวตั้ง 2 อัน** (`Mailer._vbar_chart`): ① มูลค่า ฿ ② จำนวน PO · แกน X 5 ช่วง (`PO_EMAIL_BUCKETS`) · **ไม่มีตารางรายบรรทัดและไม่มีคำว่า "บรรทัด" แล้ว** (หัวข้ออีเมลก็เป็น `N PO · มูลค่า ฿ — เกินกำหนด M PO (K เกิน 3 วัน)`)
+- **กราฟแนวตั้งในอีเมล** = `<table>` · แต่ละแท่ง `<td height=px bgcolor>` ในเซลล์ `valign=bottom` (สูงสุด = 150px, แท่งที่มีค่าแต่เล็กมาก ≥2px) + เส้นฐาน 1px + ป้ายช่วงอายุ · ตัวเลขอยู่เหนือแท่ง · ยังห้าม JS/SVG/รูป (Outlook)
+- **นับ PO = distinct เลข PO** — PO ที่มีหลายสินค้าอยู่คนละช่วงอายุนับในทุกช่วงที่มี (ผลรวมแต่ละช่วงอาจเกินยอดรวม ระบุไว้ในหมายเหตุใต้กราฟ) · `stats` เพิ่ม `pos, late_pos, late_gt3_pos` (คง `lines/late/late_gt3/value` ไว้เพื่อเทสต์เก่า)
+- **ไฟล์แนบ**: `ui/server.py → _po_attachments()` เรียก `po_dates.build_po_report()` (ไฟล์เดียวกับปุ่ม 📗 Export Excel · 13 คอลัมน์ · ตัวกรองเดียวกับพรีวิว `view=True`) แล้วอ่าน bytes → `Mailer.send_mail(..., attachments=[(ชื่อ, bytes, mimetype)])` สร้าง `ir.attachment` (res_model `mail.compose.message`, res_id 0, base64) แล้วผูก `mail.mail.attachment_ids=[(6,0,ids)]` · ชื่อไฟล์ `po_outstanding_YYYYMMDD.xlsx` · ไม่มีแถว = ไม่แนบ · ไม่มี openpyxl = .csv · พรีวิวขึ้นบรรทัด "📎 ไฟล์แนบ" (`attachment` ใน `/api/po_dates_summary`) · ผลส่งคืน `attached`
+- **CC**: `config.yaml → mail.po_dates.cc_extra: [nan.aa@slc-group.com]` — รวมกับ `mail.summary.cc` (ไม่ซ้ำ/ไม่สนตัวพิมพ์, `_po_cc()`) **ใช้เฉพาะอีเมล PO ค้างรับ** อีเมลสรุป approve/วันหมดอายุ/SO ยัง CC ชุดเดิม · "ส่งถึงตัวเองก่อน" ยังไม่มี CC
+- UI: หัวพรีวิวนับเป็น PO (`st.pos / late_pos / late_gt3_pos`)
+- เทสต์ `python tests\test_po_email_aging.py` (13: 5 ช่วง · ยอดรวม · 2 กราฟ · แท่งแนวตั้ง · ไม่มีคำว่าบรรทัด · ไม่มีตารางใน body · นับ PO distinct · subject · ไม่มี JS/SVG · ส่งพร้อม/ไม่พร้อมไฟล์แนบ) · `test_mock.py` ส่วนอีเมล PO ปรับให้ตรงรูปแบบใหม่ (ยังไม่ได้รันในแซนด์บ็อกซ์ — รันบนเครื่อง)
+- **ยังไม่เคยทดสอบแนบไฟล์กับ Odoo จริง** — ให้ลอง "ส่งถึงตัวเองก่อน" แล้วเช็คว่าไฟล์ Excel มากับเมลและเปิดได้ · **ต้องรีสตาร์ท RUN.bat** (mailer.py · server.py · index.html · config.yaml)

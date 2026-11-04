@@ -174,16 +174,18 @@
         <button id="pd-mail">📧 ส่งอีเมลสรุป</button>
         <span id="pd-auto" class="dp-auto"></span>
         <button id="pd-push" class="primary" title="ดึงจาก Odoo แล้วส่งวันที่ PO เข้าเว็บ dp ทันที (ปกติโปรแกรมส่งให้เองตอนเปิดอยู่แล้ว — ปุ่มนี้ไว้ส่งซ้ำระหว่างวัน)">🚀 ส่งขึ้น dp อีกครั้ง</button>
-        <button id="pd-export">📤 Export ให้ dp</button>
+        <button id="pd-xlsx" title="ไฟล์ Excel รายบรรทัด คอลัมน์เหมือนตารางข้างล่าง (ตามตัวกรองบริษัท/ปี/EX ที่เลือกอยู่)">📗 Export Excel</button>
+        <button id="pd-export" title="CSV รวมต่อรหัส (code, po, qty, order_date, eta) สำหรับลากเข้าเว็บ dp เท่านั้น — ไม่ใช่รายงาน">📤 Export ให้ dp</button>
         <button id="pd-reload">⟳ โหลดใหม่</button></h2>
       <div class="filterbar">
         <label title="เลือกบริษัทที่จะดู — ค่าเริ่มต้นตั้งไว้ที่ config.yaml (po_dates.companies) ปัจจุบันคือเฉพาะ Aesthetic Answer">บริษัท
           <select id="pd-co"></select></label>
         <label title="กรองจากวันที่สั่งของ PO — ค่าเริ่มต้นคือปีปัจจุบัน เพื่อไม่ให้ PO เก่าค้างจากปีก่อนๆ ปนมา">ปีของ PO
           <select id="pd-year"></select></label>
-        <label title="รหัส EX* คือรายการค่าใช้จ่ายใน Odoo (Miscellaneous, Ad. Media, ซ่อมบำรุง, ครุภัณฑ์ ฯลฯ) ไม่ใช่สินค้าคงคลัง — ปกติซ่อนไว้เพราะไม่เกี่ยวกับทีม Demand Planning"><input type="checkbox" id="pd-ex"> รวมรหัส EX (ค่าใช้จ่าย)</label>
+        <label title="รหัส EX* = ค่าใช้จ่าย (Miscellaneous, Ad. Media, ซ่อมบำรุง, ครุภัณฑ์ ฯลฯ) · รหัส Odoo OSX* = ค่าบริการ (Service fee, Professional servises, Maintenance, Logistics, Project service) — ไม่ใช่สินค้าคงคลัง ปกติซ่อนไว้"><input type="checkbox" id="pd-ex"> รวมค่าใช้จ่าย/ค่าบริการ (EX, OSX)</label>
       </div>
-      <div class="sub" style="padding:10px 16px 0">ดึงสดจาก Odoo ทุกครั้งที่เปิดแท็บนี้ (read-only) — แสดงเฉพาะบรรทัดที่ใบรับ (Receipt) ยังไม่ Done ครบ · ใบรับ Done หมดแล้ว = ไม่แสดง · ช่อง "ค้างรับ" = สั่ง − รับแล้ว · ปุ่ม Export และอีเมลใช้ปีเดียวกับที่เลือกไว้</div>
+      <div class="sub" style="padding:10px 16px 0">ดึงสดจาก Odoo ทุกครั้งที่เปิดแท็บนี้ (read-only) — แสดงเฉพาะบรรทัดที่มีรหัส และยังไม่เคยรับของเลย (ใบรับยังไม่ Done · backorder ที่ค้างหลังรับไปบางส่วนแล้วไม่แสดง) · ใบคืนของ (Return) ไม่นับ · ช่อง "ค้างรับ" = ยอดที่ยังรอรับจริง (ไม่เกิน สั่ง − รับแล้ว) · รับครบแล้วแต่ใบรับค้าง = ตัดทิ้ง · ปุ่ม Export และอีเมลใช้ปีเดียวกับที่เลือกไว้</div>
+      <div id="pd-aging" style="padding:12px 16px 4px"></div>
       <div id="pd-table"></div>
     </div>
   </div>
@@ -550,7 +552,7 @@ async function dailyDialog(date) {
 }
 $('#daily').onclick = () => dailyDialog();
 // ---------------- PO ค้างรับ ----------------
-let PD_ROWS = [], PD_HIDDEN_EX = 0, PD_HIDDEN_CO = 0;
+let PD_ROWS = [], PD_HIDDEN_EX = 0, PD_HIDDEN_CO = 0, PD_HIDDEN_JUNK = 0, PD_HIDDEN_NOCODE = 0, PD_HIDDEN_PARTIAL = 0;
 // ปีที่เลือกอยู่ = ตัวกรอง "วันที่สั่งของ PO" ใช้ร่วมกันทั้งตาราง / ปุ่ม Export / อีเมลสรุป
 // ค่าเริ่มต้น = ปีปัจจุบัน (เจ้าของขอ: PO เก่าค้างจากปีก่อนๆ ใน Odoo มีเยอะ ถ้าโชว์หมดทีมจะตกใจ)
 const pdYear = () => ($('#pd-year') && $('#pd-year').value) || String(new Date().getFullYear());
@@ -588,12 +590,44 @@ function poDatesRow(r) {
     <td>${esc(r.product || '')} ${code}</td><td class="num">${fmt(r.qty)}${r.qty_received > 0 ? `<div class="sub" title="สั่ง ${fmt(r.qty_ordered)} · รับแล้ว ${fmt(r.qty_received)} — จำนวนที่โชว์คือส่วนที่ยังไม่ได้รับ">สั่ง ${fmt(r.qty_ordered)} · รับแล้ว ${fmt(r.qty_received)}</div>` : ''}</td>
     <td>${esc(r.order_date || '')}</td><td>${esc(r.eta || '—')}</td><td class="num">${overdue}</td></tr>`;
 }
+// 📊 Aging (4/11/2026) — เจ้าของ: "อยากดู Aging ว่า PO ที่ค้างๆ มันอยู่ช่วงไหน, รวมมูลค่าเท่าไร"
+// คิดจากแถวที่โชว์ในตาราง (ตัวกรองเดียวกัน) · มูลค่า = ราคาในบรรทัด PO (ไม่รวม VAT, แปลงเป็นบาท) × ค้างรับ
+const PD_BUCKETS = [['ยังไม่ถึงกำหนด', d => d != null && d >= 0], ['เกิน 1–30 วัน', d => d < 0 && -d <= 30], ['เกิน 31–60 วัน', d => -d > 30 && -d <= 60],
+  ['เกิน 61–90 วัน', d => -d > 60 && -d <= 90], ['เกิน 91–180 วัน', d => -d > 90 && -d <= 180], ['เกิน 180 วันขึ้นไป', d => -d > 180], ['ไม่มีวันนัด', d => d == null]];
+function renderAging() {
+  const el = $('#pd-aging'); if (!el) return;
+  if (!PD_ROWS.length) { el.innerHTML = ''; return; }
+  const baht = v => Number(v || 0).toLocaleString('th-TH', {maximumFractionDigits: 0});
+  const total = PD_ROWS.reduce((a, r) => a + (r.value || 0), 0);
+  const b = PD_BUCKETS.map(([label, fn]) => { const rs = PD_ROWS.filter(r => fn(r.days)); return {label, n: rs.length, v: rs.reduce((a, r) => a + (r.value || 0), 0), pos: new Set(rs.map(r => r.po)).size}; });
+  const max = Math.max(...b.map(x => x.v), 1);
+  const overdue = PD_ROWS.filter(r => r.days != null && r.days < 0);
+  const vend = {}; overdue.forEach(r => { const k = r.partner || '-'; vend[k] = vend[k] || {v: 0, n: 0}; vend[k].v += r.value || 0; vend[k].n++; });
+  const top = Object.entries(vend).sort((a, c) => c[1].v - a[1].v).slice(0, 8);
+  el.innerHTML = `<div class="tiles" style="margin-bottom:10px">
+      <div class="tile"><b>มูลค่าค้างรับทั้งหมด</b><span class="big">${baht(total)} ฿</span><div class="sub">${PD_ROWS.length} บรรทัด · ${new Set(PD_ROWS.map(r => r.po)).size} PO</div></div>
+      <div class="tile"><b>เกินกำหนดแล้ว</b><span class="big" style="color:var(--bad)">${baht(overdue.reduce((a, r) => a + (r.value || 0), 0))} ฿</span><div class="sub">${overdue.length} บรรทัด</div></div>
+      <div class="tile"><b>เกิน 90 วัน</b><span class="big" style="color:var(--bad)">${baht(b[4].v + b[5].v)} ฿</span><div class="sub">${b[4].n + b[5].n} บรรทัด — น่าจะต้องตามจัดซื้อ</div></div></div>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
+    <table style="flex:1;min-width:420px"><thead><tr><th>ช่วงอายุ (เทียบวันนัดส่ง)</th><th class="num">บรรทัด</th><th class="num">PO</th><th class="num">มูลค่า (฿)</th><th style="width:35%"></th></tr></thead><tbody>
+      ${b.map((x, i) => `<tr><td>${x.label}</td><td class="num">${x.n}</td><td class="num">${x.pos}</td><td class="num">${baht(x.v)}</td>
+        <td><div style="height:10px;border-radius:4px;width:${Math.round(100 * x.v / max)}%;background:${i === 0 ? '#16a34a' : i >= 4 && i <= 5 ? '#dc2626' : i === 6 ? '#9ca3af' : '#f59e0b'}"></div></td></tr>`).join('')}
+    </tbody></table>
+    <table style="flex:1;min-width:320px"><thead><tr><th>Vendor ที่ค้างเกินกำหนดมากสุด</th><th class="num">บรรทัด</th><th class="num">มูลค่า (฿)</th></tr></thead><tbody>
+      ${top.length ? top.map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num">${x.n}</td><td class="num">${baht(x.v)}</td></tr>`).join('') : '<tr><td colspan="3" class="sub">ไม่มีรายการเกินกำหนด 🎉</td></tr>'}
+    </tbody></table></div>
+    <div class="sub" style="margin-top:6px">มูลค่า = ราคาซื้อในบรรทัด PO (ไม่รวม VAT · แปลงสกุลเงินเป็นบาทตามอัตราของใบ) × จำนวนค้างรับ · คิดจากแถวในตารางข้างล่าง (ตามตัวกรองบริษัท/ปี/EX)</div>`;
+}
 function renderPoDates() {
+  renderAging();
   const late = PD_ROWS.filter(r => r.late).length;
   const gt3 = PD_ROWS.filter(r => r.days != null && r.days < 0 && -r.days > 3).length;
   const scope = pdYear() === 'all' ? 'ทุกปี' : 'ปี ' + pdYear();
   $('#pd-cnt').textContent = `${scope} · ทั้งหมด ${PD_ROWS.length} บรรทัด` + (late ? ` · เกินกำหนด ${late}` : '') + (gt3 ? ` · เกิน 3 วัน ${gt3}` : '')
-    + (PD_HIDDEN_EX ? ` · ซ่อนค่าใช้จ่าย (EX) ${PD_HIDDEN_EX}` : '')
+    + (PD_HIDDEN_EX ? ` · ซ่อนค่าใช้จ่าย/บริการ ${PD_HIDDEN_EX}` : '')
+    + (PD_HIDDEN_JUNK ? ` · ตัดใบรับค้างที่รับครบแล้ว ${PD_HIDDEN_JUNK}` : '')
+    + (PD_HIDDEN_NOCODE ? ` · ซ่อนไม่มีรหัส ${PD_HIDDEN_NOCODE}` : '')
+    + (PD_HIDDEN_PARTIAL ? ` · ซ่อน backorder ที่รับไปบางส่วนแล้ว ${PD_HIDDEN_PARTIAL}` : '')
     + (PD_HIDDEN_CO ? ` · ซ่อนบริษัทอื่น ${PD_HIDDEN_CO}` : '');
   $('#pd-table').innerHTML = PD_ROWS.length
     ? `<table><thead><tr><th></th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th class="num">ค้างรับ</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th class="num">เกินกำหนด (วัน)</th></tr></thead>
@@ -606,7 +640,7 @@ async function loadPoDates() {
   try {
     const r = await fetch('/api/po_dates?' + pdQuery()); const j = await r.json();
     if (j.error) throw new Error(j.error);
-    PD_ROWS = j.rows; PD_HIDDEN_EX = j.hidden_ex || 0; PD_HIDDEN_CO = j.hidden_company || 0;
+    PD_ROWS = j.rows; PD_HIDDEN_EX = j.hidden_ex || 0; PD_HIDDEN_CO = j.hidden_company || 0; PD_HIDDEN_JUNK = j.hidden_junk || 0; PD_HIDDEN_NOCODE = j.hidden_no_code || 0; PD_HIDDEN_PARTIAL = j.hidden_partial || 0;
     pdCoRender(j.companies, j.company); renderPoDates();
     $('#status').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
   } catch (e) {
@@ -621,9 +655,10 @@ async function poDatesMailDialog() {
   catch (e) { $('#overlay').style.display = 'none'; return notify('โหลดสรุปไม่ได้', e.message); }
   $('#overlay').style.display = 'none';
   const st = j.stats;
-  const body = `<div class="sub" style="margin-bottom:8px">ทั้งหมด ${st.lines} บรรทัด${st.late ? ' · เกินกำหนด ' + st.late : ''}${st.late_gt3 ? ` · <b style="color:var(--bad)">เกิน 3 วัน ${st.late_gt3}</b>` : ''}</div>
+  const body = `<div class="sub" style="margin-bottom:8px">ทั้งหมด ${st.pos} PO${st.late_pos ? ' · เกินกำหนด ' + st.late_pos + ' PO' : ''}${st.late_gt3_pos ? ` · <b style="color:var(--bad)">เกิน 3 วัน ${st.late_gt3_pos}</b>` : ''}</div>
     <div class="sub">ถึง: ${esc(j.to.join(', '))}${j.cc.length ? ' &nbsp;|&nbsp; CC: ' + esc(j.cc.join(', ')) : ''}</div>
     <div class="sub" style="margin:4px 0 8px">เรื่อง: <b>${esc(j.subject)}</b></div>
+    ${j.attachment ? `<div class="sub" style="margin:4px 0 8px">📎 ไฟล์แนบ: <b>${esc(j.attachment)}</b> (รายละเอียดรายบรรทัด)</div>` : ''}
     <div class="mailprev">${j.html}</div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="mail-self"> ส่งถึงตัวเองก่อน (ทดสอบ) — ${esc(META.mail.my_email || '')}</label>`;
   const ok = await ask('📧 ส่งอีเมลสรุป PO ค้างรับ?', body, 'ส่งอีเมล');
@@ -639,6 +674,22 @@ async function poDatesMailDialog() {
   $('#overlay').style.display = 'none';
 }
 // 🌐 Publish Dashboard (Cloudflare Pages) ถูกถอดออก 30/09/2026 — บริษัทห้ามเอาข้อมูลออกนอก
+$('#pd-xlsx').onclick = async () => {
+  const coName = ($('#pd-co') && $('#pd-co').selectedOptions[0]) ? $('#pd-co').selectedOptions[0].textContent : 'ทุกบริษัท';
+  const scope = (pdYear() === 'all' ? 'ทุกปี' : 'ปี ' + pdYear()) + ' · ' + coName + (pdEx() ? ' · รวมค่าใช้จ่าย/บริการ' : '');
+  $('#overlay').style.display = 'flex';
+  try {
+    const r = await fetch('/api/export_po_report', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({year: pdYear(), include_ex: pdEx(), company: PD_CO, scope})});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    $('#overlay').style.display = 'none';
+    if (!j.path) { await notify('ไม่มีข้อมูล', 'ไม่มี PO ค้างรับตามตัวกรองที่เลือก — ไม่ได้สร้างไฟล์'); return; }
+    const msg = `บันทึก <b>${j.rows}</b> บรรทัด (${esc(scope)}) — เกินกำหนด ${j.late} · เกิน 3 วัน ${j.late_gt3}<br>ไฟล์: <code>${esc(j.path)}</code>`
+      + (j.format === 'csv' ? '<br><span class="sub">ไม่มี openpyxl จึงได้ .csv แทน — รัน RUN.bat ใหม่จะติดตั้งให้</span>' : '');
+    const open = await ask('Export สำเร็จ ✓', msg, '📂 เปิดโฟลเดอร์ exports');
+    if (open) await fetch('/api/history/open_folder', {method: 'POST'});
+  } catch (e) { $('#overlay').style.display = 'none'; await notify('Export ไม่สำเร็จ', e.message); }
+};
 $('#pd-export').onclick = async () => {
   const coName = ($('#pd-co') && $('#pd-co').selectedOptions[0]) ? $('#pd-co').selectedOptions[0].textContent : 'ทุกบริษัท';
   const scope = (pdYear() === 'all' ? 'ทุกปี' : 'ปี ' + pdYear()) + ' · ' + coName;
@@ -777,7 +828,8 @@ $('#xp-export').onclick = async () => {
     const j = await r.json(); if (j.error) throw new Error(j.error);
     $('#overlay').style.display = 'none';
     if (!j.path) { await notify('ไม่มีข้อมูล', 'ไม่มีล็อตในช่วงที่เลือก — ไม่ได้สร้างไฟล์'); return; }
-    const msg = `บันทึก <b>${j.rows}</b> แถว (หมดอายุแล้ว ${j.expired} · ใกล้หมดอายุ ${j.soon} · เฝ้าระวัง ${j.watch})<br>ไฟล์: <code>${esc(j.path)}</code>` + (j.format === 'csv' ? '<br><span class="sub">ไม่มี openpyxl จึงได้ .csv แทน — รัน RUN.bat ใหม่จะติดตั้งให้</span>' : '');
+    const baht = v => Number(v || 0).toLocaleString('th-TH', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const msg = `บันทึก <b>${j.rows}</b> แถว (หมดอายุแล้ว ${j.expired} · ใกล้หมดอายุ ${j.soon} · เฝ้าระวัง ${j.watch})` + (j.value != null ? `<br>💰 มูลค่าคงเหลือรวม <b>${baht(j.value)}</b> บาท — หมดอายุแล้ว <b style="color:var(--bad)">${baht(j.value_expired)}</b> · ใกล้หมดอายุ ${baht(j.value_soon)}` + (j.no_cost ? ` <span class="sub">(${j.no_cost} แถวไม่มีต้นทุนในระบบ)</span>` : '') : '') + `<br>ไฟล์: <code>${esc(j.path)}</code>` + (j.format === 'csv' ? '<br><span class="sub">ไม่มี openpyxl จึงได้ .csv แทน — รัน RUN.bat ใหม่จะติดตั้งให้</span>' : '');
     const open = await ask('Export สำเร็จ ✓', msg, '📂 เปิดโฟลเดอร์ exports');
     if (open) await fetch('/api/history/open_folder', {method: 'POST'});
   } catch (e) { $('#overlay').style.display = 'none'; await notify('Export ไม่สำเร็จ', e.message); }

@@ -388,6 +388,57 @@ def build_expiry_dp_export(rows: list[dict], out_dir: Path) -> dict:
     return res
 
 
+# ------------------------------------------------------------------ ต้นทุนต่อหน่วย / มูลค่าคงเหลือ (3 พ.ย. 2569)
+# เจ้าของ: "ขอเพิ่ม Column Amount Per unit ฉันอยากรู้ว่าต้นทุนมันจมไปเท่าไร" → ใช้เฉพาะตอน Export Excel (ไม่กระทบแท็บ/อีเมล/dp)
+# ต้นทุนเลือกแบบเดียวกับ master_sync.pick_cost: Cost บนฟอร์มสินค้า (standard_price ต่อบริษัท) → ต้นทุนเฉลี่ย (avg_cost)
+#   → ราคาซื้อ PO ล่าสุด (master_sync.fetch_last_po_cost) · ไม่มีเลย = ว่าง (ไม่เดา 0)
+# standard_price เป็นค่า "ต่อบริษัท" → อ่านทีละบริษัทโดยสลับ rpc.company_ids แล้ว **คืนค่าเดิมเสมอ** (try/finally — บั๊ก 21/09)
+COST_SRC_LABEL = {"std": "Cost ในสินค้า", "avg": "ต้นทุนเฉลี่ย", "po": "PO ล่าสุด", "": "ไม่มีต้นทุน"}
+
+
+async def attach_costs(rpc, rows: list[dict], progress=None) -> dict:
+    """เติม cost_unit / cost_src / value (= qty × cost_unit) ให้ทุกแถว · คืน {with_cost, no_cost, value}"""
+    from .master_sync import fetch_last_po_cost
+    say = progress or (lambda _m: None)
+    by_co: dict[int, set] = {}
+    for r in rows:
+        if r.get("company_id") and r.get("product_id"):
+            by_co.setdefault(int(r["company_id"]), set()).add(int(r["product_id"]))
+    cost: dict[tuple[int, int], tuple[float, str]] = {}
+    prev = list(getattr(rpc, "company_ids", None) or [])
+    try:
+        for cid, pids in by_co.items():
+            rpc.company_ids = [cid]
+            ids = sorted(pids)
+            try:
+                prods = await _read_chunked(rpc, "product.product", ids, ["standard_price", "avg_cost"])
+            except Exception:  # noqa: BLE001 — ไม่มี avg_cost → ใช้ standard_price อย่างเดียว
+                prods = await _read_chunked(rpc, "product.product", ids, ["standard_price"])
+            for pr in prods:
+                std, avg = float(pr.get("standard_price") or 0), float(pr.get("avg_cost") or 0)
+                if std > 0:
+                    cost[(cid, pr["id"])] = (std, "std")
+                elif avg > 0:
+                    cost[(cid, pr["id"])] = (round(avg, 4), "avg")
+            missing = [pid for pid in ids if (cid, pid) not in cost]
+            if missing:
+                po = await fetch_last_po_cost(rpc, missing, cid, say)
+                for pid, v in po.items():
+                    cost[(cid, pid)] = (float(v["unit"]), "po")
+    finally:
+        rpc.company_ids = prev
+    total, n_cost = 0.0, 0
+    for r in rows:
+        cu, src = cost.get((int(r.get("company_id") or 0), int(r.get("product_id") or 0)), (None, ""))
+        r["cost_unit"] = round(cu, 4) if cu else None
+        r["cost_src"] = src
+        r["value"] = round(float(r.get("qty") or 0) * cu, 2) if cu else None
+        if cu:
+            n_cost += 1
+            total += r["value"]
+    return {"with_cost": n_cost, "no_cost": len(rows) - n_cost, "value": round(total, 2)}
+
+
 def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_days: int = DEFAULT_WARN_DAYS,
                         watch_days: int = DEFAULT_WATCH_DAYS) -> dict:
     """
@@ -398,16 +449,23 @@ def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_d
     for r in rows:                      # ป้ายภาษาไทยของประเภทที่เก็บ ใช้ในไฟล์ Excel
         r["loc_kind_label"] = LOC_KIND_LABEL.get(r.get("loc_kind") or "branch", "")
     summ = summarize(rows)
+    vsum = lambda st=None: round(sum(float(r.get("value") or 0) for r in rows if st is None or r.get("status") == st), 2)   # noqa: E731
     res = {"path": None, "rows": len(rows), "format": None,
            "expired": summ["by_status"]["expired"]["rows"], "soon": summ["by_status"]["soon"]["rows"],
-           "watch": summ["by_status"]["watch"]["rows"]}
+           "watch": summ["by_status"]["watch"]["rows"],
+           # มูลค่า = None ถ้าไม่ได้เรียก attach_costs (อ่านต้นทุนไม่ได้) — อย่าโชว์ 0 บาทหลอกตา
+           **({"value": vsum(), "value_expired": vsum("expired"), "value_soon": vsum("soon")} if any("cost_unit" in r for r in rows)
+              else {"value": None, "value_expired": None, "value_soon": None}),
+           "no_cost": sum(1 for r in rows if "cost_unit" in r and not r.get("cost_unit"))}
+    for r in rows:
+        r["cost_src_label"] = COST_SRC_LABEL.get(r.get("cost_src") or "", "") if "cost_src" in r else ""
     if not rows:
         return res
     out_dir.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(TH_TZ).strftime("%Y%m%d_%H%M%S")
     cols = [("status", "สถานะ"), ("days", "เหลือ (วัน)"), ("exp", "วันหมดอายุ"), ("code", "รหัส SLC-MASTER-INV"),
             ("product_code", "รหัส Odoo"), ("product", "สินค้า"), ("lot", "Lot"), ("location", "Location"), ("loc_kind_label", "ประเภทที่เก็บ"),
-            ("company", "บริษัท"), ("active_label", "สถานะสินค้า (ทีม DP)"), ("qty", "จำนวน"), ("uom", "หน่วย"), ("reserved", "จองแล้ว"), ("mfg", "วันผลิต"),
+            ("company", "บริษัท"), ("active_label", "สถานะสินค้า (ทีม DP)"), ("qty", "จำนวน"), ("uom", "หน่วย"), ("cost_unit", "ต้นทุน/หน่วย (บาท)"), ("value", "มูลค่าคงเหลือ (บาท)"), ("cost_src_label", "ที่มาต้นทุน"), ("reserved", "จองแล้ว"), ("mfg", "วันผลิต"),
             ("in_date", "วันรับเข้า"), ("use_date", "Best before"), ("removal_date", "Removal date")]
     try:
         from openpyxl import Workbook
@@ -435,7 +493,10 @@ def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_d
     ws.append([f"สต็อกคงเหลือรายล็อต + วันหมดอายุ — {scope or 'ทั้งหมด'}",
                f"ดึงจาก Odoo (stock.quant + stock.lot.expiration_date, เวลาไทย) {now:%d/%m/%Y %H:%M}",
                f"เกณฑ์: ใกล้หมดอายุ ≤ {warn_days} วัน · เฝ้าระวัง ≤ {watch_days} วัน",
-               "หน่วยนับปนกัน (Shot / Unit / pc / g / ml / Pack of N ...) — ห้ามบวกคอลัมน์ 'จำนวน' ข้ามหน่วย ดูชีต 'สรุปต่อหน่วยนับ'"])
+               "หน่วยนับปนกัน (Shot / Unit / pc / g / ml / Pack of N ...) — ห้ามบวกคอลัมน์ 'จำนวน' ข้ามหน่วย ดูชีต 'สรุปต่อหน่วยนับ'",
+               (f"มูลค่าคงเหลือรวม {res['value']:,.2f} บาท (หมดอายุแล้ว {res['value_expired']:,.2f} · ใกล้หมดอายุ {res['value_soon']:,.2f})"
+                + (f" · {res['no_cost']} แถวไม่มีต้นทุนในระบบ (ไม่นับในยอด)" if res["no_cost"] else "")) if res["value"] is not None
+               else "อ่านต้นทุนจาก Odoo ไม่ได้รอบนี้ — คอลัมน์มูลค่าว่าง"])
     ws["A1"].font = Font(bold=True, size=13)
     ws.append([h for _, h in cols])
     for c in ws[2]:
@@ -448,22 +509,35 @@ def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_d
         if f:
             for c in ws[ws.max_row][:3]:
                 c.fill = f
-    for i, w in enumerate([13, 10, 12, 20, 20, 46, 16, 16, 22, 10, 10, 12, 12, 12, 12], 1):
+    for i, w in enumerate([13, 10, 12, 20, 20, 46, 16, 16, 22, 10, 10, 12, 12], 1):
         ws.column_dimensions[get_column_letter(i)].width = w
+    keys = [k for k, _ in cols]
+    for k, w, fmt in (("cost_unit", 16, "#,##0.00"), ("value", 18, "#,##0.00"), ("cost_src_label", 14, None)):
+        ci = keys.index(k) + 1
+        ws.column_dimensions[get_column_letter(ci)].width = w
+        if fmt:
+            for (cell,) in ws.iter_rows(min_row=3, min_col=ci, max_col=ci):
+                cell.number_format = fmt
     ws.freeze_panes = "A3"
     ws.auto_filter.ref = f"A2:{get_column_letter(len(cols))}{ws.max_row}"
 
     def _sheet(title: str, key: str, label: str, widths: list[int]):
         w2 = wb.create_sheet(title)
         w2.append([label, "แถว (lot×location)", "หมดอายุแล้ว (แถว)", "หมดอายุแล้ว (ชิ้น)", f"≤{warn_days} วัน (แถว)",
-                   f"≤{warn_days} วัน (ชิ้น)", f"≤{watch_days} วัน (แถว)", "จำนวนรวม (ชิ้น)", "หมดอายุใกล้สุด"])
+                   f"≤{warn_days} วัน (ชิ้น)", f"≤{watch_days} วัน (แถว)", "จำนวนรวม (ชิ้น)", "หมดอายุใกล้สุด",
+                   "มูลค่ารวม (บาท)", "มูลค่าหมดอายุแล้ว (บาท)", f"มูลค่า ≤{warn_days} วัน (บาท)"])
         for c in w2[1]:
             c.font, c.fill = head_font, head_fill
         agg: dict[str, dict] = {}
         for r in rows:
             k = r.get(key) or ""
-            a = agg.setdefault(k, {"n": 0, "exp_n": 0, "exp_q": 0.0, "soon_n": 0, "soon_q": 0.0, "watch_n": 0, "qty": 0.0, "min": None})
+            a = agg.setdefault(k, {"n": 0, "exp_n": 0, "exp_q": 0.0, "soon_n": 0, "soon_q": 0.0, "watch_n": 0, "qty": 0.0, "min": None,
+                                   "v": 0.0, "v_exp": 0.0, "v_soon": 0.0})
             a["n"] += 1
+            v = float(r.get("value") or 0)
+            a["v"] += v
+            a["v_exp"] += v if r.get("status") == "expired" else 0
+            a["v_soon"] += v if r.get("status") == "soon" else 0
             a["qty"] += float(r.get("qty") or 0)
             if r.get("status") == "expired":
                 a["exp_n"] += 1; a["exp_q"] += float(r.get("qty") or 0)
@@ -474,8 +548,11 @@ def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_d
             if r.get("exp") and (a["min"] is None or r["exp"] < a["min"]):
                 a["min"] = r["exp"]
         for k, a in sorted(agg.items(), key=lambda kv: (-(kv[1]["exp_n"] + kv[1]["soon_n"]), kv[0])):
-            w2.append([k, a["n"], a["exp_n"], a["exp_q"], a["soon_n"], a["soon_q"], a["watch_n"], a["qty"], a["min"] or ""])
-        for i, w in enumerate(widths, 1):
+            w2.append([k, a["n"], a["exp_n"], a["exp_q"], a["soon_n"], a["soon_q"], a["watch_n"], a["qty"], a["min"] or "",
+                       round(a["v"], 2), round(a["v_exp"], 2), round(a["v_soon"], 2)])
+            for cell in w2[w2.max_row][9:12]:
+                cell.number_format = "#,##0.00"
+        for i, w in enumerate(widths + [18, 20, 18], 1):
             w2.column_dimensions[get_column_letter(i)].width = w
         w2.freeze_panes = "A2"
         w2.auto_filter.ref = w2.dimensions
@@ -488,6 +565,7 @@ def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_d
     _sheet("สรุปต่อประเภทที่เก็บ", "loc_kind_label", "ประเภทที่เก็บ", [24, 16, 16, 16, 14, 14, 14, 16, 14])   # ยอดรวมมีความหมายเฉพาะภายในหน่วยเดียวกัน
     for r in rows:
         r.pop("_pkey", None)
+        r.pop("cost_src_label", None)
     wb.save(p)
     res.update({"path": str(p), "format": "xlsx"})
     return res

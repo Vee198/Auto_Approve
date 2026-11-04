@@ -76,12 +76,53 @@ def companies_in(rows: list[dict]) -> list[dict]:
     return sorted(seen.values(), key=lambda c: c["id"])
 
 
-def filter_ex(rows: list[dict], include_ex: bool = False) -> tuple[list[dict], int]:
-    """คัดบรรทัดรหัส EX ออก — คืน (บรรทัดที่เหลือ, จำนวนที่ซ่อน)  include_ex=True = ไม่กรอง"""
+def is_service_code(inv_id: str) -> bool:
+    """รหัส Odoo (default_code) ขึ้นต้น OSX = ค่าบริการ (Service fee / Professional servises / Maintenance / Logistics /
+    Project service) — ใน Odoo ตั้งเป็น consumable ไม่ใช่ service จึงต้องดูจากรหัส (สำรวจ Odoo จริง 4/11/2026: 13 รายการ ทุกตัว OSX-xx-G00000-00)
+    เจ้าของ: "สินค้าพวก Professional Service fee ไม่นับ เป็นการบริการ เอาออกไปได้" → รวมกับกลุ่ม EX ใช้ checkbox เดียวกัน"""
+    return str(inv_id or "").strip().upper().startswith("OSX")
+
+
+def filter_ex(rows: list[dict], include_ex: bool = False, view: bool = False) -> tuple[list[dict], int]:
+    """คัดบรรทัด EX (ค่าใช้จ่าย) + OSX (ค่าบริการ) ออก และ **ตัด PO ขยะเสมอ** (is_junk — ดู fetch_outstanding_po_lines)
+    คืน (บรรทัดที่เหลือ, จำนวนที่ซ่อนเพราะ EX/บริการ)  include_ex=True = ไม่กรอง EX/บริการ (ขยะยังตัดเสมอ)
+
+    view=True (หน้าจอ/Excel/อีเมล — **ไม่ใช่ข้อมูลที่ส่ง dp**) ตัดเพิ่มตามที่เจ้าของสั่ง 4/11/2026:
+      - บรรทัด "ไม่มีรหัส" (ไม่มี ref_old_id = รหัส SLC-MASTER-INV)
+      - backorder ที่ค้างหลังมีใบรับ Done แล้ว (qty_received > 0) — เคส PO2610-0268: REC…0238/0239 Done + ใบ "/" Ready ค้าง
+        เจ้าของเลือกเอง: "ตัด backorder '/' ที่ค้างหลังมีใบ Done แล้ว" · PO ใหม่ที่ยังไม่เคยรับเลย (ใบ "/" ใบเดียว) ยังแสดง
+      dp ยังได้บรรทัดพวกนี้ (ใช้ default_code จับคู่ได้ / ยอดค้างจริงสำหรับวางแผน) — ถ้าจะตัดฝั่ง dp ด้วยต้องถามเจ้าของก่อน"""
+    live = [r for r in rows if not r.get("is_junk")]
+    if view:
+        live = [r for r in live if (r.get("code") or "").strip() and not (r.get("qty_received") or 0) > 0]
     if include_ex:
-        return list(rows), 0
-    kept = [r for r in rows if not r.get("is_ex")]
-    return kept, len(rows) - len(kept)
+        return live, 0
+    kept = [r for r in live if not r.get("is_ex")]
+    return kept, len(live) - len(kept)
+
+
+def hidden_counts(rows: list[dict], include_ex: bool = False) -> dict:
+    """จำนวนที่ถูกตัดแยกเหตุผล (ลำดับเดียวกับ filter_ex(view=True)) — ใช้บรรทัดนับของแท็บ"""
+    live = [r for r in rows if not r.get("is_junk")]
+    no_code = [r for r in live if not (r.get("code") or "").strip()]
+    rest = [r for r in live if (r.get("code") or "").strip()]
+    partial = [r for r in rest if (r.get("qty_received") or 0) > 0]
+    rest = [r for r in rest if not (r.get("qty_received") or 0) > 0]
+    return {"junk": len(rows) - len(live), "no_code": len(no_code), "partial": len(partial),
+            "ex": 0 if include_ex else sum(1 for r in rest if r.get("is_ex"))}
+
+
+def count_junk(rows: list[dict]) -> int:
+    """จำนวนบรรทัดขยะที่ถูกตัด (ใบรับค้างทั้งที่รับครบแล้ว) — โชว์ในบรรทัดนับของแท็บ"""
+    return sum(1 for r in rows if r.get("is_junk"))
+
+
+def qty_left(line: dict, open_by_line: dict | None) -> float:
+    """ยอดที่ยังรอรับจริง = min(ยอดใน move ขาเข้าที่ยังเปิด, สั่ง − รับแล้ว) · ไม่มีข้อมูล move → สั่ง − รับแล้ว"""
+    left = max(0.0, float(line.get("product_qty") or 0) - float(line.get("qty_received") or 0))
+    if open_by_line is not None and line.get("id") in open_by_line:
+        left = min(left, float(open_by_line[line["id"]]))
+    return left
 
 
 async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]:
@@ -107,25 +148,56 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
     if year:
         year_dom = [["order_id.date_order", ">=", f"{int(year)}-01-01 00:00:00"],
                     ["order_id.date_order", "<=", f"{int(year)}-12-31 23:59:59"]]
-    fields = ["order_id", "product_id", "product_qty", "qty_received", "date_planned"]
+    fields = ["order_id", "product_id", "product_qty", "qty_received", "date_planned", "price_subtotal"]
     # 15/10/2026: เดิมกรอง date_done = False → บรรทัดที่รับครบแล้วผ่านใบรับ/backorder ยังโผล่ (PO2604-0425)
-    # ใหม่: ยังมีใบรับเปิดอยู่ (move ที่ยังไม่ done/cancel) = ของยังมาไม่ครบจริง · ใบรับ Done หมด/ถูกยกเลิก = ไม่มีอะไรต้องรอแล้ว
+    # 04/11/2026: นับเฉพาะ **move ขาเข้าคลังจริง** (location_dest_id.usage = internal) ที่ยังไม่ done/cancel
+    #   เดิมนับ move_ids ทั้งหมด → ใบ **คืนของ (Return, คลัง → Partners/Vendors)** ที่ค้างเป็นร่างถูกนับเป็น "ค้างรับ"
+    #   เคสจริง PO2602-0114 Ulthera Tip ค้างรับ 2,355 = ใบคืน "/" (confirmed) ที่ซ้ำกับ RET/EKW-WHS-2608-0025 ที่ Done ไปแล้ว
+    #   (ใบคืนของที่นี่ picking_type_code = incoming ด้วย → ดูจาก location ปลายทางเท่านั้นถึงจะแยกได้)
+    #   และ "ค้างรับ" = min(ยอดใน move ขาเข้าที่เปิดอยู่, สั่ง − รับแล้ว) · ≤ 0 = **ขยะ** (รับครบแล้วแต่ใบรับค้าง) → is_junk
+    open_by_line: dict[int, float] | None = None
     try:
-        lines = await rpc.search_read(
-            "purchase.order.line",
-            [["order_id.state", "in", ["purchase", "done"]], ["move_ids.state", "not in", ["done", "cancel"]]] + year_dom,
-            fields, limit=5000, order="date_planned asc")
-    except Exception as e:  # noqa: BLE001 — เผื่อ Odoo ไม่มี move_ids (ไม่ได้ลง purchase_stock) → ถอยไปเทียบจำนวนรับ
-        print(f"[po_dates] กรองด้วยใบรับไม่ได้ ({(str(e).splitlines() or [repr(e)])[0][:120]}) — ใช้ จำนวนรับ < จำนวนสั่ง แทน")
-        lines = await rpc.search_read(
-            "purchase.order.line", [["order_id.state", "in", ["purchase", "done"]]] + year_dom,
-            fields, limit=5000, order="date_planned asc")
-        lines = [l for l in lines if float(l.get("qty_received") or 0) < float(l.get("product_qty") or 0)]
+        mvs = await rpc.search_read(
+            "stock.move",
+            [["purchase_line_id", "!=", False], ["state", "not in", ["done", "cancel"]],
+             ["purchase_line_id.order_id.state", "in", ["purchase", "done"]],
+             ["location_dest_id.usage", "=", "internal"]]
+            + [["purchase_line_id." + d[0], d[1], d[2]] for d in year_dom],
+            ["purchase_line_id", "product_uom_qty"], limit=20000)
+        open_by_line = {}
+        for m in mvs:
+            lid = m["purchase_line_id"][0] if m.get("purchase_line_id") else None
+            if lid:
+                open_by_line[lid] = open_by_line.get(lid, 0.0) + float(m.get("product_uom_qty") or 0)
+        ids = sorted(open_by_line)
+        lines = []
+        for i in range(0, len(ids), 1000):
+            lines.extend(await rpc.read("purchase.order.line", ids[i:i + 1000], fields))
+        lines.sort(key=lambda l: str(l.get("date_planned") or "9999"))
+    except Exception as e:  # noqa: BLE001 — อ่าน stock.move ไม่ได้ → ถอยไปวิธี 15/10 (move_ids ของบรรทัด)
+        print(f"[po_dates] อ่าน move ขาเข้าไม่ได้ ({(str(e).splitlines() or [repr(e)])[0][:120]}) — ใช้ move_ids ของบรรทัดแทน")
+        open_by_line = None
+        lines = None
+    if lines is None:
+        try:
+            lines = await rpc.search_read(
+              "purchase.order.line",
+              [["order_id.state", "in", ["purchase", "done"]], ["move_ids.state", "not in", ["done", "cancel"]]] + year_dom,
+              fields, limit=5000, order="date_planned asc")
+        except Exception as e:  # noqa: BLE001 — เผื่อ Odoo ไม่มี move_ids (ไม่ได้ลง purchase_stock) → ถอยไปเทียบจำนวนรับ
+            print(f"[po_dates] กรองด้วยใบรับไม่ได้ ({(str(e).splitlines() or [repr(e)])[0][:120]}) — ใช้ จำนวนรับ < จำนวนสั่ง แทน")
+            lines = await rpc.search_read(
+                "purchase.order.line", [["order_id.state", "in", ["purchase", "done"]]] + year_dom,
+                fields, limit=5000, order="date_planned asc")
+            lines = [l for l in lines if float(l.get("qty_received") or 0) < float(l.get("product_qty") or 0)]
     if not lines:
         return []
 
     order_ids = sorted({l["order_id"][0] for l in lines if l.get("order_id")})
-    orders = await rpc.read("purchase.order", order_ids, ["name", "date_order", "partner_id", "company_id"])
+    try:   # 4/11/2026: currency_rate ไว้แปลงมูลค่าเป็นบาท (PO สกุลต่างประเทศ) — โมดูลไม่มีฟิลด์ → ถือว่าเป็นบาท
+        orders = await rpc.read("purchase.order", order_ids, ["name", "date_order", "partner_id", "company_id", "currency_rate"])
+    except Exception:  # noqa: BLE001
+        orders = await rpc.read("purchase.order", order_ids, ["name", "date_order", "partner_id", "company_id"])
     order_by_id = {o["id"]: o for o in orders}
 
     product_ids = sorted({l["product_id"][0] for l in lines if l.get("product_id")})
@@ -142,7 +214,9 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
         days = (datetime.strptime(eta, "%Y-%m-%d") - datetime.strptime(today, "%Y-%m-%d")).days if eta else None
         code = (prod.get("ref_old_id") or "").strip()
         out.append({
-            "is_ex": is_expense_code(code),   # EX* = ค่าใช้จ่าย ไม่ใช่สินค้าคงคลัง (ดู filter_ex)
+            # EX* = ค่าใช้จ่าย · OSX* (รหัส Odoo) = ค่าบริการ — ไม่ใช่สินค้าคงคลัง ซ่อนด้วย checkbox เดียวกัน (ดู filter_ex)
+            "is_ex": is_expense_code(code) or is_service_code(prod.get("default_code")),
+            "is_service": is_service_code(prod.get("default_code")),
             "po": order.get("name") or (l["order_id"][1] if l.get("order_id") else ""),
             "company": order["company_id"][1] if order.get("company_id") else "",
             "company_id": order["company_id"][0] if order.get("company_id") else None,
@@ -151,9 +225,13 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
             "inv_id": (prod.get("default_code") or "").strip(),   # 20/10/2026: dp จับคู่ SKU ที่ไม่มี ref_old_id ด้วย default_code
             "product": prod.get("name") or (l["product_id"][1] if l.get("product_id") else ""),
             # จำนวนที่ยังไม่ได้รับจริง (สั่ง − รับแล้ว) · ไม่ติดลบ · แสดงยอดสั่ง/รับแยกไว้ให้ดูด้วย
-            "qty": _num(max(0.0, float(l.get("product_qty") or 0) - float(l.get("qty_received") or 0))),
+            "qty": _num(qty_left(l, open_by_line)),
+            "is_junk": qty_left(l, open_by_line) <= 0,       # ใบรับค้างแต่รับครบแล้ว / เหลือ 0 → ไม่ใช่ของที่กำลังมา
             "qty_ordered": _num(l.get("product_qty")),
             "qty_received": _num(l.get("qty_received")),
+            # มูลค่าค้างรับ (บาท ไม่รวม VAT) = ราคาต่อหน่วยในบรรทัด PO × ยอดค้างรับ ÷ อัตราแลกเปลี่ยนของใบ — ใช้ใน Aging (4/11/2026)
+            "value": round((float(l.get("price_subtotal") or 0) / float(l.get("product_qty") or 1)) * qty_left(l, open_by_line)
+                           / (float(order.get("currency_rate") or 1) or 1), 2) if float(l.get("product_qty") or 0) else 0.0,
             "order_date": str(order["date_order"])[:10] if order.get("date_order") else "",
             "eta": eta,
             "days": days,
@@ -212,3 +290,92 @@ async def build_po_dates_export(rpc, out_dir: Path, year: int | None = None, inc
     return {"path": str(out_path), "lines": len(rows), "codes": len(by_code), "late": late,
             "skipped_no_code": skipped_no_code, "skipped_no_eta": skipped_no_eta,
             "skipped_ex": skipped_ex, "skipped_company": skipped_company}
+
+
+# ------------------------------------------------------------------ รายงาน Excel หน้าตาเหมือนตารางในแอป (3 พ.ย. 2569)
+# เจ้าของ: "ตอน Export Report PO ค้างรับออกมา หน้าตาไม่เหมือนในแอปเลย เอาให้ Column เหมือนใน App"
+# ปุ่ม 📤 Export ให้ dp เดิม = CSV รวมต่อรหัส (code,po,qty,order_date,eta) สำหรับลากเข้า dp — **ไม่แตะ** (รูปแบบผูกกับ dp)
+# ไฟล์นี้ = รายบรรทัดเหมือนตารางแท็บ 📦 PO ค้างรับ ทุกแถว ทุกคอลัมน์ เรียงเหมือนกัน (eta เร็วสุดก่อน)
+REPORT_COLS = [("po", "เลขที่ PO"), ("company", "บริษัท"), ("partner", "Vendor"), ("product", "สินค้า"),
+               ("code", "รหัส SLC-MASTER-INV"), ("inv_id", "รหัส Odoo"), ("qty", "ค้างรับ"),
+               ("qty_ordered", "สั่ง"), ("qty_received", "รับแล้ว"), ("value", "มูลค่าค้างรับ (บาท)"), ("order_date", "วันที่สั่ง"),
+               ("eta", "คาดว่าของเข้า"), ("overdue", "เกินกำหนด (วัน)")]
+
+
+def _short_company(name: str) -> str:
+    """ตัด "Co., Ltd." ท้ายชื่อ ให้เหมือนป้ายบริษัทในแอป (coShort ใน ui/index.html)"""
+    import re
+    return re.sub(r"\s*Co\.,?\s*Ltd\.?$", "", str(name or ""), flags=re.I).strip()
+
+
+def report_row(r: dict) -> dict:
+    """แถวของรายงาน — คอลัมน์ "เกินกำหนด (วัน)" คิดแบบเดียวกับตาราง: เกิน = จำนวนวัน, ยังไม่ถึง = 0, ไม่มี ETA = ว่าง"""
+    days = r.get("days")
+    return {**r, "company": _short_company(r.get("company")),
+            "overdue": None if days is None else (-days if days < 0 else 0)}
+
+
+def build_po_report(rows: list[dict], out_dir: Path, scope: str = "") -> dict:
+    """
+    เขียน exports\\po_outstanding_YYYYMMDD_HHMMSS.xlsx — คอลัมน์/ลำดับ/การเน้นสีเหมือนตารางในแอป
+    rows = แถวที่ผ่านตัวกรองบริษัท/ปี/EX แล้ว (ชุดเดียวกับที่ตารางโชว์) · ไม่มี openpyxl → .csv
+    คืน {path, rows, late, late_gt3, format}  (path=None ถ้าไม่มีแถว)
+    """
+    out = [report_row(r) for r in rows]
+    late = sum(1 for r in out if (r["overdue"] or 0) > 0)
+    gt3 = sum(1 for r in out if (r["overdue"] or 0) > 3)
+    res = {"path": None, "rows": len(out), "late": late, "late_gt3": gt3, "format": None}
+    if not out:
+        return res
+    out_dir.mkdir(parents=True, exist_ok=True)
+    now = datetime.now(TH_TZ)
+    ts = now.strftime("%Y%m%d_%H%M%S")
+    val = lambda r, k: "" if r.get(k) is None else r.get(k)   # noqa: E731
+    try:
+        from openpyxl import Workbook
+        from openpyxl.styles import Alignment, Font, PatternFill
+    except ImportError:
+        path = out_dir / f"po_outstanding_{ts}.csv"
+        with path.open("w", newline="", encoding="utf-8-sig") as fh:
+            w = csv.writer(fh)
+            w.writerow([h for _, h in REPORT_COLS])
+            for r in out:
+                w.writerow([val(r, k) for k, _ in REPORT_COLS])
+        res.update(path=str(path), format="csv")
+        return res
+
+    path = out_dir / f"po_outstanding_{ts}.xlsx"
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "PO ค้างรับ"
+    ws.append([f"PO ที่ยังค้างรับ — {scope or 'ทั้งหมด'}",
+               f"ดึงจาก Odoo {now:%d/%m/%Y %H:%M} · ทั้งหมด {len(out)} บรรทัด · เกินกำหนด {late} · เกิน 3 วัน {gt3}"])
+    ws["A1"].font = Font(bold=True, size=13)
+    ws.append([h for _, h in REPORT_COLS])
+    head_font, head_fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F4E78")
+    for cell in ws[2]:
+        cell.font, cell.fill = head_font, head_fill
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+    late_fill = PatternFill("solid", fgColor="FFF7ED")            # แถวเกินกำหนด = พื้นส้มอ่อน เหมือนในแอป
+    red = Font(bold=True, color="DC2626")
+    nums = {"qty", "qty_ordered", "qty_received", "value"}
+    od_col = [k for k, _ in REPORT_COLS].index("overdue") + 1
+    for r in out:
+        ws.append([val(r, k) for k, _ in REPORT_COLS])
+        row = ws[ws.max_row]
+        for i, (k, _) in enumerate(REPORT_COLS):
+            if k in nums:
+                row[i].number_format = "#,##0.00"
+        if (r["overdue"] or 0) > 0:
+            for cell in row:
+                cell.fill = late_fill
+        if (r["overdue"] or 0) > 3:                                # ตัวหนาแดงเมื่อเกิน 3 วัน (กติกาเดียวกับตาราง/อีเมล)
+            ws.cell(row=ws.max_row, column=od_col).font = red
+    for col, w in zip("ABCDEFGHIJKLM", [14, 18, 34, 46, 18, 22, 11, 11, 11, 16, 12, 13, 12]):
+        ws.column_dimensions[col].width = w
+    ws.freeze_panes = "A3"
+    ws.auto_filter.ref = f"A2:M{ws.max_row}"
+    wb.save(path)
+    res.update(path=str(path), format="xlsx")
+    return res
+

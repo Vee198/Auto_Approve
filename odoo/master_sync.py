@@ -351,7 +351,10 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
     try:
         mv_dom = [["purchase_line_id", "!=", False],
                   ["state", "in", OPEN_MOVE_STATES],
-                  ["company_id", "=", company_id]]
+                  ["company_id", "=", company_id],
+                  # 4/11/2026: ขาเข้าคลังเท่านั้น — ใบคืนของ (Return → Partners/Vendors) ที่ค้างเป็นร่างเคยถูกนับเป็น "ของกำลังมา"
+                  #   (PO2602-0114 Ulthera Tip 2,355) · ใบคืนของที่นี่ picking_type_code = incoming จึงต้องดู location ปลายทาง
+                  ["location_dest_id.usage", "=", "internal"]]
         # ★ กันผี: ต้องเป็นใบ PO ที่ "สั่งจริง" เท่านั้น (ยกเลิก/ยังไม่ยืนยัน = ของไม่ได้กำลังมา)
         g = await rpc.read_group("stock.move", mv_dom + [["purchase_line_id.order_id.state", "in", LIVE_PO_STATES]],
                                  ["product_qty"], ["product_id"])

@@ -1,0 +1,307 @@
+{
+  "asof": "2026-11-04 09:55",
+  "companies": {
+    "SLC": {
+      "known_in_advance": [
+        {
+          "month": "2026-05",
+          "done_qty": 1006945.5,
+          "created_before_month_qty": 4723,
+          "share": 0.005
+        },
+        {
+          "month": "2026-06",
+          "done_qty": 983280.2,
+          "created_before_month_qty": 1790.8,
+          "share": 0.002
+        },
+        {
+          "month": "2026-07",
+          "done_qty": 1063924.9,
+          "created_before_month_qty": 8063.4,
+          "share": 0.008
+        },
+        {
+          "month": "2026-08",
+          "done_qty": 1028822.4,
+          "created_before_month_qty": 2432.2,
+          "share": 0.002
+        },
+        {
+          "month": "2026-09",
+          "done_qty": 1074497.9,
+          "created_before_month_qty": 33936.6,
+          "share": 0.032
+        },
+        {
+          "month": "2026-10",
+          "done_qty": 1327972.1,
+          "created_before_month_qty": 1524,
+          "share": 0.001
+        }
+      ],
+      "backlog_now": {
+        "products": 178,
+        "qty": 25217.3
+      },
+      "so_open": {
+        "products": 64,
+        "qty": 0
+      }
+    },
+    "Claire": {
+      "known_in_advance": [
+        {
+          "month": "2026-05",
+          "done_qty": 367968,
+          "created_before_month_qty": 4324,
+          "share": 0.012
+        },
+        {
+          "month": "2026-06",
+          "done_qty": 334510,
+          "created_before_month_qty": 0,
+          "share": 0.0
+        },
+        {
+          "month": "2026-07",
+          "done_qty": 349094,
+          "created_before_month_qty": 0,
+          "share": 0.0
+        },
+        {
+          "month": "2026-08",
+          "done_qty": 325153,
+          "created_before_month_qty": 1,
+          "share": 0.0
+        },
+        {
+          "month": "2026-09",
+          "done_qty": 316441,
+          "created_before_month_qty": 223,
+          "share": 0.001
+        },
+        {
+          "month": "2026-10",
+          "done_qty": 336675,
+          "created_before_month_qty": 1,
+          "share": 0.0
+        }
+      ],
+      "backlog_now": {
+        "products": 14,
+        "qty": 4576
+      },
+      "so_open": {
+        "products": 0,
+        "qty": 0
+      }
+    },
+    "AAS": {
+      "known_in_advance": [
+        {
+          "month": "2026-05",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-06",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-07",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-08",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-09",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-10",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        }
+      ],
+      "backlog_now": {
+        "products": 0,
+        "qty": 0
+      },
+      "so_open": {
+        "products": 0,
+        "qty": 0
+      }
+    },
+    "InterLab": {
+      "known_in_advance": [
+        {
+          "month": "2026-05",
+          "done_qty": 24717,
+          "created_before_month_qty": 5231,
+          "share": 0.212
+        },
+        {
+          "month": "2026-06",
+          "done_qty": 44334.7,
+          "created_before_month_qty": 12508,
+          "share": 0.282
+        },
+        {
+          "month": "2026-07",
+          "done_qty": 15024.5,
+          "created_before_month_qty": 3161,
+          "share": 0.21
+        },
+        {
+          "month": "2026-08",
+          "done_qty": 11132.5,
+          "created_before_month_qty": 284,
+          "share": 0.026
+        },
+        {
+          "month": "2026-09",
+          "done_qty": 24767.5,
+          "created_before_month_qty": 18845,
+          "share": 0.761
+        },
+        {
+          "month": "2026-10",
+          "done_qty": 448643.6,
+          "created_before_month_qty": 15861,
+          "share": 0.035
+        }
+      ],
+      "backlog_now": {
+        "products": 204,
+        "qty": 213131.2
+      },
+      "so_open": {
+        "products": 193,
+        "qty": 0
+      }
+    },
+    "Lumie": {
+      "known_in_advance": [
+        {
+          "month": "2026-05",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-06",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-07",
+          "done_qty": 46364.7,
+          "created_before_month_qty": 0,
+          "share": 0.0
+        },
+        {
+          "month": "2026-08",
+          "done_qty": 52499.3,
+          "created_before_month_qty": 127,
+          "share": 0.002
+        },
+        {
+          "month": "2026-09",
+          "done_qty": 119174.5,
+          "created_before_month_qty": 112,
+          "share": 0.001
+        },
+        {
+          "month": "2026-10",
+          "done_qty": 320533.2,
+          "created_before_month_qty": 3423.2,
+          "share": 0.011
+        }
+      ],
+      "backlog_now": {
+        "products": 18,
+        "qty": 3590.5
+      },
+      "so_open": {
+        "products": 3,
+        "qty": 0
+      }
+    },
+    "LumieLab": {
+      "known_in_advance": [
+        {
+          "month": "2026-05",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-06",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-07",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-08",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-09",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        },
+        {
+          "month": "2026-10",
+          "done_qty": 0,
+          "created_before_month_qty": 0,
+          "share": null
+        }
+      ],
+      "backlog_now": {
+        "products": 0,
+        "qty": 0
+      },
+      "so_open": {
+        "products": 0,
+        "qty": 0
+      }
+    }
+  },
+  "models": {
+    "job_like": [
+      "hr.job (Job Position)",
+      "queue.job (Queue Job)",
+      "bom.job.cost.line (Bom Job Cost Line)",
+      "queue.jobs.to.cancelled (Cancel all selected jobs)",
+      "queue.job.channel (Job Channels)",
+      "queue.job.function (Job Functions)",
+      "mrp.job.cost.line (MRP Job Cost Line)",
+      "queue.jobs.to.done (Set all selected jobs to done)",
+      "queue.requeue.job (Wizard to requeue a selection of jobs)",
+      "workorder.job.cost.line (Work Job Cost Line)"
+    ]
+  }
+}

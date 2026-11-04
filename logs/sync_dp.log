@@ -1487,3 +1487,1482 @@
 [sync-dp] เริ่ม 2026-10-20 09:17:02
 [sync-dp] บอทเปิดอยู่แล้วที่ http://127.0.0.1:8765 — ให้ตัวที่เปิดอยู่ส่งแทน (ไม่เปิดตัวที่สองซ้อน)
 [sync-dp] วันนี้ส่งขึ้น dp ไปแล้ว — ข้าม
+
+============================================================
+[sync-dp] เริ่ม 2026-10-21 09:15:15
+[sync-dp] วันนี้ส่งขึ้น dp ไปแล้ว — ไม่ต้องเปิด Odoo เลย
+
+============================================================
+[sync-dp] เริ่ม 2026-10-22 09:43:56
+[sync-dp] วันนี้ส่งขึ้น dp ไปแล้ว — ไม่ต้องเปิด Odoo เลย
+
+============================================================
+[sync-dp] เริ่ม 2026-10-23 19:55:50
+[app] เปิด browser …
+[session] ใช้ browser: msedge
+[session] login as uid=2768 Veerachai Suwatvanich
+[app] บริษัท: Aesthetic Answer Co., Ltd. (id 1), Claire Aesthetic Co.,Ltd. (id 2), Aesthetic Solution Co.,Ltd. (id 3), SLC Inter Lab Co.,Ltd. (id 4), Lumie House Co., Ltd. (id 9), Lumie Lab Co.,Ltd. (id 15)
+[app] อีเมล: reply-to vee.vs@slc-group.com | สรุปถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com', 'jum.ps@slc-group.com'] | ถามถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com']
+[prq] ไม่เปิดใบขอซื้อจากคิว dp ให้เอง (โหมด sync-dp หรือ config.yaml → pr_queue.auto_create: false) — ใช้ปุ่ม 🛒 เปิดใบ เอง
+[dp] ===== เริ่มส่งขึ้น dp (Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม) =====
+[dp] เว็บ dp ยังไม่เปิด — เปิดให้เอง: C:\Users\user\Desktop\SLC\vee_Backup\Project\Demand_Planning_Dashbaord\Demand_Planning\demand-planning-dashboard\dp\Start-Dashboard.bat
+[dp] เว็บ dp พร้อมแล้ว (4 วินาที)
+[dp/master] [SLC] เริ่มดึงจาก Odoo …
+[dp/master] [SLC] location 122 แห่ง (คลัง 18 · สาขา 87 · รพ. 15 · ห้องยา 1 · ไม่นับ/รอคืน Supplier 1)
+[dp/master] [SLC] SOH (Available = On hand − จอง) 1,439 สินค้า · มีของถูกจอง 264 สินค้า
+
+============================================================
+[sync-dp] เริ่ม 2026-10-25 10:36:18
+[app] เปิด browser …
+[session] ใช้ browser: msedge
+[session] login as uid=2768 Veerachai Suwatvanich
+[app] บริษัท: Aesthetic Answer Co., Ltd. (id 1), Claire Aesthetic Co.,Ltd. (id 2), Aesthetic Solution Co.,Ltd. (id 3), SLC Inter Lab Co.,Ltd. (id 4), Lumie House Co., Ltd. (id 9), Lumie Lab Co.,Ltd. (id 15)
+[app] อีเมล: reply-to vee.vs@slc-group.com | สรุปถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com', 'jum.ps@slc-group.com'] | ถามถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com']
+[prq] ไม่เปิดใบขอซื้อจากคิว dp ให้เอง (โหมด sync-dp หรือ config.yaml → pr_queue.auto_create: false) — ใช้ปุ่ม 🛒 เปิดใบ เอง
+[dp] ===== เริ่มส่งขึ้น dp (Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม) =====
+[dp] เว็บ dp ยังไม่เปิด — เปิดให้เอง: C:\Users\user\Desktop\SLC\vee_Backup\Project\Demand_Planning_Dashbaord\Demand_Planning\demand-planning-dashboard\dp\Start-Dashboard.bat
+[dp] เว็บ dp พร้อมแล้ว (4 วินาที)
+[dp/master] [SLC] เริ่มดึงจาก Odoo …
+[dp/master] [SLC] location 122 แห่ง (คลัง 18 · สาขา 87 · รพ. 15 · ห้องยา 1 · ไม่นับ/รอคืน Supplier 1)
+[dp/master] [SLC] SOH (Available = On hand − จอง) 1,436 สินค้า · มีของถูกจอง 312 สินค้า
+[dp/master] [SLC] การใช้ 2025-10: 831 สินค้า (6,024 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-11: 791 สินค้า (5,640 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-12: 812 สินค้า (5,702 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-01: 814 สินค้า (5,594 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-02: 787 สินค้า (5,517 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-03: 804 สินค้า (5,635 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-04: 790 สินค้า (5,342 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-05: 833 สินค้า (5,546 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-06: 837 สินค้า (5,908 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-07: 792 สินค้า (5,828 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-08: 791 สินค้า (5,662 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-09: 770 สินค้า (5,484 สินค้า×สาขา)
+[dp/master] [SLC] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 276 สินค้า
+[dp/master] [SLC]    product_id 30851: รอรับจริง 323,400 · วิธีเดิม 1,320,000
+[dp/master] [SLC]    product_id 19112: รอรับจริง 0 · วิธีเดิม 375,000
+[dp/master] [SLC]    product_id 16298: รอรับจริง 48,413 · วิธีเดิม 249,040
+[dp/master] [SLC]    product_id 18912: รอรับจริง 180,720 · วิธีเดิม 281,120
+[dp/master] [SLC]    product_id 18821: รอรับจริง 77,300 · วิธีเดิม 0
+[dp/master] [SLC]    product_id 21046: รอรับจริง 2,400 · วิธีเดิม 41,290
+[dp/master] [SLC]    product_id 21044: รอรับจริง 596 · วิธีเดิม 32,933
+[dp/master] [SLC]    product_id 20754: รอรับจริง 32,000 · วิธีเดิม 62,000
+[dp/master] [SLC] PO ค้างรับ 472 สินค้า
+[dp/master] [SLC] อ่านรายละเอียดสินค้า 1,799 รายการ
+[dp/master] [SLC] ต้นทุนจาก PO ล่าสุด 1,477 สินค้า (จาก 26,592 บรรทัด)
+[dp/master] [SLC] ได้ 1,799 สินค้า
+[dp/master] [Claire] เริ่มดึงจาก Odoo …
+[dp/master] [Claire] location 58 แห่ง (คลัง 21 · สาขา 32 · รพ. 5 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Claire] SOH (Available = On hand − จอง) 169 สินค้า · มีของถูกจอง 9 สินค้า
+[dp/master] [Claire] การใช้ 2025-10: 108 สินค้า (646 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-11: 94 สินค้า (576 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-12: 114 สินค้า (596 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-01: 106 สินค้า (548 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-02: 117 สินค้า (649 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-03: 105 สินค้า (631 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-04: 83 สินค้า (551 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-05: 86 สินค้า (480 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-06: 81 สินค้า (475 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-07: 87 สินค้า (459 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-08: 77 สินค้า (410 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-09: 91 สินค้า (435 สินค้า×สาขา)
+[dp/master] [Claire] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 15 สินค้า
+[dp/master] [Claire]    product_id 24733: รอรับจริง 15 · วิธีเดิม 39
+[dp/master] [Claire]    product_id 31342: รอรับจริง 0 · วิธีเดิม 10
+[dp/master] [Claire]    product_id 25050: รอรับจริง 1 · วิธีเดิม 6
+[dp/master] [Claire]    product_id 24684: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 24681: รอรับจริง 6 · วิธีเดิม 11
+[dp/master] [Claire]    product_id 24677: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 26191: รอรับจริง 26 · วิธีเดิม 29
+[dp/master] [Claire]    product_id 24669: รอรับจริง 0 · วิธีเดิม 3
+[dp/master] [Claire] PO ค้างรับ 70 สินค้า
+[dp/master] [Claire] อ่านรายละเอียดสินค้า 276 รายการ
+[dp/master] [Claire] ต้นทุนจาก PO ล่าสุด 186 สินค้า (จาก 1,159 บรรทัด)
+[dp/master] [Claire] ได้ 275 สินค้า
+[dp/master] [AAS] เริ่มดึงจาก Odoo …
+[dp/master] [AAS] location 2 แห่ง (คลัง 0 · สาขา 2 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [AAS] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [AAS] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [AAS] PO ค้างรับ 0 สินค้า
+[dp/master] [AAS] ได้ 0 สินค้า
+[dp/master] [InterLab] เริ่มดึงจาก Odoo …
+[dp/master] [InterLab] location 210 แห่ง (คลัง 1 · สาขา 209 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [InterLab] SOH (Available = On hand − จอง) 1,172 สินค้า · มีของถูกจอง 247 สินค้า
+[dp/master] [InterLab] การใช้ 2025-10: 122 สินค้า (150 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-11: 159 สินค้า (179 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-12: 130 สินค้า (307 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-01: 93 สินค้า (155 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-02: 139 สินค้า (196 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-03: 147 สินค้า (195 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-04: 102 สินค้า (386 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-05: 138 สินค้า (205 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-06: 119 สินค้า (176 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-07: 103 สินค้า (170 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-08: 159 สินค้า (203 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-09: 134 สินค้า (188 สินค้า×สาขา)
+[dp/master] [InterLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 29 สินค้า
+[dp/master] [InterLab]    product_id 29279: รอรับจริง 3,000,000 · วิธีเดิม 3,600,000
+[dp/master] [InterLab]    product_id 29280: รอรับจริง 2,000,000 · วิธีเดิม 2,400,000
+[dp/master] [InterLab]    product_id 27566: รอรับจริง 0 · วิธีเดิม 25,000
+[dp/master] [InterLab]    product_id 27520: รอรับจริง 0 · วิธีเดิม 10,000
+[dp/master] [InterLab]    product_id 28209: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27942: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27725: รอรับจริง 0 · วิธีเดิม 5,000
+[dp/master] [InterLab]    product_id 27630: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab] PO ค้างรับ 237 สินค้า
+[dp/master] [InterLab] อ่านรายละเอียดสินค้า 1,426 รายการ
+[dp/master] [InterLab] ต้นทุนจาก PO ล่าสุด 711 สินค้า (จาก 2,230 บรรทัด)
+[dp/master] [InterLab] ได้ 1,426 สินค้า
+[dp/master] [Lumie] เริ่มดึงจาก Odoo …
+[dp/master] [Lumie] location 21 แห่ง (คลัง 13 · สาขา 8 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Lumie] SOH (Available = On hand − จอง) 148 สินค้า · มีของถูกจอง 44 สินค้า
+[dp/master] [Lumie] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-07: 60 สินค้า (117 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-08: 89 สินค้า (182 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-09: 110 สินค้า (314 สินค้า×สาขา)
+[dp/master] [Lumie] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 15 สินค้า
+[dp/master] [Lumie]    product_id 34532: รอรับจริง 11,700 · วิธีเดิม 0
+[dp/master] [Lumie]    product_id 34717: รอรับจริง 1,000 · วิธีเดิม 2,000
+[dp/master] [Lumie]    product_id 34900: รอรับจริง 0 · วิธีเดิม 60
+[dp/master] [Lumie]    product_id 34618: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34617: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34502: รอรับจริง 0 · วิธีเดิม 50
+[dp/master] [Lumie]    product_id 35047: รอรับจริง 0 · วิธีเดิม 30
+[dp/master] [Lumie]    product_id 34503: รอรับจริง 0 · วิธีเดิม 30
+[dp/master] [Lumie] PO ค้างรับ 77 สินค้า
+[dp/master] [Lumie] อ่านรายละเอียดสินค้า 171 รายการ
+[dp/master] [Lumie] ต้นทุนจาก PO ล่าสุด 171 สินค้า (จาก 891 บรรทัด)
+[dp/master] [Lumie] ได้ 155 สินค้า
+[dp/master] [LumieLab] เริ่มดึงจาก Odoo …
+[dp/master] [LumieLab] location 8 แห่ง (คลัง 5 · สาขา 3 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [LumieLab] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [LumieLab] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [LumieLab] PO ค้างรับ 0 สินค้า
+[dp/master] [LumieLab] ได้ 0 สินค้า
+[dp] ส่ง Master ขึ้น dp แล้ว 3,655 สินค้า (SLC 1,799 · Claire 275 · InterLab 1,426 · Lumie 155)
+[dp] ! SLC: มี 944 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Claire: มี 4 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! InterLab: มี 61 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Lumie: มี 22 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp/assets] [SLC] asset Running 5,522 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 145
+[dp/assets] [Claire] asset Running 95 รายการ
+[dp/assets] [AAS] asset Running 0 รายการ
+[dp/assets] [InterLab] asset Running 64 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 64
+[dp/assets] [Lumie] asset Running 265 รายการ
+[dp/assets] [LumieLab] asset Running 0 รายการ
+[dp] ส่งรายการเครื่อง (asset Running) ขึ้น dp แล้ว (SLC 5,522 · Claire 95 · AAS 0 · InterLab 64 · Lumie 265 · LumieLab 0)
+[dp] ส่ง lot ขึ้น dp แล้ว 12,731 ล็อต ({'SLC': 12731}) · โหมด {'SLC': 'delta'} · เขียน 711 แถว (ใหม่/แก้ 626 · ลบ 85)
+[dp] วันที่ PO: วันที่ PO เหมือนรอบล่าสุด (2026-10-24 17:24:51) — ไม่ต้องส่งซ้ำ
+[dp/open-pos] SLC 345 บรรทัด
+[dp/open-pos] Claire 16 บรรทัด
+[dp/open-pos] InterLab 250 บรรทัด
+[dp/open-pos] Lumie 81 บรรทัด
+[dp] ส่ง PO ค้างรับรายบรรทัดขึ้น dp แล้ว (SLC 345 · Claire 16 · InterLab 250 · Lumie 81)
+[dp/catalog] [SLC] แค็ตตาล็อก 3,808 รหัส
+[dp/catalog] [Claire] แค็ตตาล็อก 845 รหัส
+[dp/catalog] [AAS] แค็ตตาล็อก 0 รหัส
+[dp/catalog] [InterLab] แค็ตตาล็อก 2,908 รหัส
+[dp/catalog] [Lumie] แค็ตตาล็อก 183 รหัส
+[dp/catalog] [LumieLab] แค็ตตาล็อก 5 รหัส
+[dp] ส่งแค็ตตาล็อกสินค้าขึ้น dp แล้ว (SLC 3,800 · Claire 837 · InterLab 2,820 · Lumie 183 · LumieLab 5)
+[dp/mtd] [SLC] ยอดเบิก 2026-10 ถึงวันนี้ 760 สินค้า
+[dp/mtd] [Claire] ยอดเบิก 2026-10 ถึงวันนี้ 64 สินค้า
+[dp/mtd] [AAS] ยอดเบิก 2026-10 ถึงวันนี้ 0 สินค้า
+[dp/mtd] [InterLab] ยอดเบิก 2026-10 ถึงวันนี้ 213 สินค้า
+[dp/mtd] [Lumie] ยอดเบิก 2026-10 ถึงวันนี้ 129 สินค้า
+[dp/mtd] [LumieLab] ยอดเบิก 2026-10 ถึงวันนี้ 0 สินค้า
+[dp] ส่งยอดเบิก 2026-10 ถึง 2026-10-25 ขึ้น dp แล้ว (SLC 760 · Claire 64 · AAS 0 · InterLab 213 · Lumie 129 · LumieLab 0)
+[dp/probe] โมเดลที่ชื่อคล้าย JO: hr.job (Job Position), queue.job (Queue Job), bom.job.cost.line (Bom Job Cost Line), queue.jobs.to.cancelled (Cancel all selected jobs), queue.job.channel (Job Channels), queue.job.function (Job Functions), mrp.job.cost.line (MRP Job Cost Line), queue.jobs.to.done (Set all selected jobs to done)
+[dp/probe] [SLC] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 1% (6 เดือน) · ค้างส่งตอนนี้ 199 สินค้า
+[dp/probe] [Claire] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (6 เดือน) · ค้างส่งตอนนี้ 12 สินค้า
+[dp/probe] [AAS] ไม่มีข้อมูลเทียบ
+[dp/probe] [InterLab] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 28% (6 เดือน) · ค้างส่งตอนนี้ 204 สินค้า
+[dp/probe] [Lumie] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (3 เดือน) · ค้างส่งตอนนี้ 48 สินค้า
+[dp/probe] [LumieLab] ไม่มีข้อมูลเทียบ
+[dp] สำรวจข้อมูลล่วงหน้าเสร็จ → logs/forward_probe.json
+[dp/prices] ดึงราคาซื้อรายบรรทัด PO ย้อนหลัง 12 เดือน (ที่แก้หลัง 2026-10-24 09:25:12 UTC)…
+[dp/prices] ราคาซื้อ 18 บรรทัด (SLC 18) · ข้าม 0 (ไม่มีรหัส/บริษัทไม่ได้ map)
+[dp] ส่งราคาซื้อรายบรรทัด PO ขึ้น dp แล้ว (SLC 18) · เขียนจริง 0 บรรทัด
+[dp/images] [SLC] ต้องหารูป 3 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 3)
+[dp/images] [SLC] ขาดรูป 3 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [Claire] ต้องหารูป 278 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 278)
+[dp/images] [Claire] ขาดรูป 278 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [InterLab] ต้องหารูป 1,357 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 1,357)
+[dp/images] [InterLab] ขาดรูป 1,357 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [Lumie] ต้องหารูป 2 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 2)
+[dp/images] [Lumie] ขาดรูป 2 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp] รูปสินค้า: เขียนลง dp 0 แถว · SLC ขาด 3 ได้ 0 · Claire ขาด 278 ได้ 0 · AAS ขาด 0 ได้ 0 · InterLab ขาด 1,357 ได้ 0 · Lumie ขาด 2 ได้ 0 · LumieLab ขาด 0 ได้ 0
+[dp/vendor] ดึง PR/PO ย้อนหลัง 24 เดือน (6 บริษัท)…
+[dp/vendor] ได้ InterLab 1031 ใบ · Lumie 1096 ใบ · SLC 13341 ใบ · LumieLab 5 ใบ · Claire 526 ใบ · AAS 1 ใบ
+[dp] ส่งประวัติ PR/PO ขึ้น dp แล้ว (InterLab 1,031 · Lumie 1,096 · SLC 13,341 · LumieLab 5 · Claire 526 · AAS 1) · โหมด upsert · เขียนจริง 7 ใบ
+[dp] ===== จบ: ok =====
+[sync-dp] สถานะ: ok
+[sync-dp] จบ 10:40:30 · exit 0
+
+============================================================
+[sync-dp] เริ่ม 2026-10-26 10:12:23
+[sync-dp] วันนี้ส่งขึ้น dp ไปแล้ว — ไม่ต้องเปิด Odoo เลย
+
+============================================================
+[sync-dp] เริ่ม 2026-10-27 09:29:24
+[app] เปิด browser …
+[session] ใช้ browser: msedge
+[session] login as uid=2768 Veerachai Suwatvanich
+[app] บริษัท: Aesthetic Answer Co., Ltd. (id 1), Claire Aesthetic Co.,Ltd. (id 2), Aesthetic Solution Co.,Ltd. (id 3), SLC Inter Lab Co.,Ltd. (id 4), Lumie House Co., Ltd. (id 9), Lumie Lab Co.,Ltd. (id 15)
+[app] อีเมล: reply-to vee.vs@slc-group.com | สรุปถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com', 'jum.ps@slc-group.com'] | ถามถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com']
+[prq] ไม่เปิดใบขอซื้อจากคิว dp ให้เอง (โหมด sync-dp หรือ config.yaml → pr_queue.auto_create: false) — ใช้ปุ่ม 🛒 เปิดใบ เอง
+[dp] ===== เริ่มส่งขึ้น dp (Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม) =====
+[dp] เว็บ dp ยังไม่เปิด — เปิดให้เอง: C:\Users\user\Desktop\SLC\vee_Backup\Project\Demand_Planning_Dashbaord\Demand_Planning\demand-planning-dashboard\dp\Start-Dashboard.bat
+[dp] เว็บ dp พร้อมแล้ว (4 วินาที)
+[dp/master] [SLC] เริ่มดึงจาก Odoo …
+[dp/master] [SLC] location 122 แห่ง (คลัง 18 · สาขา 87 · รพ. 15 · ห้องยา 1 · ไม่นับ/รอคืน Supplier 1)
+[dp/master] [SLC] SOH (Available = On hand − จอง) 1,435 สินค้า · มีของถูกจอง 288 สินค้า
+[dp/master] [SLC] การใช้ 2025-10: 831 สินค้า (6,024 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-11: 791 สินค้า (5,640 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-12: 812 สินค้า (5,702 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-01: 814 สินค้า (5,594 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-02: 787 สินค้า (5,517 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-03: 804 สินค้า (5,635 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-04: 790 สินค้า (5,342 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-05: 833 สินค้า (5,546 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-06: 837 สินค้า (5,908 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-07: 792 สินค้า (5,828 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-08: 791 สินค้า (5,662 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-09: 770 สินค้า (5,484 สินค้า×สาขา)
+[dp/master] [SLC] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 276 สินค้า
+[dp/master] [SLC]    product_id 30851: รอรับจริง 323,400 · วิธีเดิม 1,320,000
+[dp/master] [SLC]    product_id 19112: รอรับจริง 0 · วิธีเดิม 375,000
+[dp/master] [SLC]    product_id 16298: รอรับจริง 48,413 · วิธีเดิม 249,040
+[dp/master] [SLC]    product_id 18912: รอรับจริง 180,720 · วิธีเดิม 281,120
+[dp/master] [SLC]    product_id 18821: รอรับจริง 77,300 · วิธีเดิม 0
+[dp/master] [SLC]    product_id 21046: รอรับจริง 14,400 · วิธีเดิม 53,290
+[dp/master] [SLC]    product_id 21044: รอรับจริง 26,996 · วิธีเดิม 59,333
+[dp/master] [SLC]    product_id 20754: รอรับจริง 32,000 · วิธีเดิม 62,000
+[dp/master] [SLC] PO ค้างรับ 479 สินค้า
+[dp/master] [SLC] อ่านรายละเอียดสินค้า 1,796 รายการ
+[dp/master] [SLC] ต้นทุนจาก PO ล่าสุด 1,475 สินค้า (จาก 26,659 บรรทัด)
+[dp/master] [SLC] ได้ 1,796 สินค้า
+[dp/master] [Claire] เริ่มดึงจาก Odoo …
+[dp/master] [Claire] location 58 แห่ง (คลัง 21 · สาขา 32 · รพ. 5 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Claire] SOH (Available = On hand − จอง) 169 สินค้า · มีของถูกจอง 21 สินค้า
+[dp/master] [Claire] การใช้ 2025-10: 108 สินค้า (646 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-11: 94 สินค้า (576 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-12: 114 สินค้า (596 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-01: 106 สินค้า (548 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-02: 117 สินค้า (649 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-03: 105 สินค้า (631 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-04: 83 สินค้า (551 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-05: 86 สินค้า (480 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-06: 81 สินค้า (475 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-07: 87 สินค้า (459 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-08: 77 สินค้า (410 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-09: 91 สินค้า (435 สินค้า×สาขา)
+[dp/master] [Claire] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 15 สินค้า
+[dp/master] [Claire]    product_id 24733: รอรับจริง 15 · วิธีเดิม 39
+[dp/master] [Claire]    product_id 31342: รอรับจริง 0 · วิธีเดิม 10
+[dp/master] [Claire]    product_id 25050: รอรับจริง 1 · วิธีเดิม 6
+[dp/master] [Claire]    product_id 24684: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 24681: รอรับจริง 6 · วิธีเดิม 11
+[dp/master] [Claire]    product_id 24677: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 26191: รอรับจริง 28 · วิธีเดิม 31
+[dp/master] [Claire]    product_id 24669: รอรับจริง 0 · วิธีเดิม 3
+[dp/master] [Claire] PO ค้างรับ 71 สินค้า
+[dp/master] [Claire] อ่านรายละเอียดสินค้า 276 รายการ
+[dp/master] [Claire] ต้นทุนจาก PO ล่าสุด 186 สินค้า (จาก 1,164 บรรทัด)
+[dp/master] [Claire] ได้ 275 สินค้า
+[dp/master] [AAS] เริ่มดึงจาก Odoo …
+[dp/master] [AAS] location 2 แห่ง (คลัง 0 · สาขา 2 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [AAS] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [AAS] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [AAS] PO ค้างรับ 0 สินค้า
+[dp/master] [AAS] ได้ 0 สินค้า
+[dp/master] [InterLab] เริ่มดึงจาก Odoo …
+[dp/master] [InterLab] location 210 แห่ง (คลัง 1 · สาขา 209 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [InterLab] SOH (Available = On hand − จอง) 1,174 สินค้า · มีของถูกจอง 257 สินค้า
+[dp/master] [InterLab] การใช้ 2025-10: 122 สินค้า (150 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-11: 159 สินค้า (179 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-12: 130 สินค้า (307 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-01: 93 สินค้า (155 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-02: 139 สินค้า (196 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-03: 147 สินค้า (195 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-04: 102 สินค้า (386 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-05: 138 สินค้า (205 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-06: 119 สินค้า (176 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-07: 103 สินค้า (170 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-08: 159 สินค้า (203 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-09: 134 สินค้า (188 สินค้า×สาขา)
+[dp/master] [InterLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 29 สินค้า
+[dp/master] [InterLab]    product_id 29279: รอรับจริง 3,000,000 · วิธีเดิม 3,600,000
+[dp/master] [InterLab]    product_id 29280: รอรับจริง 2,000,000 · วิธีเดิม 2,400,000
+[dp/master] [InterLab]    product_id 27566: รอรับจริง 0 · วิธีเดิม 25,000
+[dp/master] [InterLab]    product_id 27520: รอรับจริง 0 · วิธีเดิม 10,000
+[dp/master] [InterLab]    product_id 28209: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27942: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27725: รอรับจริง 0 · วิธีเดิม 5,000
+[dp/master] [InterLab]    product_id 27630: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab] PO ค้างรับ 235 สินค้า
+[dp/master] [InterLab] อ่านรายละเอียดสินค้า 1,426 รายการ
+[dp/master] [InterLab] ต้นทุนจาก PO ล่าสุด 711 สินค้า (จาก 2,230 บรรทัด)
+[dp/master] [InterLab] ได้ 1,426 สินค้า
+[dp/master] [Lumie] เริ่มดึงจาก Odoo …
+[dp/master] [Lumie] location 21 แห่ง (คลัง 13 · สาขา 8 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Lumie] SOH (Available = On hand − จอง) 151 สินค้า · มีของถูกจอง 65 สินค้า
+[dp/master] [Lumie] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-07: 60 สินค้า (117 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-08: 89 สินค้า (182 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-09: 110 สินค้า (314 สินค้า×สาขา)
+[dp/master] [Lumie] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 17 สินค้า
+[dp/master] [Lumie]    product_id 34532: รอรับจริง 11,700 · วิธีเดิม 0
+[dp/master] [Lumie]    product_id 34497: รอรับจริง 21,900 · วิธีเดิม 12,000
+[dp/master] [Lumie]    product_id 34717: รอรับจริง 0 · วิธีเดิม 1,000
+[dp/master] [Lumie]    product_id 34667: รอรับจริง 503 · วิธีเดิม 1,003
+[dp/master] [Lumie]    product_id 34900: รอรับจริง 0 · วิธีเดิม 60
+[dp/master] [Lumie]    product_id 34618: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34617: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34502: รอรับจริง 0 · วิธีเดิม 50
+[dp/master] [Lumie] PO ค้างรับ 76 สินค้า
+[dp/master] [Lumie] อ่านรายละเอียดสินค้า 175 รายการ
+[dp/master] [Lumie] ต้นทุนจาก PO ล่าสุด 172 สินค้า (จาก 887 บรรทัด)
+[dp/master] [Lumie] ได้ 159 สินค้า
+[dp/master] [LumieLab] เริ่มดึงจาก Odoo …
+[dp/master] [LumieLab] location 8 แห่ง (คลัง 5 · สาขา 3 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [LumieLab] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [LumieLab] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [LumieLab] PO ค้างรับ 0 สินค้า
+[dp/master] [LumieLab] ได้ 0 สินค้า
+[dp] ส่ง Master ขึ้น dp แล้ว 3,656 สินค้า (SLC 1,796 · Claire 275 · InterLab 1,426 · Lumie 159)
+[dp] ! SLC: มี 948 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Claire: มี 4 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! InterLab: มี 61 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Lumie: มี 22 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp/assets] [SLC] asset Running 5,522 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 145
+[dp/assets] [Claire] asset Running 95 รายการ
+[dp/assets] [AAS] asset Running 0 รายการ
+[dp/assets] [InterLab] asset Running 64 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 64
+[dp/assets] [Lumie] asset Running 265 รายการ
+[dp/assets] [LumieLab] asset Running 0 รายการ
+[dp] ส่งรายการเครื่อง (asset Running) ขึ้น dp แล้ว (SLC 5,522 · Claire 95 · AAS 0 · InterLab 64 · Lumie 265 · LumieLab 0)
+[dp] ส่ง lot ขึ้น dp แล้ว 12,821 ล็อต ({'SLC': 12821}) · โหมด {'SLC': 'delta'} · เขียน 1,112 แถว (ใหม่/แก้ 935 · ลบ 177)
+[dp] ส่งวันที่ PO ขึ้น dp แล้ว 164 รหัส (แก้ 164 แถว)
+[dp/open-pos] SLC 348 บรรทัด
+[dp/open-pos] Claire 17 บรรทัด
+[dp/open-pos] InterLab 247 บรรทัด
+[dp/open-pos] Lumie 81 บรรทัด
+[dp] ส่ง PO ค้างรับรายบรรทัดขึ้น dp แล้ว (SLC 348 · Claire 17 · InterLab 247 · Lumie 81)
+[dp/catalog] [SLC] แค็ตตาล็อก 3,808 รหัส
+[dp/catalog] [Claire] แค็ตตาล็อก 845 รหัส
+[dp/catalog] [AAS] แค็ตตาล็อก 0 รหัส
+[dp/catalog] [InterLab] แค็ตตาล็อก 2,908 รหัส
+[dp/catalog] [Lumie] แค็ตตาล็อก 183 รหัส
+[dp/catalog] [LumieLab] แค็ตตาล็อก 5 รหัส
+[dp] ส่งแค็ตตาล็อกสินค้าขึ้น dp แล้ว (SLC 3,800 · Claire 837 · InterLab 2,820 · Lumie 183 · LumieLab 5)
+[dp/mtd] [SLC] ยอดเบิก 2026-10 ถึงวันนี้ 771 สินค้า
+[dp/mtd] [Claire] ยอดเบิก 2026-10 ถึงวันนี้ 68 สินค้า
+[dp/mtd] [AAS] ยอดเบิก 2026-10 ถึงวันนี้ 0 สินค้า
+[dp/mtd] [InterLab] ยอดเบิก 2026-10 ถึงวันนี้ 213 สินค้า
+[dp/mtd] [Lumie] ยอดเบิก 2026-10 ถึงวันนี้ 129 สินค้า
+[dp/mtd] [LumieLab] ยอดเบิก 2026-10 ถึงวันนี้ 0 สินค้า
+[dp] ส่งยอดเบิก 2026-10 ถึง 2026-10-27 ขึ้น dp แล้ว (SLC 771 · Claire 68 · AAS 0 · InterLab 213 · Lumie 129 · LumieLab 0)
+[dp/probe] โมเดลที่ชื่อคล้าย JO: hr.job (Job Position), queue.job (Queue Job), bom.job.cost.line (Bom Job Cost Line), queue.jobs.to.cancelled (Cancel all selected jobs), queue.job.channel (Job Channels), queue.job.function (Job Functions), mrp.job.cost.line (MRP Job Cost Line), queue.jobs.to.done (Set all selected jobs to done)
+[dp/probe] [SLC] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 1% (6 เดือน) · ค้างส่งตอนนี้ 207 สินค้า
+[dp/probe] [Claire] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (6 เดือน) · ค้างส่งตอนนี้ 14 สินค้า
+[dp/probe] [AAS] ไม่มีข้อมูลเทียบ
+[dp/probe] [InterLab] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 28% (6 เดือน) · ค้างส่งตอนนี้ 205 สินค้า
+[dp/probe] [Lumie] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (3 เดือน) · ค้างส่งตอนนี้ 43 สินค้า
+[dp/probe] [LumieLab] ไม่มีข้อมูลเทียบ
+[dp] สำรวจข้อมูลล่วงหน้าเสร็จ → logs/forward_probe.json
+[dp/prices] ดึงราคาซื้อรายบรรทัด PO ย้อนหลัง 12 เดือน (ที่แก้หลัง 2026-10-26 06:30:46 UTC)…
+[dp/prices] ราคาซื้อ 311 บรรทัด (SLC 209 · Lumie 59 · InterLab 43) · ข้าม 25 (ไม่มีรหัส/บริษัทไม่ได้ map)
+[dp] ส่งราคาซื้อรายบรรทัด PO ขึ้น dp แล้ว (SLC 209 · Lumie 59 · InterLab 43) · เขียนจริง 127 บรรทัด
+[dp/images] [SLC] ต้องหารูป 4 SKU · รอบนี้ทำ 1 (ข้ามที่เคยหาไม่เจอใน 30 วัน 3)
+[dp/images] [SLC] ขาดรูป 4 · ได้จาก Odoo 1 · เขียนลง dp 1 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [Claire] ต้องหารูป 278 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 278)
+[dp/images] [Claire] ขาดรูป 278 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [InterLab] ต้องหารูป 1,357 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 1,357)
+[dp/images] [InterLab] ขาดรูป 1,357 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [Lumie] ต้องหารูป 6 SKU · รอบนี้ทำ 4 (ข้ามที่เคยหาไม่เจอใน 30 วัน 2)
+[dp/images] [Lumie] ขาดรูป 6 · ได้จาก Odoo 4 · เขียนลง dp 4 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp] รูปสินค้า: เขียนลง dp 5 แถว · SLC ขาด 4 ได้ 1 · Claire ขาด 278 ได้ 0 · AAS ขาด 0 ได้ 0 · InterLab ขาด 1,357 ได้ 0 · Lumie ขาด 6 ได้ 4 · LumieLab ขาด 0 ได้ 0
+[dp/vendor] ดึง PR/PO ย้อนหลัง 24 เดือน (6 บริษัท)…
+[dp/vendor] ได้ InterLab 1030 ใบ · Lumie 1135 ใบ · SLC 13308 ใบ · Claire 521 ใบ · LumieLab 5 ใบ · AAS 1 ใบ
+[dp] ส่งประวัติ PR/PO ขึ้น dp แล้ว (InterLab 1,030 · Lumie 1,135 · SLC 13,308 · Claire 521 · LumieLab 5 · AAS 1) · โหมด upsert · เขียนจริง 164 ใบ
+[dp] ===== จบ: ok =====
+[sync-dp] สถานะ: ok
+[sync-dp] จบ 09:33:09 · exit 0
+
+============================================================
+[sync-dp] เริ่ม 2026-10-28 09:16:32
+[app] เปิด browser …
+[session] ใช้ browser: msedge
+[session] login as uid=2768 Veerachai Suwatvanich
+[app] บริษัท: Aesthetic Answer Co., Ltd. (id 1), Claire Aesthetic Co.,Ltd. (id 2), Aesthetic Solution Co.,Ltd. (id 3), SLC Inter Lab Co.,Ltd. (id 4), Lumie House Co., Ltd. (id 9), Lumie Lab Co.,Ltd. (id 15)
+[app] อีเมล: reply-to vee.vs@slc-group.com | สรุปถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com', 'jum.ps@slc-group.com'] | ถามถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com']
+[prq] ไม่เปิดใบขอซื้อจากคิว dp ให้เอง (โหมด sync-dp หรือ config.yaml → pr_queue.auto_create: false) — ใช้ปุ่ม 🛒 เปิดใบ เอง
+[dp] ===== เริ่มส่งขึ้น dp (Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม) =====
+[dp/master] [SLC] เริ่มดึงจาก Odoo …
+[dp/master] [SLC] location 122 แห่ง (คลัง 18 · สาขา 87 · รพ. 15 · ห้องยา 1 · ไม่นับ/รอคืน Supplier 1)
+[dp/master] [SLC] SOH (Available = On hand − จอง) 1,437 สินค้า · มีของถูกจอง 259 สินค้า
+[dp/master] [SLC] การใช้ 2025-10: 831 สินค้า (6,024 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-11: 791 สินค้า (5,640 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-12: 812 สินค้า (5,702 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-01: 814 สินค้า (5,594 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-02: 787 สินค้า (5,517 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-03: 804 สินค้า (5,635 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-04: 790 สินค้า (5,342 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-05: 833 สินค้า (5,546 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-06: 837 สินค้า (5,908 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-07: 792 สินค้า (5,828 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-08: 791 สินค้า (5,662 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-09: 770 สินค้า (5,484 สินค้า×สาขา)
+[dp/master] [SLC] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 276 สินค้า
+[dp/master] [SLC]    product_id 30851: รอรับจริง 323,400 · วิธีเดิม 1,320,000
+[dp/master] [SLC]    product_id 19112: รอรับจริง 0 · วิธีเดิม 375,000
+[dp/master] [SLC]    product_id 16298: รอรับจริง 48,413 · วิธีเดิม 249,040
+[dp/master] [SLC]    product_id 18912: รอรับจริง 180,720 · วิธีเดิม 281,120
+[dp/master] [SLC]    product_id 18821: รอรับจริง 77,300 · วิธีเดิม 100
+[dp/master] [SLC]    product_id 21046: รอรับจริง 14,400 · วิธีเดิม 53,290
+[dp/master] [SLC]    product_id 21044: รอรับจริง 26,996 · วิธีเดิม 59,333
+[dp/master] [SLC]    product_id 20754: รอรับจริง 32,000 · วิธีเดิม 62,000
+[dp/master] [SLC] PO ค้างรับ 473 สินค้า
+[dp/master] [SLC] อ่านรายละเอียดสินค้า 1,798 รายการ
+[dp/master] [SLC] ต้นทุนจาก PO ล่าสุด 1,477 สินค้า (จาก 26,680 บรรทัด)
+[dp/master] [SLC] ได้ 1,798 สินค้า
+[dp/master] [Claire] เริ่มดึงจาก Odoo …
+[dp/master] [Claire] location 58 แห่ง (คลัง 21 · สาขา 32 · รพ. 5 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Claire] SOH (Available = On hand − จอง) 169 สินค้า · มีของถูกจอง 21 สินค้า
+[dp/master] [Claire] การใช้ 2025-10: 108 สินค้า (646 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-11: 94 สินค้า (576 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-12: 114 สินค้า (596 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-01: 106 สินค้า (548 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-02: 117 สินค้า (649 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-03: 105 สินค้า (631 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-04: 83 สินค้า (551 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-05: 86 สินค้า (480 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-06: 81 สินค้า (475 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-07: 87 สินค้า (459 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-08: 77 สินค้า (410 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-09: 91 สินค้า (435 สินค้า×สาขา)
+[dp/master] [Claire] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 15 สินค้า
+[dp/master] [Claire]    product_id 24733: รอรับจริง 15 · วิธีเดิม 39
+[dp/master] [Claire]    product_id 31342: รอรับจริง 0 · วิธีเดิม 10
+[dp/master] [Claire]    product_id 25050: รอรับจริง 1 · วิธีเดิม 6
+[dp/master] [Claire]    product_id 24684: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 24681: รอรับจริง 6 · วิธีเดิม 11
+[dp/master] [Claire]    product_id 24677: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 26191: รอรับจริง 28 · วิธีเดิม 31
+[dp/master] [Claire]    product_id 24669: รอรับจริง 0 · วิธีเดิม 3
+[dp/master] [Claire] PO ค้างรับ 71 สินค้า
+[dp/master] [Claire] อ่านรายละเอียดสินค้า 276 รายการ
+[dp/master] [Claire] ต้นทุนจาก PO ล่าสุด 186 สินค้า (จาก 1,164 บรรทัด)
+[dp/master] [Claire] ได้ 275 สินค้า
+[dp/master] [AAS] เริ่มดึงจาก Odoo …
+[dp/master] [AAS] location 2 แห่ง (คลัง 0 · สาขา 2 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [AAS] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [AAS] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [AAS] PO ค้างรับ 0 สินค้า
+[dp/master] [AAS] ได้ 0 สินค้า
+[dp/master] [InterLab] เริ่มดึงจาก Odoo …
+[dp/master] [InterLab] location 210 แห่ง (คลัง 1 · สาขา 209 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [InterLab] SOH (Available = On hand − จอง) 1,203 สินค้า · มีของถูกจอง 271 สินค้า
+[dp/master] [InterLab] การใช้ 2025-10: 122 สินค้า (150 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-11: 159 สินค้า (179 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-12: 130 สินค้า (307 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-01: 93 สินค้า (155 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-02: 139 สินค้า (196 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-03: 147 สินค้า (195 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-04: 102 สินค้า (386 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-05: 138 สินค้า (205 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-06: 119 สินค้า (176 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-07: 103 สินค้า (170 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-08: 159 สินค้า (203 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-09: 134 สินค้า (188 สินค้า×สาขา)
+[dp/master] [InterLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 29 สินค้า
+[dp/master] [InterLab]    product_id 29279: รอรับจริง 3,000,000 · วิธีเดิม 3,600,000
+[dp/master] [InterLab]    product_id 29280: รอรับจริง 2,000,000 · วิธีเดิม 2,400,000
+[dp/master] [InterLab]    product_id 27566: รอรับจริง 0 · วิธีเดิม 25,000
+[dp/master] [InterLab]    product_id 27520: รอรับจริง 0 · วิธีเดิม 10,000
+[dp/master] [InterLab]    product_id 28209: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27942: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27725: รอรับจริง 0 · วิธีเดิม 5,000
+[dp/master] [InterLab]    product_id 27630: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab] PO ค้างรับ 210 สินค้า
+[dp/master] [InterLab] อ่านรายละเอียดสินค้า 1,426 รายการ
+[dp/master] [InterLab] ต้นทุนจาก PO ล่าสุด 709 สินค้า (จาก 2,233 บรรทัด)
+[dp/master] [InterLab] ได้ 1,426 สินค้า
+[dp/master] [Lumie] เริ่มดึงจาก Odoo …
+[dp/master] [Lumie] location 21 แห่ง (คลัง 13 · สาขา 8 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Lumie] SOH (Available = On hand − จอง) 152 สินค้า · มีของถูกจอง 67 สินค้า
+[dp/master] [Lumie] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-07: 60 สินค้า (117 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-08: 89 สินค้า (182 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-09: 110 สินค้า (314 สินค้า×สาขา)
+[dp/master] [Lumie] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 17 สินค้า
+[dp/master] [Lumie]    product_id 34532: รอรับจริง 11,700 · วิธีเดิม 0
+[dp/master] [Lumie]    product_id 34497: รอรับจริง 9,900 · วิธีเดิม 99
+[dp/master] [Lumie]    product_id 34717: รอรับจริง 0 · วิธีเดิม 1,000
+[dp/master] [Lumie]    product_id 34667: รอรับจริง 503 · วิธีเดิม 1,003
+[dp/master] [Lumie]    product_id 34900: รอรับจริง 0 · วิธีเดิม 60
+[dp/master] [Lumie]    product_id 34618: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34617: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34502: รอรับจริง 0 · วิธีเดิม 50
+[dp/master] [Lumie] PO ค้างรับ 71 สินค้า
+[dp/master] [Lumie] อ่านรายละเอียดสินค้า 175 รายการ
+[dp/master] [Lumie] ต้นทุนจาก PO ล่าสุด 172 สินค้า (จาก 902 บรรทัด)
+[dp/master] [Lumie] ได้ 159 สินค้า
+[dp/master] [LumieLab] เริ่มดึงจาก Odoo …
+[dp/master] [LumieLab] location 8 แห่ง (คลัง 5 · สาขา 3 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [LumieLab] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [LumieLab] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [LumieLab] PO ค้างรับ 0 สินค้า
+[dp/master] [LumieLab] ได้ 0 สินค้า
+[dp] ส่ง Master ขึ้น dp แล้ว 3,658 สินค้า (SLC 1,798 · Claire 275 · InterLab 1,426 · Lumie 159)
+[dp] ! SLC: มี 946 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Claire: มี 4 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! InterLab: มี 62 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Lumie: มี 22 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp/assets] [SLC] asset Running 5,522 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 145
+[dp/assets] [Claire] asset Running 95 รายการ
+[dp/assets] [AAS] asset Running 0 รายการ
+[dp/assets] [InterLab] asset Running 64 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 64
+[dp/assets] [Lumie] asset Running 265 รายการ
+[dp/assets] [LumieLab] asset Running 0 รายการ
+[dp] ส่งรายการเครื่อง (asset Running) ขึ้น dp แล้ว (SLC 5,522 · Claire 95 · AAS 0 · InterLab 64 · Lumie 265 · LumieLab 0)
+[dp] ส่ง lot ขึ้น dp แล้ว 12,871 ล็อต ({'SLC': 12871}) · โหมด {'SLC': 'delta'} · เขียน 671 แถว (ใหม่/แก้ 585 · ลบ 86)
+[dp] ส่งวันที่ PO ขึ้น dp แล้ว 157 รหัส (แก้ 157 แถว)
+[dp/open-pos] SLC 335 บรรทัด
+[dp/open-pos] Claire 17 บรรทัด
+[dp/open-pos] InterLab 223 บรรทัด
+[dp/open-pos] Lumie 76 บรรทัด
+[dp] ส่ง PO ค้างรับรายบรรทัดขึ้น dp แล้ว (SLC 335 · Claire 17 · InterLab 223 · Lumie 76)
+[dp/catalog] [SLC] แค็ตตาล็อก 3,808 รหัส
+[dp/catalog] [Claire] แค็ตตาล็อก 845 รหัส
+[dp/catalog] [AAS] แค็ตตาล็อก 0 รหัส
+[dp/catalog] [InterLab] แค็ตตาล็อก 2,908 รหัส
+[dp/catalog] [Lumie] แค็ตตาล็อก 183 รหัส
+[dp/catalog] [LumieLab] แค็ตตาล็อก 5 รหัส
+[dp] ส่งแค็ตตาล็อกสินค้าขึ้น dp แล้ว (SLC 3,800 · Claire 837 · InterLab 2,820 · Lumie 183 · LumieLab 5)
+[dp/mtd] [SLC] ยอดเบิก 2026-10 ถึงวันนี้ 775 สินค้า
+[dp/mtd] [Claire] ยอดเบิก 2026-10 ถึงวันนี้ 68 สินค้า
+[dp/mtd] [AAS] ยอดเบิก 2026-10 ถึงวันนี้ 0 สินค้า
+[dp/mtd] [InterLab] ยอดเบิก 2026-10 ถึงวันนี้ 213 สินค้า
+[dp/mtd] [Lumie] ยอดเบิก 2026-10 ถึงวันนี้ 131 สินค้า
+[dp/mtd] [LumieLab] ยอดเบิก 2026-10 ถึงวันนี้ 0 สินค้า
+[dp] ส่งยอดเบิก 2026-10 ถึง 2026-10-28 ขึ้น dp แล้ว (SLC 775 · Claire 68 · AAS 0 · InterLab 213 · Lumie 131 · LumieLab 0)
+[dp/probe] โมเดลที่ชื่อคล้าย JO: hr.job (Job Position), queue.job (Queue Job), bom.job.cost.line (Bom Job Cost Line), queue.jobs.to.cancelled (Cancel all selected jobs), queue.job.channel (Job Channels), queue.job.function (Job Functions), mrp.job.cost.line (MRP Job Cost Line), queue.jobs.to.done (Set all selected jobs to done)
+[dp/probe] [SLC] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 1% (6 เดือน) · ค้างส่งตอนนี้ 176 สินค้า
+[dp/probe] [Claire] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (6 เดือน) · ค้างส่งตอนนี้ 14 สินค้า
+[dp/probe] [AAS] ไม่มีข้อมูลเทียบ
+[dp/probe] [InterLab] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 28% (6 เดือน) · ค้างส่งตอนนี้ 205 สินค้า
+[dp/probe] [Lumie] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (3 เดือน) · ค้างส่งตอนนี้ 47 สินค้า
+[dp/probe] [LumieLab] ไม่มีข้อมูลเทียบ
+[dp] สำรวจข้อมูลล่วงหน้าเสร็จ → logs/forward_probe.json
+[dp/prices] ดึงราคาซื้อรายบรรทัด PO ย้อนหลัง 12 เดือน (ที่แก้หลัง 2026-10-27 01:47:51 UTC)…
+[dp/prices] ราคาซื้อ 373 บรรทัด (SLC 199 · InterLab 62 · Lumie 103 · Claire 9) · ข้าม 41 (ไม่มีรหัส/บริษัทไม่ได้ map)
+[dp] ส่งราคาซื้อรายบรรทัด PO ขึ้น dp แล้ว (SLC 199 · InterLab 62 · Lumie 103 · Claire 9) · เขียนจริง 53 บรรทัด
+[dp/images] [SLC] ต้องหารูป 3 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 3)
+[dp/images] [SLC] ขาดรูป 3 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [Claire] ต้องหารูป 278 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 278)
+[dp/images] [Claire] ขาดรูป 278 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [InterLab] ต้องหารูป 1,358 SKU · รอบนี้ทำ 1 (ข้ามที่เคยหาไม่เจอใน 30 วัน 1,357)
+[dp/images] [InterLab] ขาดรูป 1,358 · ได้จาก Odoo 1 · เขียนลง dp 1 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [Lumie] ต้องหารูป 2 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 2)
+[dp/images] [Lumie] ขาดรูป 2 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp] รูปสินค้า: เขียนลง dp 1 แถว · SLC ขาด 3 ได้ 0 · Claire ขาด 278 ได้ 0 · AAS ขาด 0 ได้ 0 · InterLab ขาด 1,358 ได้ 1 · Lumie ขาด 2 ได้ 0 · LumieLab ขาด 0 ได้ 0
+[dp/vendor] ดึง PR/PO ย้อนหลัง 24 เดือน (6 บริษัท)…
+[dp/vendor] ได้ InterLab 1035 ใบ · SLC 13287 ใบ · Lumie 1151 ใบ · Claire 521 ใบ · LumieLab 5 ใบ · AAS 1 ใบ
+[dp] ส่งประวัติ PR/PO ขึ้น dp แล้ว (InterLab 1,035 · SLC 13,287 · Lumie 1,151 · Claire 521 · LumieLab 5 · AAS 1) · โหมด replace · เขียนจริง 16,000 ใบ
+[dp] ===== จบ: ok =====
+[sync-dp] สถานะ: ok
+[sync-dp] จบ 09:20:22 · exit 0
+
+============================================================
+[sync-dp] เริ่ม 2026-10-29 09:59:13
+[sync-dp] วันนี้ส่งขึ้น dp ไปแล้ว — ไม่ต้องเปิด Odoo เลย
+
+============================================================
+[sync-dp] เริ่ม 2026-10-31 10:59:12
+[app] เปิด browser …
+[session] ใช้ browser: msedge
+[session] login as uid=2768 Veerachai Suwatvanich
+[app] บริษัท: Aesthetic Answer Co., Ltd. (id 1), Claire Aesthetic Co.,Ltd. (id 2), Aesthetic Solution Co.,Ltd. (id 3), SLC Inter Lab Co.,Ltd. (id 4), Lumie House Co., Ltd. (id 9), Lumie Lab Co.,Ltd. (id 15)
+[app] อีเมล: reply-to vee.vs@slc-group.com | สรุปถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com', 'jum.ps@slc-group.com'] | ถามถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com']
+[prq] ไม่เปิดใบขอซื้อจากคิว dp ให้เอง (โหมด sync-dp หรือ config.yaml → pr_queue.auto_create: false) — ใช้ปุ่ม 🛒 เปิดใบ เอง
+[dp] ===== เริ่มส่งขึ้น dp (Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม) =====
+[dp] เว็บ dp ยังไม่เปิด — เปิดให้เอง: C:\Users\user\Desktop\SLC\vee_Backup\Project\Demand_Planning_Dashbaord\Demand_Planning\demand-planning-dashboard\dp\Start-Dashboard.bat
+[dp] เว็บ dp พร้อมแล้ว (4 วินาที)
+[dp/master] [SLC] เริ่มดึงจาก Odoo …
+[dp/master] [SLC] location 122 แห่ง (คลัง 18 · สาขา 87 · รพ. 15 · ห้องยา 1 · ไม่นับ/รอคืน Supplier 1)
+[dp/master] [SLC] SOH (Available = On hand − จอง) 1,438 สินค้า · มีของถูกจอง 250 สินค้า
+[dp/master] [SLC] การใช้ 2025-10: 831 สินค้า (6,024 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-11: 791 สินค้า (5,640 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-12: 812 สินค้า (5,702 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-01: 814 สินค้า (5,594 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-02: 787 สินค้า (5,517 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-03: 804 สินค้า (5,635 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-04: 790 สินค้า (5,342 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-05: 833 สินค้า (5,546 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-06: 837 สินค้า (5,908 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-07: 792 สินค้า (5,828 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-08: 791 สินค้า (5,662 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-09: 770 สินค้า (5,484 สินค้า×สาขา)
+[dp/master] [SLC] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 277 สินค้า
+[dp/master] [SLC]    product_id 30851: รอรับจริง 323,400 · วิธีเดิม 1,320,000
+[dp/master] [SLC]    product_id 19112: รอรับจริง 0 · วิธีเดิม 375,000
+[dp/master] [SLC]    product_id 16298: รอรับจริง 48,430 · วิธีเดิม 249,057
+[dp/master] [SLC]    product_id 18912: รอรับจริง 261,040 · วิธีเดิม 361,440
+[dp/master] [SLC]    product_id 18821: รอรับจริง 77,300 · วิธีเดิม 100
+[dp/master] [SLC]    product_id 21046: รอรับจริง 196,800 · วิธีเดิม 235,690
+[dp/master] [SLC]    product_id 21044: รอรับจริง 214,196 · วิธีเดิม 246,533
+[dp/master] [SLC]    product_id 20754: รอรับจริง 32,000 · วิธีเดิม 62,000
+[dp/master] [SLC] PO ค้างรับ 470 สินค้า
+[dp/master] [SLC] อ่านรายละเอียดสินค้า 1,799 รายการ
+[dp/master] [SLC] ต้นทุนจาก PO ล่าสุด 1,478 สินค้า (จาก 26,779 บรรทัด)
+[dp/master] [SLC] ได้ 1,799 สินค้า
+[dp/master] [Claire] เริ่มดึงจาก Odoo …
+[dp/master] [Claire] location 58 แห่ง (คลัง 21 · สาขา 32 · รพ. 5 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Claire] SOH (Available = On hand − จอง) 169 สินค้า · มีของถูกจอง 7 สินค้า
+[dp/master] [Claire] การใช้ 2025-10: 108 สินค้า (646 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-11: 94 สินค้า (576 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-12: 114 สินค้า (596 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-01: 106 สินค้า (548 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-02: 117 สินค้า (649 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-03: 105 สินค้า (631 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-04: 83 สินค้า (551 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-05: 86 สินค้า (480 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-06: 81 สินค้า (475 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-07: 87 สินค้า (459 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-08: 77 สินค้า (410 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-09: 91 สินค้า (435 สินค้า×สาขา)
+[dp/master] [Claire] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 15 สินค้า
+[dp/master] [Claire]    product_id 24733: รอรับจริง 15 · วิธีเดิม 39
+[dp/master] [Claire]    product_id 31342: รอรับจริง 0 · วิธีเดิม 10
+[dp/master] [Claire]    product_id 25050: รอรับจริง 1 · วิธีเดิม 6
+[dp/master] [Claire]    product_id 24684: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 24681: รอรับจริง 6 · วิธีเดิม 11
+[dp/master] [Claire]    product_id 24677: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 26191: รอรับจริง 29 · วิธีเดิม 32
+[dp/master] [Claire]    product_id 24669: รอรับจริง 0 · วิธีเดิม 3
+[dp/master] [Claire] PO ค้างรับ 71 สินค้า
+[dp/master] [Claire] อ่านรายละเอียดสินค้า 277 รายการ
+[dp/master] [Claire] ต้นทุนจาก PO ล่าสุด 187 สินค้า (จาก 1,179 บรรทัด)
+[dp/master] [Claire] ได้ 276 สินค้า
+[dp/master] [AAS] เริ่มดึงจาก Odoo …
+[dp/master] [AAS] location 2 แห่ง (คลัง 0 · สาขา 2 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [AAS] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [AAS] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [AAS] PO ค้างรับ 0 สินค้า
+[dp/master] [AAS] ได้ 0 สินค้า
+[dp/master] [InterLab] เริ่มดึงจาก Odoo …
+[dp/master] [InterLab] location 210 แห่ง (คลัง 1 · สาขา 209 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [InterLab] SOH (Available = On hand − จอง) 1,234 สินค้า · มีของถูกจอง 249 สินค้า
+[dp/master] [InterLab] การใช้ 2025-10: 122 สินค้า (150 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-11: 159 สินค้า (179 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-12: 130 สินค้า (307 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-01: 93 สินค้า (155 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-02: 139 สินค้า (196 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-03: 147 สินค้า (195 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-04: 102 สินค้า (386 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-05: 138 สินค้า (205 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-06: 119 สินค้า (176 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-07: 103 สินค้า (170 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-08: 159 สินค้า (203 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-09: 134 สินค้า (188 สินค้า×สาขา)
+[dp/master] [InterLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 29 สินค้า
+[dp/master] [InterLab]    product_id 29279: รอรับจริง 3,000,000 · วิธีเดิม 3,600,000
+[dp/master] [InterLab]    product_id 29280: รอรับจริง 2,000,000 · วิธีเดิม 2,400,000
+[dp/master] [InterLab]    product_id 27566: รอรับจริง 0 · วิธีเดิม 25,000
+[dp/master] [InterLab]    product_id 27520: รอรับจริง 0 · วิธีเดิม 10,000
+[dp/master] [InterLab]    product_id 28209: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27942: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27725: รอรับจริง 0 · วิธีเดิม 5,000
+[dp/master] [InterLab]    product_id 27630: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab] PO ค้างรับ 179 สินค้า
+[dp/master] [InterLab] อ่านรายละเอียดสินค้า 1,425 รายการ
+[dp/master] [InterLab] ต้นทุนจาก PO ล่าสุด 709 สินค้า (จาก 2,237 บรรทัด)
+[dp/master] [InterLab] ได้ 1,425 สินค้า
+[dp/master] [Lumie] เริ่มดึงจาก Odoo …
+[dp/master] [Lumie] location 21 แห่ง (คลัง 13 · สาขา 8 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Lumie] SOH (Available = On hand − จอง) 154 สินค้า · มีของถูกจอง 42 สินค้า
+[dp/master] [Lumie] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-07: 60 สินค้า (117 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-08: 89 สินค้า (182 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-09: 110 สินค้า (314 สินค้า×สาขา)
+[dp/master] [Lumie] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 17 สินค้า
+[dp/master] [Lumie]    product_id 34532: รอรับจริง 11,700 · วิธีเดิม 0
+[dp/master] [Lumie]    product_id 34497: รอรับจริง 31,900 · วิธีเดิม 22,099
+[dp/master] [Lumie]    product_id 34717: รอรับจริง 0 · วิธีเดิม 1,000
+[dp/master] [Lumie]    product_id 34667: รอรับจริง 303 · วิธีเดิม 803
+[dp/master] [Lumie]    product_id 34900: รอรับจริง 0 · วิธีเดิม 60
+[dp/master] [Lumie]    product_id 34618: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34617: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34502: รอรับจริง 0 · วิธีเดิม 50
+[dp/master] [Lumie] PO ค้างรับ 76 สินค้า
+[dp/master] [Lumie] อ่านรายละเอียดสินค้า 177 รายการ
+[dp/master] [Lumie] ต้นทุนจาก PO ล่าสุด 174 สินค้า (จาก 942 บรรทัด)
+[dp/master] [Lumie] ได้ 162 สินค้า
+[dp/master] [LumieLab] เริ่มดึงจาก Odoo …
+[dp/master] [LumieLab] location 8 แห่ง (คลัง 5 · สาขา 3 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [LumieLab] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [LumieLab] การใช้ 2025-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [LumieLab] PO ค้างรับ 4 สินค้า
+[dp/master] [LumieLab] อ่านรายละเอียดสินค้า 4 รายการ
+[dp/master] [LumieLab] ต้นทุนจาก PO ล่าสุด 4 สินค้า (จาก 4 บรรทัด)
+[dp/master] [LumieLab] ได้ 4 สินค้า
+[dp] ส่ง Master ขึ้น dp แล้ว 3,666 สินค้า (SLC 1,799 · Claire 276 · InterLab 1,425 · Lumie 162 · LumieLab 4)
+[dp] ! SLC: มี 948 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Claire: มี 4 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! InterLab: มี 64 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Lumie: มี 20 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp/assets] [SLC] asset Running 5,505 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 145
+[dp/assets] [Claire] asset Running 95 รายการ
+[dp/assets] [AAS] asset Running 0 รายการ
+[dp/assets] [InterLab] asset Running 64 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 64
+[dp/assets] [Lumie] asset Running 277 รายการ
+[dp/assets] [LumieLab] asset Running 0 รายการ
+[dp] ส่งรายการเครื่อง (asset Running) ขึ้น dp แล้ว (SLC 5,505 · Claire 95 · AAS 0 · InterLab 64 · Lumie 277 · LumieLab 0)
+[dp] ส่ง lot ขึ้น dp แล้ว 12,685 ล็อต ({'SLC': 12685}) · โหมด {'SLC': 'delta'} · เขียน 1,941 แถว (ใหม่/แก้ 1,386 · ลบ 555)
+[dp] ส่งวันที่ PO ขึ้น dp แล้ว 146 รหัส (แก้ 146 แถว)
+[dp/open-pos] SLC 343 บรรทัด
+[dp/open-pos] Claire 18 บรรทัด
+[dp/open-pos] InterLab 188 บรรทัด
+[dp/open-pos] Lumie 86 บรรทัด
+[dp/open-pos] LumieLab 4 บรรทัด
+[dp] ส่ง PO ค้างรับรายบรรทัดขึ้น dp แล้ว (SLC 343 · Claire 18 · InterLab 188 · Lumie 86 · LumieLab 4)
+[dp/catalog] [SLC] แค็ตตาล็อก 3,810 รหัส
+[dp/catalog] [Claire] แค็ตตาล็อก 845 รหัส
+[dp/catalog] [AAS] แค็ตตาล็อก 0 รหัส
+[dp/catalog] [InterLab] แค็ตตาล็อก 2,955 รหัส
+[dp/catalog] [Lumie] แค็ตตาล็อก 184 รหัส
+[dp/catalog] [LumieLab] แค็ตตาล็อก 5 รหัส
+[dp] ส่งแค็ตตาล็อกสินค้าขึ้น dp แล้ว (SLC 3,802 · Claire 837 · InterLab 2,867 · Lumie 184 · LumieLab 5)
+[dp/mtd] [SLC] ยอดเบิก 2026-10 ถึงวันนี้ 801 สินค้า
+[dp/mtd] [Claire] ยอดเบิก 2026-10 ถึงวันนี้ 71 สินค้า
+[dp/mtd] [AAS] ยอดเบิก 2026-10 ถึงวันนี้ 0 สินค้า
+[dp/mtd] [InterLab] ยอดเบิก 2026-10 ถึงวันนี้ 238 สินค้า
+[dp/mtd] [Lumie] ยอดเบิก 2026-10 ถึงวันนี้ 135 สินค้า
+[dp/mtd] [LumieLab] ยอดเบิก 2026-10 ถึงวันนี้ 0 สินค้า
+[dp] ส่งยอดเบิก 2026-10 ถึง 2026-10-31 ขึ้น dp แล้ว (SLC 801 · Claire 71 · AAS 0 · InterLab 238 · Lumie 135 · LumieLab 0)
+[dp/probe] โมเดลที่ชื่อคล้าย JO: hr.job (Job Position), queue.job (Queue Job), bom.job.cost.line (Bom Job Cost Line), queue.jobs.to.cancelled (Cancel all selected jobs), queue.job.channel (Job Channels), queue.job.function (Job Functions), mrp.job.cost.line (MRP Job Cost Line), queue.jobs.to.done (Set all selected jobs to done)
+[dp/probe] [SLC] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 1% (6 เดือน) · ค้างส่งตอนนี้ 191 สินค้า
+[dp/probe] [Claire] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (6 เดือน) · ค้างส่งตอนนี้ 10 สินค้า
+[dp/probe] [AAS] ไม่มีข้อมูลเทียบ
+[dp/probe] [InterLab] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 28% (6 เดือน) · ค้างส่งตอนนี้ 204 สินค้า
+[dp/probe] [Lumie] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (3 เดือน) · ค้างส่งตอนนี้ 39 สินค้า
+[dp/probe] [LumieLab] ไม่มีข้อมูลเทียบ
+[dp] สำรวจข้อมูลล่วงหน้าเสร็จ → logs/forward_probe.json
+[dp/prices] ดึงราคาซื้อรายบรรทัด PO ย้อนหลัง 12 เดือน (ที่แก้หลัง 2026-10-30 01:35:20 UTC)…
+[dp/prices] ราคาซื้อ 257 บรรทัด (SLC 163 · InterLab 45 · Lumie 41 · LumieLab 4 · Claire 4) · ข้าม 38 (ไม่มีรหัส/บริษัทไม่ได้ map)
+[dp] ส่งราคาซื้อรายบรรทัด PO ขึ้น dp แล้ว (SLC 163 · InterLab 45 · Lumie 41 · LumieLab 4 · Claire 4) · เขียนจริง 23 บรรทัด
+[dp/images] [SLC] ต้องหารูป 4 SKU · รอบนี้ทำ 2 (ข้ามที่เคยหาไม่เจอใน 30 วัน 2)
+[dp/images] [SLC] ขาดรูป 4 · ได้จาก Odoo 1 · เขียนลง dp 1 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 1
+[dp/images] [Claire] ต้องหารูป 278 SKU · รอบนี้ทำ 150 (ข้ามที่เคยหาไม่เจอใน 30 วัน 128)
+[dp/images] [Claire] ดึงแล้ว 25/150 · ได้รูป 25
+[dp/images] [Claire] ดึงแล้ว 50/150 · ได้รูป 50
+[dp/images] [Claire] ดึงแล้ว 75/150 · ได้รูป 75
+[dp/images] [Claire] ดึงแล้ว 100/150 · ได้รูป 100
+[dp/images] [Claire] ดึงแล้ว 125/150 · ได้รูป 125
+[dp/images] [Claire] ดึงแล้ว 150/150 · ได้รูป 150
+[dp/images] [Claire] ขาดรูป 278 · ได้จาก Odoo 150 · เขียนลง dp 150 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [InterLab] ต้องหารูป 1,357 SKU · รอบนี้ทำ 150 (ข้ามที่เคยหาไม่เจอใน 30 วัน 1,207)
+[dp/images] [InterLab] ดึงแล้ว 25/150 · ได้รูป 25
+[dp/images] [InterLab] ดึงแล้ว 50/150 · ได้รูป 50
+[dp/images] [InterLab] ดึงแล้ว 75/150 · ได้รูป 75
+[dp/images] [InterLab] ดึงแล้ว 100/150 · ได้รูป 100
+[dp/images] [InterLab] ดึงแล้ว 125/150 · ได้รูป 125
+[dp/images] [InterLab] ดึงแล้ว 150/150 · ได้รูป 150
+[dp/images] [InterLab] ขาดรูป 1,357 · ได้จาก Odoo 150 · เขียนลง dp 150 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [Lumie] ต้องหารูป 3 SKU · รอบนี้ทำ 3 (ข้ามที่เคยหาไม่เจอใน 30 วัน 0)
+[dp/images] [Lumie] ขาดรูป 3 · ได้จาก Odoo 1 · เขียนลง dp 1 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 2
+[dp/images] [LumieLab] ต้องหารูป 4 SKU · รอบนี้ทำ 4 (ข้ามที่เคยหาไม่เจอใน 30 วัน 0)
+[dp/images] [LumieLab] ขาดรูป 4 · ได้จาก Odoo 4 · เขียนลง dp 4 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp] รูปสินค้า: เขียนลง dp 306 แถว · SLC ขาด 4 ได้ 1 · Claire ขาด 278 ได้ 150 · AAS ขาด 0 ได้ 0 · InterLab ขาด 1,357 ได้ 150 · Lumie ขาด 3 ได้ 1 · LumieLab ขาด 4 ได้ 4
+[dp/vendor] ดึง PR/PO ย้อนหลัง 24 เดือน (6 บริษัท)…
+[dp/vendor] ได้ InterLab 1044 ใบ · Lumie 1191 ใบ · SLC 13241 ใบ · Claire 518 ใบ · LumieLab 5 ใบ · AAS 1 ใบ
+[dp] ส่งประวัติ PR/PO ขึ้น dp แล้ว (InterLab 1,044 · Lumie 1,191 · SLC 13,241 · Claire 518 · LumieLab 5 · AAS 1) · โหมด upsert · เขียนจริง 115 ใบ
+[dp] ===== จบ: ok =====
+[sync-dp] สถานะ: ok
+[sync-dp] จบ 11:03:55 · exit 0
+
+============================================================
+[sync-dp] เริ่ม 2026-11-01 11:26:02
+[app] เปิด browser …
+[session] ใช้ browser: msedge
+[session] login as uid=2768 Veerachai Suwatvanich
+[app] บริษัท: Aesthetic Answer Co., Ltd. (id 1), Claire Aesthetic Co.,Ltd. (id 2), Aesthetic Solution Co.,Ltd. (id 3), SLC Inter Lab Co.,Ltd. (id 4), Lumie House Co., Ltd. (id 9), Lumie Lab Co.,Ltd. (id 15)
+[app] อีเมล: reply-to vee.vs@slc-group.com | สรุปถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com', 'jum.ps@slc-group.com'] | ถามถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com']
+[prq] ไม่เปิดใบขอซื้อจากคิว dp ให้เอง (โหมด sync-dp หรือ config.yaml → pr_queue.auto_create: false) — ใช้ปุ่ม 🛒 เปิดใบ เอง
+[dp] ===== เริ่มส่งขึ้น dp (Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม) =====
+[dp] เว็บ dp ยังไม่เปิด — เปิดให้เอง: C:\Users\user\Desktop\SLC\vee_Backup\Project\Demand_Planning_Dashbaord\Demand_Planning\demand-planning-dashboard\dp\Start-Dashboard.bat
+[dp] เว็บ dp พร้อมแล้ว (4 วินาที)
+[dp/master] [SLC] เริ่มดึงจาก Odoo …
+[dp/master] [SLC] location 122 แห่ง (คลัง 18 · สาขา 87 · รพ. 15 · ห้องยา 1 · ไม่นับ/รอคืน Supplier 1)
+[dp/master] [SLC] SOH (Available = On hand − จอง) 1,441 สินค้า · มีของถูกจอง 257 สินค้า
+[dp/master] [SLC] การใช้ 2025-11: 791 สินค้า (5,640 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-12: 812 สินค้า (5,702 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-01: 814 สินค้า (5,594 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-02: 787 สินค้า (5,517 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-03: 804 สินค้า (5,635 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-04: 790 สินค้า (5,342 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-05: 833 สินค้า (5,546 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-06: 837 สินค้า (5,908 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-07: 792 สินค้า (5,828 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-08: 791 สินค้า (5,662 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-09: 770 สินค้า (5,484 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-10: 806 สินค้า (5,545 สินค้า×สาขา)
+[dp/master] [SLC] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 277 สินค้า
+[dp/master] [SLC]    product_id 30851: รอรับจริง 323,400 · วิธีเดิม 1,320,000
+[dp/master] [SLC]    product_id 19112: รอรับจริง 0 · วิธีเดิม 375,000
+[dp/master] [SLC]    product_id 16298: รอรับจริง 48,430 · วิธีเดิม 249,057
+[dp/master] [SLC]    product_id 18912: รอรับจริง 261,040 · วิธีเดิม 361,440
+[dp/master] [SLC]    product_id 18821: รอรับจริง 77,300 · วิธีเดิม 100
+[dp/master] [SLC]    product_id 21046: รอรับจริง 196,800 · วิธีเดิม 235,690
+[dp/master] [SLC]    product_id 21044: รอรับจริง 214,196 · วิธีเดิม 246,533
+[dp/master] [SLC]    product_id 20754: รอรับจริง 32,000 · วิธีเดิม 62,000
+[dp/master] [SLC] PO ค้างรับ 466 สินค้า
+[dp/master] [SLC] อ่านรายละเอียดสินค้า 1,785 รายการ
+[dp/master] [SLC] ต้นทุนจาก PO ล่าสุด 1,470 สินค้า (จาก 26,743 บรรทัด)
+[dp/master] [SLC] ได้ 1,785 สินค้า
+[dp/master] [Claire] เริ่มดึงจาก Odoo …
+[dp/master] [Claire] location 58 แห่ง (คลัง 21 · สาขา 32 · รพ. 5 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Claire] SOH (Available = On hand − จอง) 169 สินค้า · มีของถูกจอง 7 สินค้า
+[dp/master] [Claire] การใช้ 2025-11: 94 สินค้า (576 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-12: 114 สินค้า (596 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-01: 106 สินค้า (548 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-02: 117 สินค้า (649 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-03: 105 สินค้า (631 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-04: 83 สินค้า (551 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-05: 86 สินค้า (480 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-06: 81 สินค้า (475 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-07: 87 สินค้า (459 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-08: 77 สินค้า (410 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-09: 91 สินค้า (435 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-10: 71 สินค้า (370 สินค้า×สาขา)
+[dp/master] [Claire] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 15 สินค้า
+[dp/master] [Claire]    product_id 24733: รอรับจริง 15 · วิธีเดิม 39
+[dp/master] [Claire]    product_id 31342: รอรับจริง 0 · วิธีเดิม 10
+[dp/master] [Claire]    product_id 25050: รอรับจริง 1 · วิธีเดิม 6
+[dp/master] [Claire]    product_id 24684: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 24681: รอรับจริง 6 · วิธีเดิม 11
+[dp/master] [Claire]    product_id 24677: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 26191: รอรับจริง 29 · วิธีเดิม 32
+[dp/master] [Claire]    product_id 24669: รอรับจริง 0 · วิธีเดิม 3
+[dp/master] [Claire] PO ค้างรับ 71 สินค้า
+[dp/master] [Claire] อ่านรายละเอียดสินค้า 273 รายการ
+[dp/master] [Claire] ต้นทุนจาก PO ล่าสุด 185 สินค้า (จาก 1,177 บรรทัด)
+[dp/master] [Claire] ได้ 272 สินค้า
+[dp/master] [AAS] เริ่มดึงจาก Odoo …
+[dp/master] [AAS] location 2 แห่ง (คลัง 0 · สาขา 2 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [AAS] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [AAS] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [AAS] PO ค้างรับ 0 สินค้า
+[dp/master] [AAS] ได้ 0 สินค้า
+[dp/master] [InterLab] เริ่มดึงจาก Odoo …
+[dp/master] [InterLab] location 210 แห่ง (คลัง 1 · สาขา 209 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [InterLab] SOH (Available = On hand − จอง) 1,234 สินค้า · มีของถูกจอง 249 สินค้า
+[dp/master] [InterLab] การใช้ 2025-11: 159 สินค้า (179 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-12: 130 สินค้า (307 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-01: 93 สินค้า (155 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-02: 139 สินค้า (196 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-03: 147 สินค้า (195 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-04: 102 สินค้า (386 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-05: 138 สินค้า (205 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-06: 119 สินค้า (176 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-07: 103 สินค้า (170 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-08: 159 สินค้า (203 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-09: 134 สินค้า (188 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-10: 238 สินค้า (279 สินค้า×สาขา)
+[dp/master] [InterLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 29 สินค้า
+[dp/master] [InterLab]    product_id 29279: รอรับจริง 3,000,000 · วิธีเดิม 3,600,000
+[dp/master] [InterLab]    product_id 29280: รอรับจริง 2,000,000 · วิธีเดิม 2,400,000
+[dp/master] [InterLab]    product_id 27566: รอรับจริง 0 · วิธีเดิม 25,000
+[dp/master] [InterLab]    product_id 27520: รอรับจริง 0 · วิธีเดิม 10,000
+[dp/master] [InterLab]    product_id 28209: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27942: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27725: รอรับจริง 0 · วิธีเดิม 5,000
+[dp/master] [InterLab]    product_id 27630: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab] PO ค้างรับ 179 สินค้า
+[dp/master] [InterLab] อ่านรายละเอียดสินค้า 1,476 รายการ
+[dp/master] [InterLab] ต้นทุนจาก PO ล่าสุด 709 สินค้า (จาก 2,237 บรรทัด)
+[dp/master] [InterLab] ได้ 1,476 สินค้า
+[dp/master] [Lumie] เริ่มดึงจาก Odoo …
+[dp/master] [Lumie] location 21 แห่ง (คลัง 13 · สาขา 8 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Lumie] SOH (Available = On hand − จอง) 153 สินค้า · มีของถูกจอง 26 สินค้า
+[dp/master] [Lumie] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-07: 60 สินค้า (117 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-08: 89 สินค้า (182 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-09: 110 สินค้า (314 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-10: 136 สินค้า (417 สินค้า×สาขา)
+[dp/master] [Lumie] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 17 สินค้า
+[dp/master] [Lumie]    product_id 34532: รอรับจริง 11,700 · วิธีเดิม 0
+[dp/master] [Lumie]    product_id 34497: รอรับจริง 43,900 · วิธีเดิม 34,099
+[dp/master] [Lumie]    product_id 34717: รอรับจริง 0 · วิธีเดิม 1,000
+[dp/master] [Lumie]    product_id 34667: รอรับจริง 303 · วิธีเดิม 803
+[dp/master] [Lumie]    product_id 34900: รอรับจริง 0 · วิธีเดิม 60
+[dp/master] [Lumie]    product_id 34618: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34617: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34502: รอรับจริง 0 · วิธีเดิม 50
+[dp/master] [Lumie] PO ค้างรับ 76 สินค้า
+[dp/master] [Lumie] อ่านรายละเอียดสินค้า 178 รายการ
+[dp/master] [Lumie] ต้นทุนจาก PO ล่าสุด 175 สินค้า (จาก 946 บรรทัด)
+[dp/master] [Lumie] ได้ 162 สินค้า
+[dp/master] [LumieLab] เริ่มดึงจาก Odoo …
+[dp/master] [LumieLab] location 8 แห่ง (คลัง 5 · สาขา 3 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [LumieLab] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [LumieLab] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [LumieLab] PO ค้างรับ 4 สินค้า
+[dp/master] [LumieLab] อ่านรายละเอียดสินค้า 4 รายการ
+[dp/master] [LumieLab] ต้นทุนจาก PO ล่าสุด 4 สินค้า (จาก 4 บรรทัด)
+[dp/master] [LumieLab] ได้ 4 สินค้า
+[dp] ส่ง Master ขึ้น dp แล้ว 3,699 สินค้า (SLC 1,785 · Claire 272 · InterLab 1,476 · Lumie 162 · LumieLab 4)
+[dp] ! SLC: มี 962 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Claire: มี 8 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! InterLab: มี 12 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Lumie: มี 20 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp/assets] [SLC] asset Running 5,505 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 145
+[dp/assets] [Claire] asset Running 95 รายการ
+[dp/assets] [AAS] asset Running 0 รายการ
+[dp/assets] [InterLab] asset Running 64 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 64
+[dp/assets] [Lumie] asset Running 277 รายการ
+[dp/assets] [LumieLab] asset Running 0 รายการ
+[dp] ส่งรายการเครื่อง (asset Running) ขึ้น dp แล้ว (SLC 5,505 · Claire 95 · AAS 0 · InterLab 64 · Lumie 277 · LumieLab 0)
+[dp] ส่ง lot ขึ้น dp แล้ว 12,416 ล็อต ({'SLC': 12416}) · โหมด {'SLC': 'delta'} · เขียน 1,247 แถว (ใหม่/แก้ 867 · ลบ 380)
+[dp] ส่งวันที่ PO ขึ้น dp แล้ว 145 รหัส (แก้ 145 แถว)
+[dp/open-pos] SLC 339 บรรทัด
+[dp/open-pos] Claire 18 บรรทัด
+[dp/open-pos] InterLab 188 บรรทัด
+[dp/open-pos] Lumie 87 บรรทัด
+[dp/open-pos] LumieLab 4 บรรทัด
+[dp] ส่ง PO ค้างรับรายบรรทัดขึ้น dp แล้ว (SLC 339 · Claire 18 · InterLab 188 · Lumie 87 · LumieLab 4)
+[dp/catalog] [SLC] แค็ตตาล็อก 3,810 รหัส
+[dp/catalog] [Claire] แค็ตตาล็อก 845 รหัส
+[dp/catalog] [AAS] แค็ตตาล็อก 0 รหัส
+[dp/catalog] [InterLab] แค็ตตาล็อก 2,955 รหัส
+[dp/catalog] [Lumie] แค็ตตาล็อก 184 รหัส
+[dp/catalog] [LumieLab] แค็ตตาล็อก 5 รหัส
+[dp] ส่งแค็ตตาล็อกสินค้าขึ้น dp แล้ว (SLC 3,802 · Claire 837 · InterLab 2,867 · Lumie 184 · LumieLab 5)
+[dp/mtd] [SLC] ยอดเบิก 2026-11 ถึงวันนี้ 52 สินค้า
+[dp/mtd] [Claire] ยอดเบิก 2026-11 ถึงวันนี้ 4 สินค้า
+[dp/mtd] [AAS] ยอดเบิก 2026-11 ถึงวันนี้ 0 สินค้า
+[dp/mtd] [InterLab] ยอดเบิก 2026-11 ถึงวันนี้ 0 สินค้า
+[dp/mtd] [Lumie] ยอดเบิก 2026-11 ถึงวันนี้ 8 สินค้า
+[dp/mtd] [LumieLab] ยอดเบิก 2026-11 ถึงวันนี้ 0 สินค้า
+[dp] ส่งยอดเบิก 2026-11 ถึง 2026-11-01 ขึ้น dp แล้ว (SLC 52 · Claire 4 · AAS 0 · InterLab 0 · Lumie 8 · LumieLab 0)
+[dp/probe] โมเดลที่ชื่อคล้าย JO: hr.job (Job Position), queue.job (Queue Job), bom.job.cost.line (Bom Job Cost Line), queue.jobs.to.cancelled (Cancel all selected jobs), queue.job.channel (Job Channels), queue.job.function (Job Functions), mrp.job.cost.line (MRP Job Cost Line), queue.jobs.to.done (Set all selected jobs to done)
+[dp/probe] [SLC] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 1% (6 เดือน) · ค้างส่งตอนนี้ 138 สินค้า
+[dp/probe] [Claire] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (6 เดือน) · ค้างส่งตอนนี้ 10 สินค้า
+[dp/probe] [AAS] ไม่มีข้อมูลเทียบ
+[dp/probe] [InterLab] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 25% (6 เดือน) · ค้างส่งตอนนี้ 204 สินค้า
+[dp/probe] [Lumie] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (4 เดือน) · ค้างส่งตอนนี้ 23 สินค้า
+[dp/probe] [LumieLab] ไม่มีข้อมูลเทียบ
+[dp] สำรวจข้อมูลล่วงหน้าเสร็จ → logs/forward_probe.json
+[dp/prices] ดึงราคาซื้อรายบรรทัด PO ย้อนหลัง 12 เดือน (ที่แก้หลัง 2026-10-31 03:02:27 UTC)…
+[dp/prices] ราคาซื้อ 6 บรรทัด (SLC 4 · Lumie 2) · ข้าม 0 (ไม่มีรหัส/บริษัทไม่ได้ map)
+[dp] ส่งราคาซื้อรายบรรทัด PO ขึ้น dp แล้ว (SLC 4 · Lumie 2) · เขียนจริง 2 บรรทัด
+[dp/images] [SLC] ต้องหารูป 3 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 3)
+[dp/images] [SLC] ขาดรูป 3 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [Claire] ต้องหารูป 128 SKU · รอบนี้ทำ 128 (ข้ามที่เคยหาไม่เจอใน 30 วัน 0)
+[dp/images] [Claire] ดึงแล้ว 25/128 · ได้รูป 25
+[dp/images] [Claire] ดึงแล้ว 50/128 · ได้รูป 50
+[dp/images] [Claire] ดึงแล้ว 75/128 · ได้รูป 75
+[dp/images] [Claire] ดึงแล้ว 100/128 · ได้รูป 100
+[dp/images] [Claire] ดึงแล้ว 125/128 · ได้รูป 125
+[dp/images] [Claire] ขาดรูป 128 · ได้จาก Odoo 128 · เขียนลง dp 128 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [InterLab] ต้องหารูป 1,207 SKU · รอบนี้ทำ 150 (ข้ามที่เคยหาไม่เจอใน 30 วัน 1,057)
+[dp/images] [InterLab] ดึงแล้ว 25/150 · ได้รูป 25
+[dp/images] [InterLab] ดึงแล้ว 50/150 · ได้รูป 50
+[dp/images] [InterLab] ดึงแล้ว 75/150 · ได้รูป 75
+[dp/images] [InterLab] ดึงแล้ว 100/150 · ได้รูป 100
+[dp/images] [InterLab] ดึงแล้ว 125/150 · ได้รูป 125
+[dp/images] [InterLab] ดึงแล้ว 150/150 · ได้รูป 150
+[dp/images] [InterLab] ขาดรูป 1,207 · ได้จาก Odoo 150 · เขียนลง dp 150 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [Lumie] ต้องหารูป 2 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 2)
+[dp/images] [Lumie] ขาดรูป 2 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp] รูปสินค้า: เขียนลง dp 278 แถว · SLC ขาด 3 ได้ 0 · Claire ขาด 128 ได้ 128 · AAS ขาด 0 ได้ 0 · InterLab ขาด 1,207 ได้ 150 · Lumie ขาด 2 ได้ 0 · LumieLab ขาด 0 ได้ 0
+[dp/vendor] ดึง PR/PO ย้อนหลัง 24 เดือน (6 บริษัท)…
+[dp/vendor] ได้ InterLab 1044 ใบ · Lumie 1191 ใบ · SLC 13242 ใบ · Claire 517 ใบ · LumieLab 5 ใบ · AAS 1 ใบ
+[dp] ส่งประวัติ PR/PO ขึ้น dp แล้ว (InterLab 1,044 · Lumie 1,191 · SLC 13,242 · Claire 517 · LumieLab 5 · AAS 1) · โหมด upsert · เขียนจริง 8 ใบ
+[dp] ===== จบ: ok =====
+[sync-dp] สถานะ: ok
+[sync-dp] จบ 11:30:39 · exit 0
+
+============================================================
+[sync-dp] เริ่ม 2026-11-02 09:35:18
+[app] เปิด browser …
+[session] ใช้ browser: msedge
+[session] login as uid=2768 Veerachai Suwatvanich
+[app] บริษัท: Aesthetic Answer Co., Ltd. (id 1), Claire Aesthetic Co.,Ltd. (id 2), Aesthetic Solution Co.,Ltd. (id 3), SLC Inter Lab Co.,Ltd. (id 4), Lumie House Co., Ltd. (id 9), Lumie Lab Co.,Ltd. (id 15)
+[app] อีเมล: reply-to vee.vs@slc-group.com | สรุปถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com', 'jum.ps@slc-group.com'] | ถามถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com']
+[prq] ไม่เปิดใบขอซื้อจากคิว dp ให้เอง (โหมด sync-dp หรือ config.yaml → pr_queue.auto_create: false) — ใช้ปุ่ม 🛒 เปิดใบ เอง
+[dp] ===== เริ่มส่งขึ้น dp (Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม) =====
+[dp] เว็บ dp ยังไม่เปิด — เปิดให้เอง: C:\Users\user\Desktop\SLC\vee_Backup\Project\Demand_Planning_Dashbaord\Demand_Planning\demand-planning-dashboard\dp\Start-Dashboard.bat
+[dp] เว็บ dp พร้อมแล้ว (4 วินาที)
+[dp/master] [SLC] เริ่มดึงจาก Odoo …
+[dp/master] [SLC] location 122 แห่ง (คลัง 18 · สาขา 87 · รพ. 15 · ห้องยา 1 · ไม่นับ/รอคืน Supplier 1)
+[dp/master] [SLC] SOH (Available = On hand − จอง) 1,441 สินค้า · มีของถูกจอง 257 สินค้า
+[dp/master] [SLC] การใช้ 2025-11: 791 สินค้า (5,640 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-12: 812 สินค้า (5,702 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-01: 814 สินค้า (5,594 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-02: 787 สินค้า (5,517 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-03: 804 สินค้า (5,635 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-04: 790 สินค้า (5,342 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-05: 833 สินค้า (5,546 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-06: 837 สินค้า (5,908 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-07: 792 สินค้า (5,828 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-08: 791 สินค้า (5,662 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-09: 770 สินค้า (5,484 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-10: 806 สินค้า (5,545 สินค้า×สาขา)
+[dp/master] [SLC] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 277 สินค้า
+[dp/master] [SLC]    product_id 30851: รอรับจริง 323,400 · วิธีเดิม 1,320,000
+[dp/master] [SLC]    product_id 19112: รอรับจริง 0 · วิธีเดิม 375,000
+[dp/master] [SLC]    product_id 16298: รอรับจริง 48,430 · วิธีเดิม 249,057
+[dp/master] [SLC]    product_id 18912: รอรับจริง 261,040 · วิธีเดิม 361,440
+[dp/master] [SLC]    product_id 18821: รอรับจริง 77,300 · วิธีเดิม 100
+[dp/master] [SLC]    product_id 21046: รอรับจริง 196,800 · วิธีเดิม 235,690
+[dp/master] [SLC]    product_id 21044: รอรับจริง 214,196 · วิธีเดิม 246,533
+[dp/master] [SLC]    product_id 20754: รอรับจริง 32,000 · วิธีเดิม 62,000
+[dp/master] [SLC] PO ค้างรับ 479 สินค้า
+[dp/master] [SLC] อ่านรายละเอียดสินค้า 1,785 รายการ
+[dp/master] [SLC] ต้นทุนจาก PO ล่าสุด 1,470 สินค้า (จาก 26,758 บรรทัด)
+[dp/master] [SLC] ได้ 1,785 สินค้า
+[dp/master] [Claire] เริ่มดึงจาก Odoo …
+[dp/master] [Claire] location 58 แห่ง (คลัง 21 · สาขา 32 · รพ. 5 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Claire] SOH (Available = On hand − จอง) 169 สินค้า · มีของถูกจอง 16 สินค้า
+[dp/master] [Claire] การใช้ 2025-11: 94 สินค้า (576 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-12: 114 สินค้า (596 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-01: 106 สินค้า (548 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-02: 117 สินค้า (649 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-03: 105 สินค้า (631 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-04: 83 สินค้า (551 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-05: 86 สินค้า (480 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-06: 81 สินค้า (475 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-07: 87 สินค้า (459 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-08: 77 สินค้า (410 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-09: 91 สินค้า (435 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-10: 71 สินค้า (370 สินค้า×สาขา)
+[dp/master] [Claire] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 15 สินค้า
+[dp/master] [Claire]    product_id 24733: รอรับจริง 15 · วิธีเดิม 39
+[dp/master] [Claire]    product_id 31342: รอรับจริง 0 · วิธีเดิม 10
+[dp/master] [Claire]    product_id 25050: รอรับจริง 1 · วิธีเดิม 6
+[dp/master] [Claire]    product_id 24684: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 24681: รอรับจริง 6 · วิธีเดิม 11
+[dp/master] [Claire]    product_id 24677: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 26191: รอรับจริง 29 · วิธีเดิม 32
+[dp/master] [Claire]    product_id 24669: รอรับจริง 0 · วิธีเดิม 3
+[dp/master] [Claire] PO ค้างรับ 71 สินค้า
+[dp/master] [Claire] อ่านรายละเอียดสินค้า 273 รายการ
+[dp/master] [Claire] ต้นทุนจาก PO ล่าสุด 185 สินค้า (จาก 1,177 บรรทัด)
+[dp/master] [Claire] ได้ 272 สินค้า
+[dp/master] [AAS] เริ่มดึงจาก Odoo …
+[dp/master] [AAS] location 2 แห่ง (คลัง 0 · สาขา 2 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [AAS] SOH (Available = On hand − จอง) 0 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [AAS] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] การใช้ 2026-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [AAS] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [AAS] PO ค้างรับ 0 สินค้า
+[dp/master] [AAS] ได้ 0 สินค้า
+[dp/master] [InterLab] เริ่มดึงจาก Odoo …
+[dp/master] [InterLab] location 210 แห่ง (คลัง 1 · สาขา 209 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [InterLab] SOH (Available = On hand − จอง) 1,234 สินค้า · มีของถูกจอง 249 สินค้า
+[dp/master] [InterLab] การใช้ 2025-11: 159 สินค้า (179 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2025-12: 130 สินค้า (307 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-01: 93 สินค้า (155 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-02: 139 สินค้า (196 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-03: 147 สินค้า (195 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-04: 102 สินค้า (386 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-05: 138 สินค้า (205 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-06: 119 สินค้า (176 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-07: 103 สินค้า (170 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-08: 159 สินค้า (203 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-09: 134 สินค้า (188 สินค้า×สาขา)
+[dp/master] [InterLab] การใช้ 2026-10: 238 สินค้า (279 สินค้า×สาขา)
+[dp/master] [InterLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 29 สินค้า
+[dp/master] [InterLab]    product_id 29279: รอรับจริง 3,000,000 · วิธีเดิม 3,600,000
+[dp/master] [InterLab]    product_id 29280: รอรับจริง 2,000,000 · วิธีเดิม 2,400,000
+[dp/master] [InterLab]    product_id 27566: รอรับจริง 0 · วิธีเดิม 25,000
+[dp/master] [InterLab]    product_id 27520: รอรับจริง 0 · วิธีเดิม 10,000
+[dp/master] [InterLab]    product_id 28209: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27942: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab]    product_id 27725: รอรับจริง 0 · วิธีเดิม 5,000
+[dp/master] [InterLab]    product_id 27630: รอรับจริง 5,000 · วิธีเดิม 0
+[dp/master] [InterLab] PO ค้างรับ 179 สินค้า
+[dp/master] [InterLab] อ่านรายละเอียดสินค้า 1,476 รายการ
+[dp/master] [InterLab] ต้นทุนจาก PO ล่าสุด 709 สินค้า (จาก 2,237 บรรทัด)
+[dp/master] [InterLab] ได้ 1,476 สินค้า
+[dp/master] [Lumie] เริ่มดึงจาก Odoo …
+[dp/master] [Lumie] location 21 แห่ง (คลัง 13 · สาขา 8 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Lumie] SOH (Available = On hand − จอง) 153 สินค้า · มีของถูกจอง 47 สินค้า
+[dp/master] [Lumie] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-07: 60 สินค้า (117 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-08: 89 สินค้า (182 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-09: 110 สินค้า (314 สินค้า×สาขา)
+[dp/master] [Lumie] การใช้ 2026-10: 136 สินค้า (417 สินค้า×สาขา)
+[dp/master] [Lumie] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 17 สินค้า
+[dp/master] [Lumie]    product_id 34532: รอรับจริง 11,700 · วิธีเดิม 0
+[dp/master] [Lumie]    product_id 34497: รอรับจริง 43,900 · วิธีเดิม 46,000
+[dp/master] [Lumie]    product_id 34717: รอรับจริง 0 · วิธีเดิม 1,000
+[dp/master] [Lumie]    product_id 34667: รอรับจริง 303 · วิธีเดิม 803
+[dp/master] [Lumie]    product_id 34900: รอรับจริง 0 · วิธีเดิม 60
+[dp/master] [Lumie]    product_id 34618: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34617: รอรับจริง 50 · วิธีเดิม 100
+[dp/master] [Lumie]    product_id 34502: รอรับจริง 0 · วิธีเดิม 50
+[dp/master] [Lumie] PO ค้างรับ 76 สินค้า
+[dp/master] [Lumie] อ่านรายละเอียดสินค้า 178 รายการ
+[dp/master] [Lumie] ต้นทุนจาก PO ล่าสุด 175 สินค้า (จาก 946 บรรทัด)
+[dp/master] [Lumie] ได้ 162 สินค้า
+[dp/master] [LumieLab] เริ่มดึงจาก Odoo …
+[dp/master] [LumieLab] location 8 แห่ง (คลัง 5 · สาขา 3 · รพ. 0 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [LumieLab] SOH (Available = On hand − จอง) 1 สินค้า · มีของถูกจอง 0 สินค้า
+[dp/master] [LumieLab] การใช้ 2025-11: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2025-12: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-01: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-02: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-03: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-04: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-05: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-06: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-07: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-08: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-09: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] การใช้ 2026-10: 0 สินค้า (0 สินค้า×สาขา)
+[dp/master] [LumieLab] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 0 สินค้า
+[dp/master] [LumieLab] PO ค้างรับ 3 สินค้า
+[dp/master] [LumieLab] อ่านรายละเอียดสินค้า 4 รายการ
+[dp/master] [LumieLab] ต้นทุนจาก PO ล่าสุด 4 สินค้า (จาก 4 บรรทัด)
+[dp/master] [LumieLab] ได้ 4 สินค้า
+[dp] ส่ง Master ขึ้น dp แล้ว 3,699 สินค้า (SLC 1,785 · Claire 272 · InterLab 1,476 · Lumie 162 · LumieLab 4)
+[dp] ! SLC: มี 962 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Claire: มี 8 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! InterLab: มี 12 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp] ! Lumie: มี 20 แถวใน dp ที่ Odoo ไม่ได้ส่งข้อมูลมาเลยรอบนี้ (ตรวจการจับคู่รหัส)
+[dp/assets] [SLC] asset Running 5,505 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 145
+[dp/assets] [Claire] asset Running 95 รายการ
+[dp/assets] [AAS] asset Running 0 รายการ
+[dp/assets] [InterLab] asset Running 64 รายการ · ไม่รู้สาขา (analytic ไม่มี [รหัส]) 64
+[dp/assets] [Lumie] asset Running 277 รายการ
+[dp/assets] [LumieLab] asset Running 0 รายการ
+[dp] ส่งรายการเครื่อง (asset Running) ขึ้น dp แล้ว (SLC 5,505 · Claire 95 · AAS 0 · InterLab 64 · Lumie 277 · LumieLab 0)
+[dp] ส่ง lot ขึ้น dp แล้ว 12,650 ล็อต ({'SLC': 12650}) · โหมด {'SLC': 'delta'} · เขียน 1,127 แถว (ใหม่/แก้ 1,064 · ลบ 63)
+[dp] ส่งวันที่ PO ขึ้น dp แล้ว 156 รหัส (แก้ 156 แถว)
+[dp/open-pos] SLC 354 บรรทัด
+[dp/open-pos] Claire 18 บรรทัด
+[dp/open-pos] InterLab 188 บรรทัด
+[dp/open-pos] Lumie 87 บรรทัด
+[dp/open-pos] LumieLab 3 บรรทัด
+[dp] ส่ง PO ค้างรับรายบรรทัดขึ้น dp แล้ว (SLC 354 · Claire 18 · InterLab 188 · Lumie 87 · LumieLab 3)
+[dp/catalog] [SLC] แค็ตตาล็อก 3,812 รหัส
+[dp/catalog] [Claire] แค็ตตาล็อก 845 รหัส
+[dp/catalog] [AAS] แค็ตตาล็อก 0 รหัส
+[dp/catalog] [InterLab] แค็ตตาล็อก 2,955 รหัส
+[dp/catalog] [Lumie] แค็ตตาล็อก 185 รหัส
+[dp/catalog] [LumieLab] แค็ตตาล็อก 5 รหัส
+[dp] ส่งแค็ตตาล็อกสินค้าขึ้น dp แล้ว (SLC 3,804 · Claire 837 · InterLab 2,867 · Lumie 185 · LumieLab 5)
+[dp/mtd] [SLC] ยอดเบิก 2026-11 ถึงวันนี้ 204 สินค้า
+[dp/mtd] [Claire] ยอดเบิก 2026-11 ถึงวันนี้ 19 สินค้า
+[dp/mtd] [AAS] ยอดเบิก 2026-11 ถึงวันนี้ 0 สินค้า
+[dp/mtd] [InterLab] ยอดเบิก 2026-11 ถึงวันนี้ 11 สินค้า
+[dp/mtd] [Lumie] ยอดเบิก 2026-11 ถึงวันนี้ 36 สินค้า
+[dp/mtd] [LumieLab] ยอดเบิก 2026-11 ถึงวันนี้ 0 สินค้า
+[dp] ส่งยอดเบิก 2026-11 ถึง 2026-11-02 ขึ้น dp แล้ว (SLC 204 · Claire 19 · AAS 0 · InterLab 11 · Lumie 36 · LumieLab 0)
+[dp/probe] โมเดลที่ชื่อคล้าย JO: hr.job (Job Position), queue.job (Queue Job), bom.job.cost.line (Bom Job Cost Line), queue.jobs.to.cancelled (Cancel all selected jobs), queue.job.channel (Job Channels), queue.job.function (Job Functions), mrp.job.cost.line (MRP Job Cost Line), queue.jobs.to.done (Set all selected jobs to done)
+[dp/probe] [SLC] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 1% (6 เดือน) · ค้างส่งตอนนี้ 174 สินค้า
+[dp/probe] [Claire] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (6 เดือน) · ค้างส่งตอนนี้ 10 สินค้า
+[dp/probe] [AAS] ไม่มีข้อมูลเทียบ
+[dp/probe] [InterLab] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 25% (6 เดือน) · ค้างส่งตอนนี้ 204 สินค้า
+[dp/probe] [Lumie] ยอดส่งที่มีใบเปิดก่อนต้นเดือน เฉลี่ย 0% (4 เดือน) · ค้างส่งตอนนี้ 22 สินค้า
+[dp/probe] [LumieLab] ไม่มีข้อมูลเทียบ
+[dp] สำรวจข้อมูลล่วงหน้าเสร็จ → logs/forward_probe.json
+[dp/prices] ดึงราคาซื้อรายบรรทัด PO ย้อนหลัง 12 เดือน (ที่แก้หลัง 2026-11-01 03:29:40 UTC)…
+[dp/prices] ราคาซื้อ 144 บรรทัด (SLC 128 · Lumie 13 · LumieLab 1 · InterLab 2) · ข้าม 4 (ไม่มีรหัส/บริษัทไม่ได้ map)
+[dp] ส่งราคาซื้อรายบรรทัด PO ขึ้น dp แล้ว (SLC 128 · Lumie 13 · LumieLab 1 · InterLab 2) · เขียนจริง 15 บรรทัด
+[dp/images] [SLC] ต้องหารูป 3 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 3)
+[dp/images] [SLC] ขาดรูป 3 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [InterLab] ต้องหารูป 1,057 SKU · รอบนี้ทำ 150 (ข้ามที่เคยหาไม่เจอใน 30 วัน 907)
+[dp/images] [InterLab] ดึงแล้ว 25/150 · ได้รูป 25
+[dp/images] [InterLab] ดึงแล้ว 50/150 · ได้รูป 50
+[dp/images] [InterLab] ดึงแล้ว 75/150 · ได้รูป 75
+[dp/images] [InterLab] ดึงแล้ว 100/150 · ได้รูป 100
+[dp/images] [InterLab] ดึงแล้ว 125/150 · ได้รูป 125
+[dp/images] [InterLab] ดึงแล้ว 150/150 · ได้รูป 150
+[dp/images] [InterLab] ขาดรูป 1,057 · ได้จาก Odoo 150 · เขียนลง dp 150 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp/images] [Lumie] ต้องหารูป 2 SKU · รอบนี้ทำ 0 (ข้ามที่เคยหาไม่เจอใน 30 วัน 2)
+[dp/images] [Lumie] ขาดรูป 2 · ได้จาก Odoo 0 · เขียนลง dp 0 แถว · ไม่มีรูปใน Odoo 0 · จับคู่ไม่ได้ 0
+[dp] รูปสินค้า: เขียนลง dp 150 แถว · SLC ขาด 3 ได้ 0 · Claire ขาด 0 ได้ 0 · AAS ขาด 0 ได้ 0 · InterLab ขาด 1,057 ได้ 150 · Lumie ขาด 2 ได้ 0 · LumieLab ขาด 0 ได้ 0
+[dp/vendor] ดึง PR/PO ย้อนหลัง 24 เดือน (6 บริษัท)…
+[dp/vendor] ได้ SLC 13239 ใบ · Lumie 1196 ใบ · InterLab 1044 ใบ · Claire 515 ใบ · LumieLab 5 ใบ · AAS 1 ใบ
+[dp] ส่งประวัติ PR/PO ขึ้น dp แล้ว (SLC 13,239 · Lumie 1,196 · InterLab 1,044 · Claire 515 · LumieLab 5 · AAS 1) · โหมด upsert · เขียนจริง 30 ใบ
+[dp] ===== จบ: ok =====
+[sync-dp] สถานะ: ok
+[sync-dp] จบ 09:40:10 · exit 0
+
+============================================================
+[sync-dp] เริ่ม 2026-11-02 10:30:02
+[sync-dp] วันนี้ส่งขึ้น dp ไปแล้ว — ไม่ต้องเปิด Odoo เลย
+
+============================================================
+[sync-dp] เริ่ม 2026-11-03 09:31:15
+
+============================================================
+[sync-dp] เริ่ม 2026-11-03 09:31:16
+[app] เปิด browser …
+[session] ใช้ browser: msedge
+[app] เปิด browser …
+[session] login as uid=2768 Veerachai Suwatvanich
+[session] เปิด msedge ไม่ได้: BrowserType.launch_persistent_context: Target page, context or browser has been closed
+[app] บริษัท: Aesthetic Answer Co., Ltd. (id 1), Claire Aesthetic Co.,Ltd. (id 2), Aesthetic Solution Co.,Ltd. (id 3), SLC Inter Lab Co.,Ltd. (id 4), Lumie House Co., Ltd. (id 9), Lumie Lab Co.,Ltd. (id 15)
+[app] อีเมล: reply-to vee.vs@slc-group.com | สรุปถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com', 'jum.ps@slc-group.com'] | ถามถึง ['reen.ns@slc-group.com', 'hongte.jb@slc-group.com']
+[prq] ไม่เปิดใบขอซื้อจากคิว dp ให้เอง (โหมด sync-dp หรือ config.yaml → pr_queue.auto_create: false) — ใช้ปุ่ม 🛒 เปิดใบ เอง
+[session] เปิด chrome ไม่ได้: BrowserType.launch_persistent_context: Target page, context or browser has been closed
+[session] ใช้ browser: bundled chromium
+[dp] ===== เริ่มส่งขึ้น dp (Auto_Approve_Odoo · อัตโนมัติตอนเปิดโปรแกรม) =====
+[session] ไม่พบ ODOO_USER/ODOO_PASS ใน .env → กรุณา login เองในหน้าต่าง browser
+[dp] เว็บ dp ยังไม่เปิด — เปิดให้เอง: C:\Users\user\Desktop\SLC\vee_Backup\Project\Demand_Planning_Dashbaord\Demand_Planning\demand-planning-dashboard\dp\Start-Dashboard.bat
+[dp] เว็บ dp พร้อมแล้ว (4 วินาที)
+[dp/master] [SLC] เริ่มดึงจาก Odoo …
+[dp/master] [SLC] location 122 แห่ง (คลัง 18 · สาขา 87 · รพ. 15 · ห้องยา 1 · ไม่นับ/รอคืน Supplier 1)
+[dp/master] [SLC] SOH (Available = On hand − จอง) 1,442 สินค้า · มีของถูกจอง 291 สินค้า
+[dp/master] [SLC] การใช้ 2025-11: 791 สินค้า (5,640 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2025-12: 812 สินค้า (5,702 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-01: 814 สินค้า (5,594 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-02: 787 สินค้า (5,517 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-03: 804 สินค้า (5,635 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-04: 790 สินค้า (5,342 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-05: 833 สินค้า (5,546 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-06: 837 สินค้า (5,908 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-07: 792 สินค้า (5,828 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-08: 791 สินค้า (5,662 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-09: 770 สินค้า (5,484 สินค้า×สาขา)
+[dp/master] [SLC] การใช้ 2026-10: 806 สินค้า (5,545 สินค้า×สาขา)
+[dp/master] [SLC] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 278 สินค้า
+[dp/master] [SLC]    product_id 30851: รอรับจริง 323,400 · วิธีเดิม 1,320,000
+[dp/master] [SLC]    product_id 19112: รอรับจริง 0 · วิธีเดิม 375,000
+[dp/master] [SLC]    product_id 16298: รอรับจริง 48,425 · วิธีเดิม 249,052
+[dp/master] [SLC]    product_id 18912: รอรับจริง 301,200 · วิธีเดิม 401,600
+[dp/master] [SLC]    product_id 18821: รอรับจริง 77,300 · วิธีเดิม 100
+[dp/master] [SLC]    product_id 21046: รอรับจริง 196,800 · วิธีเดิม 235,690
+[dp/master] [SLC]    product_id 21044: รอรับจริง 214,196 · วิธีเดิม 246,533
+[dp/master] [SLC]    product_id 20754: รอรับจริง 32,000 · วิธีเดิม 62,000
+[dp/master] [SLC] PO ค้างรับ 489 สินค้า
+[sync-dp] login Odoo ไม่ได้ (login ไม่สำเร็จภายในเวลาที่กำหนด) — session หมดอายุ: เปิด RUN.bat ตามปกติแล้ว login ใหม่ 1 ครั้ง (หรือใส่ ODOO_USER/ODOO_PASS ใน .env)
+[dp/master] [SLC] อ่านรายละเอียดสินค้า 1,787 รายการ
+[dp/master] [SLC] ต้นทุนจาก PO ล่าสุด 1,472 สินค้า (จาก 26,796 บรรทัด)
+[dp/master] [SLC] ได้ 1,787 สินค้า
+[dp/master] [Claire] เริ่มดึงจาก Odoo …
+[dp/master] [Claire] location 58 แห่ง (คลัง 21 · สาขา 32 · รพ. 5 · ห้องยา 0 · ไม่นับ/รอคืน Supplier 0)
+[dp/master] [Claire] SOH (Available = On hand − จอง) 169 สินค้า · มีของถูกจอง 20 สินค้า
+[dp/master] [Claire] การใช้ 2025-11: 94 สินค้า (576 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2025-12: 114 สินค้า (596 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-01: 106 สินค้า (548 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-02: 117 สินค้า (649 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-03: 105 สินค้า (631 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-04: 83 สินค้า (551 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-05: 86 สินค้า (480 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-06: 81 สินค้า (475 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-07: 87 สินค้า (459 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-08: 77 สินค้า (410 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-09: 91 สินค้า (435 สินค้า×สาขา)
+[dp/master] [Claire] การใช้ 2026-10: 71 สินค้า (370 สินค้า×สาขา)
+[dp/master] [Claire] PO ค้างรับ: ใช้ใบรับของที่ยังรอ (stock.move) · ต่างจากวิธีเดิม 15 สินค้า
+[dp/master] [Claire]    product_id 24733: รอรับจริง 15 · วิธีเดิม 39
+[dp/master] [Claire]    product_id 31342: รอรับจริง 0 · วิธีเดิม 10
+[dp/master] [Claire]    product_id 25050: รอรับจริง 1 · วิธีเดิม 6
+[dp/master] [Claire]    product_id 24684: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 24681: รอรับจริง 6 · วิธีเดิม 11
+[dp/master] [Claire]    product_id 24677: รอรับจริง 0 · วิธีเดิม 5
+[dp/master] [Claire]    product_id 26191: รอรับจริง 29 · วิธีเดิม 32
+[dp/master] [Claire]    product_id 24669: รอรับจริง 0 · วิธีเดิม 3
+[dp/master] [Claire] PO ค้างรับ 71 สินค้า
+[dp/master] [Claire] อ่าน avg_cost ไม่ได้ (Page.evaluate: Target page, context or browser has been closed) — ใช้ standard_price อย่างเดียว
+[dp/master] [Claire] ข้าม — ดึงไม่สำเร็จ: Page.evaluate: Target page, context or browser has been closed
+[dp/master] [AAS] เริ่มดึงจาก Odoo …
+[dp/master] [AAS] ข้าม — ดึงไม่สำเร็จ: Page.evaluate: Target page, context or browser has been closed
+[dp/master] [InterLab] เริ่มดึงจาก Odoo …
+[dp/master] [InterLab] ข้าม — ดึงไม่สำเร็จ: Page.evaluate: Target page, context or browser has been closed
+[dp/master] [Lumie] เริ่มดึงจาก Odoo …
+[dp/master] [Lumie] ข้าม — ดึงไม่สำเร็จ: Page.evaluate: Target page, context or browser has been closed
+[dp/master] [LumieLab] เริ่มดึงจาก Odoo …
+[dp/master] [LumieLab] ข้าม — ดึงไม่สำเร็จ: Page.evaluate: Target page, context or browser has been closed
+[dp] ! ส่ง Master ไม่สำเร็จ: ต่อเว็บ dp ไม่ได้ (http://localhost:8787) — HTTPConnectionPool(host='localhost', port=8787): Max retries exceeded with url: /api/login (Caused by NewConnectionError("HTTPConnection(host='localhost', port=8787): Failed to establish a new connection: [WinError 10061] No connection could be made because the target machine actively refused it")) — ส่งชุดที่เหลือต่อ
+[dp] ! ส่งรายการเครื่องไม่สำเร็จ: Page.evaluate: Target page, context or browser has been closed — ส่วนอื่นส่งต่อตามปกติ
+[dp] ส่งขึ้น dp ไม่สำเร็จ: Page.evaluate: Target page, context or browser has been closed
+[dp] ===== จบ: error Page.evaluate: Target page, context or browser has been closed =====
+[sync-dp] สถานะ: error Page.evaluate: Target page, context or browser has been closed
+
+============================================================
+[sync-dp] เริ่ม 2026-11-04 09:34:49
+[sync-dp] บอทเปิดอยู่แล้วที่ http://127.0.0.1:8765 — ให้ตัวที่เปิดอยู่ส่งแทน (ไม่เปิดตัวที่สองซ้อน)
+[sync-dp] ส่งไม่สำเร็จ: {"error":"กำลังส่งอยู่แล้ว รอให้รอบนี้จบก่อน"}
