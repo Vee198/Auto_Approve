@@ -348,3 +348,8 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 
 ## 🚫 PO ที่ติ๊ก "Cancelled PO" = ตัดทุกที่รวม dp (4/11/2026 รอบ 12)
 - `po_dates.cancel_flag_field` หา boolean field ตามป้ายจาก fields_get · `is_cancelled` ตัดใน `filter_ex` เสมอ · master_sync เพิ่ม domain · เทสต์ `test_po_cancelled.py` (6)
+
+## 📝 สถานะ (ทีม) / Comment ต่อบรรทัด PO ค้างรับ (4/11/2026 รอบ 13 — รายละเอียดใน CLAUDE.md)
+- `odoo/po_notes.py` → `logs/po_notes.json` (ไม่แตะ Odoo) · ปกติ / กำลังตามอยู่ / ขยะ-ไม่ต้องสนใจ · `POST /api/po_note`
+- checkbox "ไม่รวมรายการที่ทีม mark ขยะ" (ค่าเริ่มต้นติ๊ก) · ขยะตัดจาก dp เสมอ (filter_ex view=False + master_sync) · Excel/Dashboard มีคอลัมน์ comment
+- เทสต์ `python tests\test_po_notes.py` (8)

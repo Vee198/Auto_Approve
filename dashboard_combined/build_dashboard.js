@@ -32,7 +32,7 @@ function build(data) {
     const d = r.days == null ? null : Number(r.days);
     return { po: r.po || '', co: r.company || '', v: r.partner || '-', p: r.product || '', c: r.code || '',
       cg: r.category || 'OTHER', cl: r.category_label || '', q: Number(r.qty) || 0, val: Number(r.value) || 0, d,
-      od: r.order_date || '', eta: r.eta || '', b: poBucket(d) };
+      od: r.order_date || '', eta: r.eta || '', b: poBucket(d), ns: r.note_status_label || '', nt: r.note || '' };
   });
   const ex = (data.ex && data.ex.rows || []).map(r => ({
     p: r.product || '', pc: r.product_code || r.code || '', cg: r.category || 'OTHER', w: !!r.warranty,
@@ -168,10 +168,10 @@ function pRender(){
     return '<tr class="row" data-v="'+esc(o.v)+'"><td>'+(op?'▾':'▸')+' '+esc(o.v)+'</td><td class="num">'+ps.length+'</td><td class="num'+(o.over?' bad':'')+'">'+baht(o.over)+'</td><td class="num">'+baht(o.all)+'</td></tr>'+
     (op?'<tr><td colspan="4"><table><thead><tr><th>เลข PO</th><th>บริษัท</th><th>สินค้า</th><th class="num">มูลค่า (฿)</th><th class="num">เกินกำหนด (วัน)</th></tr></thead><tbody>'+ps.map(q=>'<tr><td>'+esc(q.po)+'</td><td>'+esc(q.co)+'</td><td>'+esc(q.items.slice(0,3).join(', '))+(q.items.length>3?' … +'+(q.items.length-3):'')+'</td><td class="num">'+baht(q.val)+'</td><td class="num'+(q.d!=null&&q.d<0?' bad':'')+'">'+(q.d==null?'-':q.d<0?-q.d:0)+'</td></tr>').join('')+'</tbody></table></td></tr>':'');}).join('')+'</tbody>';
   document.querySelectorAll('#p-vt .row').forEach(tr=>tr.onclick=()=>{const k=tr.dataset.v;pOpen.has(k)?pOpen.delete(k):pOpen.add(k);pRender();});
-  const t=$('#p-q').value.trim().toLowerCase();let dr=rs.filter(r=>!t||[r.po,r.v,r.p,r.c,r.co].join(' ').toLowerCase().includes(t));
+  const t=$('#p-q').value.trim().toLowerCase();let dr=rs.filter(r=>!t||[r.po,r.v,r.p,r.c,r.co,r.nt].join(' ').toLowerCase().includes(t));
   dr.sort((a,b)=>{const x=a[pKey],y=b[pKey];return (x==null)-(y==null)||(x>y?1:x<y?-1:0)*pDir;});$('#p-cnt').textContent=dr.length+' รายการ';
-  const cols=[['po','เลข PO'],['co','บริษัท'],['v','Vendor'],['p','สินค้า'],['c','รหัส'],['cg','หมวด'],['q','ค้างรับ'],['val','มูลค่า (฿)'],['od','วันที่สั่ง'],['eta','คาดว่าของเข้า'],['d','เกินกำหนด (วัน)']];
-  $('#p-dt').innerHTML='<thead><tr>'+cols.map(c=>'<th data-k="'+c[0]+'">'+c[1]+(pKey===c[0]?(pDir>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr></thead><tbody>'+dr.slice(0,1500).map(r=>'<tr><td>'+esc(r.po)+'</td><td>'+esc(r.co)+'</td><td>'+esc(r.v)+'</td><td>'+esc(r.p)+'</td><td>'+esc(r.c)+'</td><td title="'+esc(r.cl)+'">'+esc(r.cg)+'</td><td class="num">'+r.q+'</td><td class="num">'+baht(r.val)+'</td><td>'+esc(r.od)+'</td><td>'+esc(r.eta||'-')+'</td><td class="num'+(r.d!=null&&r.d<-3?' bad':'')+'">'+(r.d==null?'-':r.d<0?-r.d:0)+'</td></tr>').join('')+'</tbody>';
+  const cols=[['po','เลข PO'],['co','บริษัท'],['v','Vendor'],['p','สินค้า'],['c','รหัส'],['cg','หมวด'],['q','ค้างรับ'],['val','มูลค่า (฿)'],['od','วันที่สั่ง'],['eta','คาดว่าของเข้า'],['d','เกินกำหนด (วัน)'],['nt','สถานะทีม / Comment']];
+  $('#p-dt').innerHTML='<thead><tr>'+cols.map(c=>'<th data-k="'+c[0]+'">'+c[1]+(pKey===c[0]?(pDir>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr></thead><tbody>'+dr.slice(0,1500).map(r=>'<tr><td>'+esc(r.po)+'</td><td>'+esc(r.co)+'</td><td>'+esc(r.v)+'</td><td>'+esc(r.p)+'</td><td>'+esc(r.c)+'</td><td title="'+esc(r.cl)+'">'+esc(r.cg)+'</td><td class="num">'+r.q+'</td><td class="num">'+baht(r.val)+'</td><td>'+esc(r.od)+'</td><td>'+esc(r.eta||'-')+'</td><td class="num'+(r.d!=null&&r.d<-3?' bad':'')+'">'+(r.d==null?'-':r.d<0?-r.d:0)+'</td><td>'+(r.ns&&r.ns!=='ปกติ'?'<span class="tag">'+esc(r.ns)+'</span> ':'')+esc(r.nt)+'</td></tr>').join('')+'</tbody>';
   document.querySelectorAll('#p-dt th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(pKey===k)pDir=-pDir;else{pKey=k;pDir=1;}pRender();});
 }
 $('#p-q').oninput=pRender;$('#p-vsort').onchange=pRender;$('#p-co').onchange=pRender;$('#p-cat').onchange=pRender;

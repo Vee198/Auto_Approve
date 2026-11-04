@@ -1062,3 +1062,16 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - **`master_sync` (Master → dp: po_out_ekw)**: domain ทั้งแบบ stock.move และแบบบรรทัด PO เพิ่ม `order_id.<field> != True`
 - เทสต์ `python tests\test_po_cancelled.py` (6) · `test_po_view` ปรับคีย์ `cancelled`
 - **ยังไม่ได้ตรวจกับ Odoo จริง** — รีสตาร์ท RUN.bat แล้วดูหน้าต่างบอทว่าขึ้นชื่อ field ไหม · ถ้าขึ้น "หา field Cancelled PO ไม่ได้" แปลว่าป้ายไม่ตรง/ไม่มีสิทธิ์ → ส่งรูปหน้าต่างมา
+
+## 📝 4 พ.ย. 2569 รอบ 13 — PO ค้างรับ: คอลัมน์ "สถานะ (ทีม) / Comment" ต่อบรรทัด + filter ไม่รวมขยะ
+
+เจ้าของ: *"ขอ text box ไว้ comment บางทีจับไม่ได้ เป็นขยะในขยะ ต้อง comment ว่าไม่ต้องยุ่งกับมัน · เพิ่ม column Status ว่าปกติแล้วหรือยัง + Filter Without ขยะ จะได้ส่งเมลไม่สับสน"*
+ตอบคำถาม: ผูก **ต่อบรรทัด PO (purchase.order.line id)** · Status = **ปกติ / กำลังตามอยู่ / ขยะ-ไม่ต้องสนใจ** · **ขยะ = ตัดจากข้อมูลส่ง dp ด้วย** · filter **ติ๊กไว้เป็นค่าเริ่มต้น**
+- **`odoo/po_notes.py` (ใหม่)**: เก็บใน **`logs/po_notes.json`** `{"<line_id>": {status, comment, po, product, by, at}}` (เขียนแบบ tmp→replace · ปกติ + comment ว่าง = ลบ · comment ≤500 ตัว) — **ไม่เขียนอะไรลง Odoo** · `load / save_note / attach / filter_marked / junk_line_ids` · `STATUS = {"": ปกติ, "follow": กำลังตามอยู่, "junk": ขยะ-ไม่ต้องสนใจ}`
+- `po_dates`: แถวมี `line_id` · `fetch_outstanding_po_lines` เรียก `po_notes.attach()` → `note_status, note, note_by, note_at, note_status_label` · **`filter_ex(view=False)` (ทางส่ง dp) ตัด `note_status == "junk"` เสมอ** · view=True ไม่ตัด (ให้ checkbox คุม) · Excel เพิ่มคอลัมน์ **"สถานะ (ทีม)", "Comment"** (16 คอลัมน์ A–P)
+- `master_sync` (Master → dp po_out_ekw): หัก qty ของ stock.move ขาเข้าที่ค้างของบรรทัดที่ mark ขยะ (`junk_line_ids`) · log `🗑 หักบรรทัดที่ทีม mark ขยะ …`
+- **server**: `POST /api/po_note {line_id, status, comment, po, product}` (by = ชื่อผู้ login) · `?hide_marked` / body `hide_marked` (ไม่ส่ง = ซ่อน) ใช้กับ `/api/po_dates`, Export Excel, พรีวิว/ส่งอีเมลรวม + Dashboard (`filter_marked`) · ตอบ `hidden_marked`
+- **UI แท็บ PO ค้างรับ**: คอลัมน์ท้าย **"สถานะ (ทีม) / Comment"** = dropdown (สีส้ม = กำลังตาม · สีแดง = ขยะ) + ช่องพิมพ์ comment (บันทึกเมื่อเปลี่ยน/กด Enter/คลิกออก) + "ใคร · เมื่อไร" · checkbox **"ไม่รวมรายการที่ทีม mark ขยะ"** (`#pd-nojunk`, ติ๊กไว้) · ตั้งเป็นขยะตอนติ๊กอยู่ = แถวหายทันที · บรรทัดนับ "ซ่อนที่ทีม mark ขยะ N"
+- Dashboard แท็บ PO: คอลัมน์ "สถานะทีม / Comment" + ค้นหาใน comment ได้ (`FIELDS` เพิ่ม `note_status_label, note`)
+- เทสต์ `python tests\test_po_notes.py` (8) · `test_po_report` = 16 คอลัมน์
+- หมายเหตุ: note ผูก line id ของ Odoo — ถ้า PO ถูกแก้จนบรรทัดถูกลบ/สร้างใหม่ note เดิมจะไม่ตามไป · `logs/po_notes.json` ขึ้น git ไปด้วย (เป็น backup ข้ามเครื่อง)

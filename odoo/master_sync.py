@@ -367,6 +367,24 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
             q = row.get("product_qty") or 0
             if pid and q > 0:
                 po_out[pid] = q
+        # 4/11/2026 รอบ 13: บรรทัดที่ทีม mark "ขยะ-ไม่ต้องสนใจ" ในแท็บ PO ค้างรับ (logs/po_notes.json) = ของไม่มา → หักออก
+        try:
+            from odoo.po_notes import junk_line_ids
+            jl = junk_line_ids()
+            if jl:
+                gj = await rpc.read_group("stock.move", mv_dom + [["purchase_line_id", "in", jl]], ["product_qty"], ["product_id"])
+                cut = 0.0
+                for row in gj:
+                    pid = _gid(row.get("product_id"))
+                    if pid in po_out:
+                        q = float(row.get("product_qty") or 0)
+                        po_out[pid] = max(0.0, po_out[pid] - q)
+                        cut += q
+                po_out = {p: q for p, q in po_out.items() if q > 0}
+                if cut:
+                    say(f"   🗑 หักบรรทัดที่ทีม mark ขยะ {len(jl):,} บรรทัด รวม {cut:,.0f} หน่วย")
+        except Exception as e:  # noqa: BLE001
+            say(f"   อ่าน po_notes (บรรทัดขยะ) ไม่ได้: {e}")
         # รายงานว่าตัดผีออกไปเท่าไร — ถ้าตัวเลขนี้โตขึ้นเรื่อย ๆ แปลว่าทีมยกเลิก PO โดยไม่ยกเลิกใบรับ
         try:
             gh = await rpc.read_group("stock.move", mv_dom + [["purchase_line_id.order_id.state", "not in", LIVE_PO_STATES]],

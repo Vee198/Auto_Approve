@@ -23,7 +23,7 @@ def run():
     ok = 0
     heads = [h for _, h in REPORT_COLS]
     assert heads == ["เลขที่ PO", "บริษัท", "Vendor", "สินค้า", "รหัส SLC-MASTER-INV", "รหัส Odoo", "หมวด (Category)", "ค้างรับ",
-                     "สั่ง", "รับแล้ว", "มูลค่าค้างรับ (บาท)", "วันที่สั่ง", "คาดว่าของเข้า", "เกินกำหนด (วัน)"]; ok += 1
+                     "สั่ง", "รับแล้ว", "มูลค่าค้างรับ (บาท)", "วันที่สั่ง", "คาดว่าของเข้า", "เกินกำหนด (วัน)", "สถานะ (ทีม)", "Comment"]; ok += 1
     with tempfile.TemporaryDirectory() as d:
         res = build_po_report(ROWS, Path(d), "ปี 2026 · Aesthetic Answer")
         assert res["rows"] == 3 and res["late"] == 2 and res["late_gt3"] == 1, res; ok += 1

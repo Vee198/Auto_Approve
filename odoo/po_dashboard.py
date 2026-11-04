@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "dashboard_po" / "build_po_dashboard.js"
 EXPIRY_SCRIPT = ROOT / "dashboard_expiry" / "build_expiry_dashboard.js"
-FIELDS = ("po", "company", "partner", "product", "code", "qty", "value", "days", "order_date", "eta", "category", "category_label")
+FIELDS = ("po", "company", "partner", "product", "code", "qty", "value", "days", "order_date", "eta", "category", "category_label", "note_status_label", "note")
 EXPIRY_FIELDS = ("product", "product_code", "code", "category", "category_label", "warranty", "lot", "location", "loc_kind",
                  "company", "qty", "uom", "exp", "days", "status", "value", "cost_unit")
 

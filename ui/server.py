@@ -359,12 +359,16 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         from odoo.po_dates import filter_ghost, hidden_counts
         hide_ghost = _ghost(req.query_params.get("hide_ghost"))
         rows, hidden_ghost = filter_ghost(rows, hide_ghost)          # 4/11/2026 รอบ 11: ใบรับ "/" ค้างทั้งที่ Done+Bill ครบ
+        from odoo.po_notes import filter_marked
+        hide_marked = _ghost(req.query_params.get("hide_marked"))
+        rows, hidden_marked = filter_marked(rows, hide_marked)        # 4/11/2026 รอบ 13: ทีม mark "ขยะ-ไม่ต้องสนใจ"
         hc = hidden_counts(in_co, include_ex)
         return {"rows": rows, "year": year, "include_ex": include_ex, "hidden_ex": hidden_ex,
                 "hidden_junk": count_junk(in_co),   # 4/11/2026: ใบรับค้างทั้งที่รับครบแล้ว (ตัดเสมอ)
                 "hidden_no_code": hc["no_code"], "hidden_partial": hc["partial"],   # 4/11/2026 รอบ 2 (เฉพาะหน้าจอ)
                 "company": company_ids, "hidden_company": hidden_company,
                 "hide_ghost": hide_ghost, "hidden_ghost": hidden_ghost, "hidden_cancelled": hc["cancelled"],
+                "hide_marked": hide_marked, "hidden_marked": hidden_marked,
                 "companies": companies_in(all_rows), "categories": cats, "cat": cat or ""}   # ให้หน้า UI สร้าง dropdown บริษัทเองจากข้อมูลจริง
 
     @app.post("/api/export_po_dates")
@@ -417,6 +421,19 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             atts.append((f"po_dashboard_{datetime.now():%Y%m%d}.html", html_bytes, "text/html"))
         return atts, why
 
+    @app.post("/api/po_note")
+    async def po_note(req: Request):
+        """บันทึก Status/Comment ของทีมต่อบรรทัด PO (logs/po_notes.json — ไม่แตะ Odoo) · body: {line_id, status, comment, po, product}
+        status: "" ปกติ · "follow" กำลังตามอยู่ · "junk" ขยะ-ไม่ต้องสนใจ (ตัดจากเมล/Dashboard/dp)"""
+        from odoo.po_notes import STATUS, save_note
+        body = await req.json()
+        try:
+            rec = save_note(body.get("line_id"), body.get("status") or "", body.get("comment") or "", body.get("po") or "",
+                            body.get("product") or "", getattr(state.get("session"), "user_name", "") or "")
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"error": str(e)}, status_code=400)
+        return {"ok": True, "note": rec, "label": STATUS.get(rec.get("status", ""), "ปกติ")}
+
     @app.post("/api/export_po_report")
     async def export_po_report(req: Request):
         """📗 Export Excel แท็บ "📦 PO ค้างรับ" — รายบรรทัด คอลัมน์เหมือนตารางในแอป (3 พ.ย. 2569)
@@ -436,6 +453,8 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 rows, _hx = filter_ex(in_co, _flag(body.get("include_ex")), view=True)
                 from odoo.po_dates import filter_ghost
                 rows, _hg = filter_ghost(rows, _ghost(body.get("hide_ghost")))
+                from odoo.po_notes import filter_marked
+                rows, _hm = filter_marked(rows, _ghost(body.get("hide_marked")))
                 res = build_po_report(rows, HERE.parent / "exports", str(body.get("scope") or ""))
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
@@ -445,7 +464,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         """checkbox "ซ่อนใบรับ '/' ค้าง" — ไม่ส่งมา = ซ่อน (ค่าเริ่มต้น)"""
         return True if v is None or v == "" else _flag(v)
 
-    async def _combined_collect(year, include_ex: bool, company_ids, cat, hide_ghost: bool = True) -> dict:
+    async def _combined_collect(year, include_ex: bool, company_ids, cat, hide_ghost: bool = True, hide_marked: bool = True) -> dict:
         """ข้อมูลอีเมลรวม (4/11/2026 รอบ 8): PO ค้างรับ (ตัวกรองแท็บ PO) + วันหมดอายุ (บริษัท/หมวดเดียวกัน · ทุกที่เก็บ ·
         หมดอายุแล้วปีนี้ + ใกล้หมด ≤warn_days) — ต้องเรียกใต้ lock"""
         from odoo.category import filter_category
@@ -458,6 +477,8 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         po_rows, _hidden = filter_ex(in_co, include_ex, view=True)
         from odoo.po_dates import filter_ghost
         po_rows, _hg = filter_ghost(po_rows, hide_ghost)
+        from odoo.po_notes import filter_marked
+        po_rows, _hm = filter_marked(po_rows, hide_marked)
         po_summ = state["mailer"].build_po_dates_summary(po_rows, year)
         xfilters = {"horizon": "soon", "location": None, "q": None, "company": company_ids, "category": cat or None}
         ex_rows, meta = await _expiry_fetch(xfilters)
@@ -516,7 +537,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             try:
                 c = await _combined_collect(year, _flag(req.query_params.get("include_ex")),
                                             _companies(req.query_params.get("company")), req.query_params.get("cat") or None,
-                                            _ghost(req.query_params.get("hide_ghost")))
+                                            _ghost(req.query_params.get("hide_ghost")), _ghost(req.query_params.get("hide_marked")))
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
         mcfg = state["config"].get("mail", {}).get("summary", {})
@@ -547,7 +568,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         async with lock:
             try:
                 c = await _combined_collect(year, _flag(body.get("include_ex")), _companies(body.get("company")), body.get("cat") or None,
-                                            _ghost(body.get("hide_ghost")))
+                                            _ghost(body.get("hide_ghost")), _ghost(body.get("hide_marked")))
                 atts, dash_why = await asyncio.to_thread(_combined_attachments, c)
                 res = await mailer.send_mail(c["summ"]["subject"], c["summ"]["html"], to, cc, attachments=atts)
             except Exception as e:  # noqa: BLE001

@@ -120,6 +120,8 @@ def filter_ex(rows: list[dict], include_ex: bool = False, view: bool = False) ->
         เจ้าของเลือกเอง: "ตัด backorder '/' ที่ค้างหลังมีใบ Done แล้ว" · PO ใหม่ที่ยังไม่เคยรับเลย (ใบ "/" ใบเดียว) ยังแสดง
       dp ยังได้บรรทัดพวกนี้ (ใช้ default_code จับคู่ได้ / ยอดค้างจริงสำหรับวางแผน) — ถ้าจะตัดฝั่ง dp ด้วยต้องถามเจ้าของก่อน"""
     live = [r for r in rows if not r.get("is_junk") and not r.get("is_cancelled")]   # 4/11 รอบ 12: Cancelled PO = Yes ตัดทุกที่ (รวม dp)
+    if not view:   # 4/11 รอบ 13: ข้อมูลส่ง dp ตัดบรรทัดที่ทีม mark "ขยะ" เสมอ (หน้าจอใช้ checkbox → po_notes.filter_marked)
+        live = [r for r in live if r.get("note_status") != "junk"]
     if view:
         live = [r for r in live if (r.get("code") or "").strip() and not (r.get("qty_received") or 0) > 0]
     if include_ex:
@@ -263,6 +265,7 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
             "is_service": is_service_code(prod.get("default_code")),
             "po": order.get("name") or (l["order_id"][1] if l.get("order_id") else ""),
             "po_id": l["order_id"][0] if l.get("order_id") else None,
+            "line_id": l.get("id"),
             "is_cancelled": bool(order.get("_cancelled")),     # ติ๊ก "Cancelled PO" ใน Odoo — ตัดทุกที่ (filter_ex)
             "open_picks": sorted(open_picks.get(l.get("id"), set())),
             "company": order["company_id"][1] if order.get("company_id") else "",
@@ -286,6 +289,8 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
         })
     for r in out:
         _tag_category(r, r.get("inv_id"), None)      # category / category_label (CSA/FGC/FGP/FGS/FM1/FM2/FM3 · ไม่ตรง = OTHER)
+    from .po_notes import attach as _attach_notes
+    _attach_notes(out)                                 # 4/11 รอบ 13: Status/Comment ของทีม (logs/po_notes.json)
     try:
         await attach_receipt_bill(rpc, out)
     except Exception as e:  # noqa: BLE001 — อ่านใบรับ/บิลไม่ได้ = ไม่ตัด (ghost=False) แต่หน้าจอยังทำงาน
@@ -399,7 +404,8 @@ async def build_po_dates_export(rpc, out_dir: Path, year: int | None = None, inc
 REPORT_COLS = [("po", "เลขที่ PO"), ("company", "บริษัท"), ("partner", "Vendor"), ("product", "สินค้า"),
                ("code", "รหัส SLC-MASTER-INV"), ("inv_id", "รหัส Odoo"), ("category_label", "หมวด (Category)"), ("qty", "ค้างรับ"),
                ("qty_ordered", "สั่ง"), ("qty_received", "รับแล้ว"), ("value", "มูลค่าค้างรับ (บาท)"), ("order_date", "วันที่สั่ง"),
-               ("eta", "คาดว่าของเข้า"), ("overdue", "เกินกำหนด (วัน)")]
+               ("eta", "คาดว่าของเข้า"), ("overdue", "เกินกำหนด (วัน)"),
+               ("note_status_label", "สถานะ (ทีม)"), ("note", "Comment")]
 
 
 def _short_company(name: str) -> str:
@@ -471,10 +477,10 @@ def build_po_report(rows: list[dict], out_dir: Path, scope: str = "") -> dict:
                 cell.fill = late_fill
         if (r["overdue"] or 0) > 3:                                # ตัวหนาแดงเมื่อเกิน 3 วัน (กติกาเดียวกับตาราง/อีเมล)
             ws.cell(row=ws.max_row, column=od_col).font = red
-    for col, w in zip("ABCDEFGHIJKLMN", [14, 18, 34, 46, 18, 22, 30, 11, 11, 11, 16, 12, 13, 12]):
+    for col, w in zip("ABCDEFGHIJKLMNOP", [14, 18, 34, 46, 18, 22, 30, 11, 11, 11, 16, 12, 13, 12, 16, 40]):
         ws.column_dimensions[col].width = w
     ws.freeze_panes = "A3"
-    ws.auto_filter.ref = f"A2:N{ws.max_row}"
+    ws.auto_filter.ref = f"A2:P{ws.max_row}"
     wb.save(path)
     res.update(path=str(path), format="xlsx")
     return res
