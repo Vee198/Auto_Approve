@@ -481,14 +481,20 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         po_rows, _hm = filter_marked(po_rows, hide_marked)
         po_summ = state["mailer"].build_po_dates_summary(po_rows, year)
         xfilters = {"horizon": "soon", "location": None, "q": None, "company": company_ids, "category": cat or None}
-        ex_rows, meta = await _expiry_fetch(xfilters)
-        await _expiry_costs(ex_rows)
+        # 4/11/2026 รอบ 15: ดึงทุกล็อตของบริษัท/หมวดนี้ — อีเมล+Excel ใช้เฉพาะ ≤warn_days (ex_rows) · Dashboard ได้ทุกล็อต (ex_all)
+        from odoo.expiry import filter_rows as _fr
+        ex_all, meta = await _expiry_fetch({**xfilters, "horizon": "all"}, apply_horizon=False)
+        ex_all = filter_category(ex_all, cat)
+        await _expiry_costs(ex_all)
+        ex_rows = _fr(ex_all, "soon", None, None, category=cat or None)
+        _keep = {id(r) for r in ex_rows}
+        ex_all = [r for r in ex_all if id(r) in _keep or r.get("status") in ("watch", "ok")]   # ไม่เอาของหมดอายุปีก่อนๆ (เหมือนเดิม)
         ex_scope = _expiry_scope(xfilters, meta)
         ex_summ = build_expiry_mail(ex_rows, meta["warn_days"], meta["watch_days"], ex_scope)
         ff = await _fefo_collect(company_ids)
         summ = build_combined(po_summ, ex_summ, year, ff)
         po_scope = ("PO ปี " + str(year) if year else "PO ทุกปี") + (f" · หมวด {cat}" if cat else "")
-        return {"summ": summ, "po_rows": po_rows, "ex_rows": ex_rows, "meta": meta, "po_scope": po_scope, "ex_scope": ex_scope, "ff": ff}
+        return {"summ": summ, "po_rows": po_rows, "ex_rows": ex_rows, "meta": meta, "po_scope": po_scope, "ex_scope": ex_scope, "ff": ff, "ex_all": ex_all}
 
     async def _fefo_collect(company_ids) -> dict:
         """FIFO Analysis (FEFO) 90 วัน — อ่านไม่ได้ = {"error"} อีเมล/Dashboard ยังไปต่อ (4/11/2026 รอบ 9) · ต้องเรียกใต้ lock"""
@@ -521,7 +527,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             if res.get("path"):
                 p = Path(res["path"])
                 atts.append((f"expiry_{day}{p.suffix.lower()}", p.read_bytes(), xlsx if p.suffix.lower() == ".xlsx" else "text/csv"))
-        html_bytes, why = build_combined_dashboard(c["po_rows"], c["ex_rows"], c["po_scope"], c["ex_scope"],
+        html_bytes, why = build_combined_dashboard(c["po_rows"], c.get("ex_all") or c["ex_rows"], c["po_scope"], c["ex_scope"],
                                                    c["meta"]["warn_days"], save_dir=HERE.parent / "exports", ff=c.get("ff"))
         if html_bytes:
             atts.append((f"dashboard_{day}.html", html_bytes, "text/html"))
