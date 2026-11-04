@@ -345,3 +345,6 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 ## 🧾 PO ค้างรับ: ซ่อนใบรับ "/" ค้าง + ดูคู่ Vendor Bill (4/11/2026 รอบ 11 — รายละเอียดใน CLAUDE.md)
 - `attach_receipt_bill` / `filter_ghost` ใน `odoo/po_dates.py` · ghost = ใบค้างทุกใบเป็น "/" + มีใบรับ Done ≥1 + Bill posted ≥ ใบรับ Done · checkbox `#pd-ghost` ค่าเริ่มต้น = ซ่อน · ส่ง dp ไม่ตัด
 - เทสต์ `python tests\test_po_ghost.py` (5)
+
+## 🚫 PO ที่ติ๊ก "Cancelled PO" = ตัดทุกที่รวม dp (4/11/2026 รอบ 12)
+- `po_dates.cancel_flag_field` หา boolean field ตามป้ายจาก fields_get · `is_cancelled` ตัดใน `filter_ex` เสมอ · master_sync เพิ่ม domain · เทสต์ `test_po_cancelled.py` (6)

@@ -85,6 +85,31 @@ def is_service_code(inv_id: str) -> bool:
     return str(inv_id or "").strip().upper().startswith("OSX")
 
 
+_CANCEL_FIELD: dict = {}   # cache ต่อ session: {"name": str | None}
+
+
+async def cancel_flag_field(rpc) -> str | None:
+    """หา boolean field "Cancelled PO" (ฟิลด์ custom ของ SLC — ติ๊กเมื่อ PO ถูกยกเลิกแต่สถานะยังเป็น Purchase Order/Locked
+    เช่น PO2606-0451: Log note "No → Yes (Cancelled PO)" แล้วเปิดใหม่เป็น PO2607-0022) · 4/11/2026 รอบ 12
+    หาจาก fields_get ตามป้ายชื่อ (ไม่ hardcode ชื่อ field) · ไม่เจอ/อ่านไม่ได้ = None (ไม่ตัดอะไร)"""
+    if "name" in _CANCEL_FIELD:
+        return _CANCEL_FIELD["name"]
+    name = None
+    try:
+        fg = await rpc.call("purchase.order", "fields_get", [], {"attributes": ["string", "type"]})
+        bools = {k: str(v.get("string") or "").strip().lower() for k, v in fg.items() if v.get("type") == "boolean"}
+        exact = [k for k, s in bools.items() if s in ("cancelled po", "canceled po", "cancel po", "po cancelled", "po canceled")]
+        loose = [k for k, s in bools.items() if "cancel" in s and ("po" in s.split() or "purchase" in s)]
+        name = (exact or loose or [None])[0]
+    except Exception as e:  # noqa: BLE001 — ไม่ cache ความล้มเหลว (รอบหน้าลองใหม่)
+        print(f"[po_dates] หา field Cancelled PO ไม่ได้: {(str(e).splitlines() or [repr(e)])[0][:120]}")
+        return None
+    _CANCEL_FIELD["name"] = name
+    if name:
+        print(f"[po_dates] ตัด PO ที่ติ๊ก Cancelled PO (field {name})")
+    return name
+
+
 def filter_ex(rows: list[dict], include_ex: bool = False, view: bool = False) -> tuple[list[dict], int]:
     """คัดบรรทัด EX (ค่าใช้จ่าย) + OSX (ค่าบริการ) ออก และ **ตัด PO ขยะเสมอ** (is_junk — ดู fetch_outstanding_po_lines)
     คืน (บรรทัดที่เหลือ, จำนวนที่ซ่อนเพราะ EX/บริการ)  include_ex=True = ไม่กรอง EX/บริการ (ขยะยังตัดเสมอ)
@@ -94,7 +119,7 @@ def filter_ex(rows: list[dict], include_ex: bool = False, view: bool = False) ->
       - backorder ที่ค้างหลังมีใบรับ Done แล้ว (qty_received > 0) — เคส PO2610-0268: REC…0238/0239 Done + ใบ "/" Ready ค้าง
         เจ้าของเลือกเอง: "ตัด backorder '/' ที่ค้างหลังมีใบ Done แล้ว" · PO ใหม่ที่ยังไม่เคยรับเลย (ใบ "/" ใบเดียว) ยังแสดง
       dp ยังได้บรรทัดพวกนี้ (ใช้ default_code จับคู่ได้ / ยอดค้างจริงสำหรับวางแผน) — ถ้าจะตัดฝั่ง dp ด้วยต้องถามเจ้าของก่อน"""
-    live = [r for r in rows if not r.get("is_junk")]
+    live = [r for r in rows if not r.get("is_junk") and not r.get("is_cancelled")]   # 4/11 รอบ 12: Cancelled PO = Yes ตัดทุกที่ (รวม dp)
     if view:
         live = [r for r in live if (r.get("code") or "").strip() and not (r.get("qty_received") or 0) > 0]
     if include_ex:
@@ -105,13 +130,19 @@ def filter_ex(rows: list[dict], include_ex: bool = False, view: bool = False) ->
 
 def hidden_counts(rows: list[dict], include_ex: bool = False) -> dict:
     """จำนวนที่ถูกตัดแยกเหตุผล (ลำดับเดียวกับ filter_ex(view=True)) — ใช้บรรทัดนับของแท็บ"""
-    live = [r for r in rows if not r.get("is_junk")]
+    live = [r for r in rows if not r.get("is_junk") and not r.get("is_cancelled")]
     no_code = [r for r in live if not (r.get("code") or "").strip()]
     rest = [r for r in live if (r.get("code") or "").strip()]
     partial = [r for r in rest if (r.get("qty_received") or 0) > 0]
     rest = [r for r in rest if not (r.get("qty_received") or 0) > 0]
-    return {"junk": len(rows) - len(live), "no_code": len(no_code), "partial": len(partial),
+    return {"junk": sum(1 for r in rows if r.get("is_junk")), "cancelled": sum(1 for r in rows if r.get("is_cancelled") and not r.get("is_junk")),
+            "no_code": len(no_code), "partial": len(partial),
             "ex": 0 if include_ex else sum(1 for r in rest if r.get("is_ex"))}
+
+
+def count_cancelled(rows: list[dict]) -> int:
+    """จำนวนบรรทัดของ PO ที่ติ๊ก Cancelled PO (ตัดเสมอ) — โชว์ในบรรทัดนับของแท็บ"""
+    return sum(1 for r in rows if r.get("is_cancelled") and not r.get("is_junk"))
 
 
 def count_junk(rows: list[dict]) -> int:
@@ -204,6 +235,14 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
     except Exception:  # noqa: BLE001
         orders = await rpc.read("purchase.order", order_ids, ["name", "date_order", "partner_id", "company_id"])
     order_by_id = {o["id"]: o for o in orders}
+    cf = await cancel_flag_field(rpc)
+    if cf:
+        try:
+            for o in await rpc.read("purchase.order", order_ids, [cf]):
+                if o.get(cf) and o["id"] in order_by_id:
+                    order_by_id[o["id"]]["_cancelled"] = True
+        except Exception as e:  # noqa: BLE001
+            print(f"[po_dates] อ่าน {cf} ไม่ได้: {(str(e).splitlines() or [repr(e)])[0][:120]}")
 
     product_ids = sorted({l["product_id"][0] for l in lines if l.get("product_id")})
     products = await rpc.read("product.product", product_ids, ["ref_old_id", "default_code", "name"])
@@ -224,6 +263,7 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
             "is_service": is_service_code(prod.get("default_code")),
             "po": order.get("name") or (l["order_id"][1] if l.get("order_id") else ""),
             "po_id": l["order_id"][0] if l.get("order_id") else None,
+            "is_cancelled": bool(order.get("_cancelled")),     # ติ๊ก "Cancelled PO" ใน Odoo — ตัดทุกที่ (filter_ex)
             "open_picks": sorted(open_picks.get(l.get("id"), set())),
             "company": order["company_id"][1] if order.get("company_id") else "",
             "company_id": order["company_id"][0] if order.get("company_id") else None,

@@ -38,7 +38,7 @@ def run():
     assert [r["po"] for r in kept] == ["A"]; ok += 1
     kept, _ = filter_ex(ROWS)                                   # dp (view=False) ยังได้ไม่มีรหัส + backorder
     assert [r["po"] for r in kept] == ["A", "B", "PO2610-0268"]; ok += 1
-    assert hidden_counts(ROWS) == {"junk": 1, "no_code": 1, "partial": 1, "ex": 1}; ok += 1
+    assert hidden_counts(ROWS) == {"junk": 1, "cancelled": 0, "no_code": 1, "partial": 1, "ex": 1}; ok += 1
     rows = asyncio.run(fetch_outstanding_po_lines(RPC(), 2026))
     # ราคา 100 USD/หน่วย × ค้าง 4 = 400 USD ÷ 0.03 = 13,333.33 บาท
     assert abs(rows[0]["value"] - 13333.33) < 0.01, rows[0]["value"]; ok += 1

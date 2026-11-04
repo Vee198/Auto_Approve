@@ -1052,3 +1052,13 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - UI แท็บ PO ค้างรับ: checkbox **`#pd-ghost` "ซ่อนใบรับ "/" ค้าง (มีใบรับ Done + Vendor Bill ครบแล้ว)" ติ๊กไว้เป็นค่าเริ่มต้น** · บรรทัดนับ "ซ่อนใบรับ "/" ค้าง (Done+Bill ครบ) N" · ใต้เลข PO แสดง **"รับ Done x · Bill y"** (+ ป้าย "ใบ / ค้าง" เมื่อเป็น ghost แต่เอาติ๊กออก) · tooltip บอกชื่อใบรับ Done / Bill / ใบค้าง
 - เทสต์ `python tests\test_po_ghost.py` (5: เคส PO2603-0166 · PO ใหม่ · บิลไม่ครบ · ใบมีเลข · บิล draft · ไม่มีข้อมูล) · เทสต์ PO เดิมยังผ่าน
 - **ยังไม่ได้ตรวจกับ Odoo จริง** — เปิดแท็บแล้วเอาติ๊กออก ดู PO2603-0166 ต้องขึ้น "รับ Done 2 · Bill 2 · ใบ / ค้าง" · ถ้าอ่าน `account.move` ไม่ได้ (สิทธิ์บัญชี) log จะขึ้น `[po_dates] อ่านใบรับ Done / Vendor Bill ไม่ได้` และไม่ตัดอะไร
+
+## 🚫 4 พ.ย. 2569 รอบ 12 — ตัด PO ที่ติ๊ก "Cancelled PO" (ยกเลิกแต่สถานะยัง Locked) ทุกที่ รวม dp
+
+เจ้าของ (เคส **PO2606-0451** สถานะ LOCKED · Log note "No → Yes (Cancelled PO)" + "ยกเลิก เปิดใหม่ PO2607-0022 เนื่องจาก GEN ราคาผิด"): *"เอาตัวที่ขึ้น Cancelled ใน Log note ออกไปด้วย"* · ตอบคำถาม: **ตัดทุกที่ รวมข้อมูลที่ส่ง dp**
+- SLC ใช้ **boolean field custom "Cancelled PO"** บน purchase.order (ยกเลิก PO โดยไม่เปลี่ยน state → state ยังเป็น purchase/done ใบรับยังค้าง)
+- `po_dates.cancel_flag_field(rpc)`: หาชื่อ field จาก `fields_get` ตามป้าย (exact: "Cancelled PO"/"Canceled PO"/…; สำรอง: boolean ที่ป้ายมี cancel + po/purchase) — **ไม่ hardcode ชื่อ field** · cache ต่อ process (ล้ม = ไม่ cache, ไม่ตัด) · log `[po_dates] ตัด PO ที่ติ๊ก Cancelled PO (field …)` ครั้งแรก
+- `fetch_outstanding_po_lines` อ่าน field นั้นของใบ → แถว `is_cancelled` · **`filter_ex` ตัดเสมอ (เหมือน is_junk)** → แท็บ/Excel/อีเมล/Dashboard + ปุ่ม 🚀/auto push วันที่ PO / open_pos ขึ้น dp + CSV Export ให้ dp ไม่มี PO นี้ · `count_cancelled`, `hidden_counts()["cancelled"]` · แท็บแสดง "ตัด PO ที่ติ๊ก Cancelled PO N"
+- **`master_sync` (Master → dp: po_out_ekw)**: domain ทั้งแบบ stock.move และแบบบรรทัด PO เพิ่ม `order_id.<field> != True`
+- เทสต์ `python tests\test_po_cancelled.py` (6) · `test_po_view` ปรับคีย์ `cancelled`
+- **ยังไม่ได้ตรวจกับ Odoo จริง** — รีสตาร์ท RUN.bat แล้วดูหน้าต่างบอทว่าขึ้นชื่อ field ไหม · ถ้าขึ้น "หา field Cancelled PO ไม่ได้" แปลว่าป้ายไม่ตรง/ไม่มีสิทธิ์ → ส่งรูปหน้าต่างมา

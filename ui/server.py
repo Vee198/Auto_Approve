@@ -364,7 +364,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 "hidden_junk": count_junk(in_co),   # 4/11/2026: ใบรับค้างทั้งที่รับครบแล้ว (ตัดเสมอ)
                 "hidden_no_code": hc["no_code"], "hidden_partial": hc["partial"],   # 4/11/2026 รอบ 2 (เฉพาะหน้าจอ)
                 "company": company_ids, "hidden_company": hidden_company,
-                "hide_ghost": hide_ghost, "hidden_ghost": hidden_ghost,
+                "hide_ghost": hide_ghost, "hidden_ghost": hidden_ghost, "hidden_cancelled": hc["cancelled"],
                 "companies": companies_in(all_rows), "categories": cats, "cat": cat or ""}   # ให้หน้า UI สร้าง dropdown บริษัทเองจากข้อมูลจริง
 
     @app.post("/api/export_po_dates")

@@ -556,7 +556,7 @@ async function dailyDialog(date) {
 }
 $('#daily').onclick = () => dailyDialog();
 // ---------------- PO ค้างรับ ----------------
-let PD_ROWS = [], PD_HIDDEN_EX = 0, PD_HIDDEN_CO = 0, PD_HIDDEN_JUNK = 0, PD_HIDDEN_NOCODE = 0, PD_HIDDEN_PARTIAL = 0, PD_HIDDEN_GHOST = 0;
+let PD_ROWS = [], PD_HIDDEN_EX = 0, PD_HIDDEN_CO = 0, PD_HIDDEN_JUNK = 0, PD_HIDDEN_NOCODE = 0, PD_HIDDEN_PARTIAL = 0, PD_HIDDEN_GHOST = 0, PD_HIDDEN_CANCEL = 0;
 const pdGhost = () => !$('#pd-ghost') || $('#pd-ghost').checked;   // ซ่อนใบรับ "/" ค้าง (ค่าเริ่มต้น = ซ่อน) — 4/11/2026 รอบ 11
 // ปีที่เลือกอยู่ = ตัวกรอง "วันที่สั่งของ PO" ใช้ร่วมกันทั้งตาราง / ปุ่ม Export / อีเมลสรุป
 // ค่าเริ่มต้น = ปีปัจจุบัน (เจ้าของขอ: PO เก่าค้างจากปีก่อนๆ ใน Odoo มีเยอะ ถ้าโชว์หมดทีมจะตกใจ)
@@ -665,6 +665,7 @@ function renderPoDates() {
     + (PD_HIDDEN_NOCODE ? ` · ซ่อนไม่มีรหัส ${PD_HIDDEN_NOCODE}` : '')
     + (PD_HIDDEN_PARTIAL ? ` · ซ่อน backorder ที่รับไปบางส่วนแล้ว ${PD_HIDDEN_PARTIAL}` : '')
     + (PD_HIDDEN_GHOST ? ` · ซ่อนใบรับ "/" ค้าง (Done+Bill ครบ) ${PD_HIDDEN_GHOST}` : '')
+    + (PD_HIDDEN_CANCEL ? ` · ตัด PO ที่ติ๊ก Cancelled PO ${PD_HIDDEN_CANCEL}` : '')
     + (PD_HIDDEN_CO ? ` · ซ่อนบริษัทอื่น ${PD_HIDDEN_CO}` : '');
   $('#pd-table').innerHTML = PD_ROWS.length
     ? `<table><thead><tr><th></th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th>หมวด</th><th class="num">ค้างรับ</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th class="num">เกินกำหนด (วัน)</th></tr></thead>
@@ -677,7 +678,7 @@ async function loadPoDates() {
   try {
     const r = await fetch('/api/po_dates?' + pdQuery()); const j = await r.json();
     if (j.error) throw new Error(j.error);
-    PD_ROWS = j.rows; PD_HIDDEN_EX = j.hidden_ex || 0; PD_HIDDEN_CO = j.hidden_company || 0; PD_HIDDEN_JUNK = j.hidden_junk || 0; PD_HIDDEN_GHOST = j.hidden_ghost || 0; PD_HIDDEN_NOCODE = j.hidden_no_code || 0; PD_HIDDEN_PARTIAL = j.hidden_partial || 0;
+    PD_ROWS = j.rows; PD_HIDDEN_EX = j.hidden_ex || 0; PD_HIDDEN_CO = j.hidden_company || 0; PD_HIDDEN_JUNK = j.hidden_junk || 0; PD_HIDDEN_GHOST = j.hidden_ghost || 0; PD_HIDDEN_CANCEL = j.hidden_cancelled || 0; PD_HIDDEN_NOCODE = j.hidden_no_code || 0; PD_HIDDEN_PARTIAL = j.hidden_partial || 0;
     pdCoRender(j.companies, j.company); pdCatRender(j.categories); renderPoDates();
     $('#status').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
   } catch (e) {

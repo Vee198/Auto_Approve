@@ -334,10 +334,13 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
     #   (po_dates.fetch_outstanding_po_lines กรอง order_id.state อยู่แล้ว จึงได้แค่ของจริง 3,000)
     #   ตัวเลขที่ตัดออกพิมพ์ให้เห็นทุกรอบ (ghost_qty) · รายละเอียดรายใบดูด้วย ghost_po_report.py
     from odoo.ghost_po import LIVE_PO_STATES, OPEN_MOVE_STATES
+    from odoo.po_dates import cancel_flag_field
+    cf = await cancel_flag_field(rpc)   # 4/11/2026 รอบ 12: PO ที่ติ๊ก "Cancelled PO" (ยกเลิกแต่สถานะยัง Locked) = ของไม่มา
     po_out_lines: dict[int, float] = {}
     try:
         g = await rpc.read_group("purchase.order.line",
-                                 [["order_id.state", "in", LIVE_PO_STATES], ["company_id", "=", company_id]],
+                                 [["order_id.state", "in", LIVE_PO_STATES], ["company_id", "=", company_id]]
+                                 + ([["order_id." + cf, "!=", True]] if cf else []),
                                  ["product_qty", "qty_received"], ["product_id"])
         for row in g:
             pid = _gid(row.get("product_id"))
@@ -356,7 +359,8 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
                   #   (PO2602-0114 Ulthera Tip 2,355) · ใบคืนของที่นี่ picking_type_code = incoming จึงต้องดู location ปลายทาง
                   ["location_dest_id.usage", "=", "internal"]]
         # ★ กันผี: ต้องเป็นใบ PO ที่ "สั่งจริง" เท่านั้น (ยกเลิก/ยังไม่ยืนยัน = ของไม่ได้กำลังมา)
-        g = await rpc.read_group("stock.move", mv_dom + [["purchase_line_id.order_id.state", "in", LIVE_PO_STATES]],
+        g = await rpc.read_group("stock.move", mv_dom + [["purchase_line_id.order_id.state", "in", LIVE_PO_STATES]]
+                                 + ([["purchase_line_id.order_id." + cf, "!=", True]] if cf else []),
                                  ["product_qty"], ["product_id"])
         for row in g:
             pid = _gid(row.get("product_id"))

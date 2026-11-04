@@ -30,3 +30,5 @@
 2026-11-04T14:08:41,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19733,PO2610-0220,action_sign_prepare,draft,to verify,ok,draft → to verify,False
 2026-11-04T14:08:42,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13488,PR2611-0029,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
 2026-11-04T14:08:42,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13488,PR2611-0029,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-11-04T15:17:14,Veerachai Suwatvanich,"Lumie Lab Co.,Ltd.",purchase.order,19785,PO2611-0001,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-11-04T15:17:58,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19737,PO2610-0224,action_sign_prepare,draft,to verify,ok,draft → to verify,False
