@@ -617,8 +617,18 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         rows = filter_rows(in_co, filters["horizon"], filters["location"], filters["q"], category=filters.get("category")) if apply_horizon else in_co
         meta = {"warn_days": cfg["warn_days"], "watch_days": cfg["watch_days"], "company": filters["company"],
                 "hidden_company": hidden_co, "companies": companies_in(all_rows), "locations": locations_in(in_co),
-                "total_in_company": len(in_co), "categories": categories_in(in_co)}
+                "total_in_company": len(in_co), "categories": categories_in(in_co),
+                # 4/11/2026 รอบ 14: รายชื่อสินค้า (ทุกล็อตของบริษัทที่เลือก) ให้ช่องค้นหาโชว์ชื่อใกล้เคียง
+                "products": sorted(_pc.items(), key=lambda kv: -kv[1]) if (_pc := _count_products(in_co)) else []}
         return rows, meta
+
+    def _count_products(rows: list[dict]) -> dict:
+        out: dict[str, int] = {}
+        for r in rows:
+            n = r.get("product") or ""
+            if n:
+                out[n] = out.get(n, 0) + 1
+        return out
 
     def _expiry_scope(filters: dict, meta: dict) -> str:
         """ข้อความบอกขอบเขตที่เลือก ใช้ในหัวอีเมล/ไฟล์ export"""
