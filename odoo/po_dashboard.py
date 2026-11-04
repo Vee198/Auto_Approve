@@ -100,12 +100,22 @@ def build_expiry_dashboard(rows: list[dict], scope: str = "", warn_days: int = 9
     return out, why
 
 
+def fefo_payload(ff: dict | None, cap: int = 5000) -> dict | None:
+    """ผล fefo.analyze → ข้อมูลแท็บ 🔄 FIFO Analysis (ไม่ฝังบรรทัดหยิบทั้งหมด — เฉพาะที่ผิด สูงสุด cap แถว + สถิติต่อ location)"""
+    if not ff:
+        return None
+    if ff.get("error"):
+        return {"error": ff["error"]}
+    v = sorted(ff.get("violations", []), key=lambda r: r.get("date") or "", reverse=True)[:cap]
+    return {k: ff.get(k) for k in ("days", "n", "wrong", "rate", "expired_due", "locs")} | {"violations": v}
+
+
 COMBINED_SCRIPT = ROOT / "dashboard_combined" / "build_dashboard.js"
 
 
 def build_combined_dashboard(po_rows: list[dict], exp_rows: list[dict], po_scope: str = "", exp_scope: str = "",
                              warn_days: int = 90, node: str | None = None, timeout: int = 60,
-                             save_dir: Path | None = None) -> tuple[bytes | None, str]:
+                             save_dir: Path | None = None, ff: dict | None = None) -> tuple[bytes | None, str]:
     """Dashboard รวมไฟล์เดียว แท็บ 📦 PO ค้างรับ | ⏳ วันหมดอายุ (4/11/2026 รอบ 8 — แทนการแนบ 2 ไฟล์แยก)
     เก็บสำเนา exports\\dashboard_YYYYMMDD_HHMMSS.html"""
     if not po_rows and not exp_rows:
@@ -118,7 +128,8 @@ def build_combined_dashboard(po_rows: list[dict], exp_rows: list[dict], po_scope
                    "buckets": [{"label": l, "lo": lo, "hi": hi} for l, lo, hi in EXP_BUCKETS],
                    "cats": [{"key": k, "label": category_label(k), "color": CAT_COLORS[k]} for k in list(CATEGORIES) + [OTHER]],
                    "kinds": [{"key": k, "label": KIND_LABEL[k], "action": KIND_ACTION[k]} for k in ("branch", "warehouse", "quarantine")],
-                   "rows": [{k: r.get(k) for k in EXPIRY_FIELDS} for r in exp_rows]}}
+                   "rows": [{k: r.get(k) for k in EXPIRY_FIELDS} for r in exp_rows]},
+            "ff": fefo_payload(ff)}
     out, why = run_node(COMBINED_SCRIPT, data, node, timeout)
     _save(out, save_dir, "dashboard")
     return out, why

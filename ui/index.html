@@ -688,7 +688,7 @@ async function poDatesMailDialog() {
   $('#overlay').style.display = 'none';
   const st = j.stats;
   const body = `<div class="sub" style="margin-bottom:8px">📦 PO ค้างรับ ${st.po.pos} PO${st.po.late_pos ? ' · เกินกำหนด ' + st.po.late_pos + ' PO' : ''}${st.po.late_gt3_pos ? ` · <b style="color:var(--bad)">เกิน 3 วัน ${st.po.late_gt3_pos}</b>` : ''}
-    &nbsp;|&nbsp; ⏳ <b style="color:var(--bad)">หมดอายุ ${st.ex.expired} lot</b> (สาขา ${st.ex.branch} · คลัง ${st.ex.warehouse} · รอทำลาย ${st.ex.quarantine}) · ใกล้หมด ${st.ex.soon}</div>
+    &nbsp;|&nbsp; ⏳ <b style="color:var(--bad)">หมดอายุ ${st.ex.expired} lot</b> (สาขา ${st.ex.branch} · คลัง ${st.ex.warehouse} · รอทำลาย ${st.ex.quarantine}) · ใกล้หมด ${st.ex.soon}${st.ff && st.ff.n ? ` &nbsp;|&nbsp; 🔄 หยิบถูก FEFO <b>${st.ff.rate}%</b> (ผิด ${st.ff.wrong} จาก ${st.ff.n})` : ''}</div>
     <div class="sub">ถึง: ${esc(j.to.join(', '))}${j.cc.length ? ' &nbsp;|&nbsp; CC: ' + esc(j.cc.join(', ')) : ''}</div>
     <div class="sub" style="margin:4px 0 8px">เรื่อง: <b>${esc(j.subject)}</b></div>
     ${j.attachment ? `<div class="sub" style="margin:4px 0 8px">📎 ไฟล์แนบ: <b>${esc(j.attachment)}</b> </div>` : ''}

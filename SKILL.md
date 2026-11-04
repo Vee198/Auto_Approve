@@ -335,3 +335,8 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - แนบ: Excel PO · Excel หมดอายุ · `dashboard_YYYYMMDD.html` จาก `dashboard_combined/build_dashboard.js` (สำเนาใน exports\)
 - Dashboard หมดอายุ cross-filter (แท่ง/ชั้นหมวด/legend/การ์ดที่เก็บ/heat map Location×หมวด/location) + ตาราง Lot
 - เทสต์ `python tests\test_combined_mail.py` (8)
+
+## 🔄 Dashboard รอบ 9 + FIFO Analysis (4/11/2026 — รายละเอียดใน CLAUDE.md)
+- การ์ดคลิกกรองได้ทุกแท็บ · "ข้อมูล ณ" มุมขวา · หมดอายุ: แท่งเรียงข้างกัน+data label · heat map นับ lot อย่างเดียว · ตาราง Lot รวม location ยืด/หุบ + Action
+- `odoo/fefo.py`: FEFO 90 วัน จาก stock.move.line Done + quant ปัจจุบัน (หลักฐาน lot เก่าที่ยังค้าง → นับต่ำได้ ไม่กล่าวหาเกิน) · แท็บ 🔄 FIFO Analysis + ส่วนที่ 3 ในอีเมลรวม
+- เทสต์ `python tests\test_fefo.py` (8) · `test_combined_mail` (10)

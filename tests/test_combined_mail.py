@@ -38,12 +38,17 @@ def run():
     assert s["stats"]["po"]["pos"] == 2 and s["stats"]["ex"]["expired"] == 2; ok += 1
     assert "<script" not in h and "<svg" not in h; ok += 1
     assert pd.build_combined_dashboard([], [], "a", "b")[0] is None; ok += 1
+    s3 = build(Mailer.build_po_dates_summary(PO, 2026), build_mail(EX, 90, 180), 2026,
+               {"days": 90, "n": 10, "wrong": 1, "rate": 90.0, "expired_due": 0,
+                "locs": [{"location": "SKV/Stock", "kind": "branch", "picks": 10, "wrong": 1, "rate": 90.0}], "violations": []})
+    assert "ส่วนที่ 3 — FIFO Analysis" in s3["html"] and "หยิบถูกตาม FEFO 90.0%" in s3["html"] and s3["stats"]["ff"]["rate"] == 90.0; ok += 1
+    assert pd.fefo_payload({"error": "x"}) == {"error": "x"} and pd.fefo_payload(None) is None; ok += 1
     if pd.find_node():
         out, why = pd.build_combined_dashboard(PO, EX, "PO ปี 2026", "ทดสอบ", 90)
         assert out and not why, why
         d = out.decode("utf-8")
         assert 'data-t="po"' in d and 'data-t="ex"' in d and "Heat map: Location × หมวด" in d and d.count("</script>") == 1; ok += 1
-        assert "Lot ไหนหมดอายุ" in d and "https://" not in d; ok += 1
+        assert "Lot ไหนหมดอายุ" in d and "https://" not in d and 'data-t="ff"' in d and "ข้อมูล ณ" in d; ok += 1
         if len(sys.argv) > 1:
             Path(sys.argv[1]).write_bytes(out)
     print(f"test_combined_mail: ผ่าน {ok}")
