@@ -997,3 +997,20 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - `po_dashboard.py` แยก `run_node()` ใช้ร่วม + `build_expiry_dashboard()` · `EXPIRY_FIELDS`
 - เทสต์ `python tests\test_expiry_mail.py` (13: ช่วงอายุขอบ 30/31/60/61 · analyze · กราฟ 2 อัน · Action · TIP ไม่นับ · ไม่มีต้นทุน · subject · Dashboard Node · Node หาไม่เจอ) · screenshot อีเมล+Dashboard ตรวจด้วยตาแล้ว (ข้อมูลจำลอง)
 - **ยังไม่ได้ส่งจริง** — ทดสอบ "ส่งถึงตัวเองก่อน" · รีสตาร์ท RUN.bat · การแนบ .html อาจโดน mail gateway บล็อก (ดูรอบ 5)
+
+## 📧📊 4 พ.ย. 2569 รอบ 8 — ส่งเมลปุ่มเดียว (PO ค้างรับ + วันหมดอายุ) · Dashboard รวม 2 แท็บ · ส่วนหมดอายุ interactive + heat map + ตาราง Lot
+
+เจ้าของ: *"รวม expiry_dashboard กับ po_dashboard เป็นอันเดียว แยก tab · กดส่งเมลที่เดียว (Tab PO ค้างรับ) ส่งสรุปทั้ง PO ค้าง + หมดอายุ · เอาปุ่มเมลแท็บวันหมดอายุออก · แนบไฟล์ PO + หมดอายุ + Dashboard รวม · Stack Graph ขึ้นบรรทัดใหม่ ไม่ต่อกัน · หมดอายุเป็น Interactive (กดกราฟแล้วข้อมูลเปลี่ยน) · อยากเห็น Lot ไหนหมดอายุ เป็นสินค้าอะไร อยู่ไหน (table + Heat map)"*
+ตอบคำถาม: ส่วนหมดอายุ = **บริษัท + หมวดตามแท็บ PO · ทุกที่เก็บ · หมดอายุแล้ว (ปีนี้) + ใกล้หมด ≤warn_days (horizon "soon")** · Heat map = **Location × หมวด** · ผู้รับ = **ชุดเดิมของ PO ค้างรับ** (to = mail.summary.to · cc = summary.cc + mail.po_dates.cc_extra/nan.aa)
+- **ปุ่มเดียว**: แท็บ 📦 PO ค้างรับ → "📧 ส่งอีเมลสรุป (PO + หมดอายุ)" · **ปุ่ม 📧 ในแท็บ ⏳ วันหมดอายุถูกเอาออก** (`#xp-mail` ลบจาก HTML · `expiryMailDialog` / `/api/expiry_summary` / `/api/mail/expiry` ยังอยู่แต่ไม่มีปุ่มเรียก)
+- **server**: `_combined_collect(year, include_ex, company_ids, cat)` (ใต้ lock) = PO rows (`filter_ex view=True`) + expiry rows (`_expiry_fetch` horizon soon + `_expiry_costs`) → `odoo/combined_mail.build()` · `/api/po_dates_summary` (พรีวิว) และ `/api/mail/po_dates` (ส่ง) ใช้ตัวนี้ · stats = `{po:{…}, ex:{…}}` · พรีวิวช้าขึ้น (อ่าน lot + ต้นทุน)
+  · `_combined_attachments(c)` แนบ 3 ไฟล์: `po_outstanding_YYYYMMDD.xlsx` · `expiry_YYYYMMDD.xlsx` · `dashboard_YYYYMMDD.html` (Node ไม่มี/ล้ม = ข้ามไฟล์นี้ + `dashboard_skipped`) · สำเนาทุกไฟล์อยู่ใน `exports\` (Dashboard = `exports\dashboard_YYYYMMDD_HHMMSS.html`)
+- **`odoo/combined_mail.py` (ใหม่)**: แถบหัว "📦 ส่วนที่ 1 — PO ค้างรับ" + body PO · "⏳ ส่วนที่ 2 — วันหมดอายุ" + body expiry (`expiry_report.build_mail`) · ตัด footer ซ้ำเหลืออันเดียว + บอกไฟล์แนบ · subject `[สรุป PO ค้างรับ + วันหมดอายุ ปี 2026] PO ค้าง N PO · ฿ (เกินกำหนด M PO) | หมดอายุ K lot · ฿ — วันที่`
+- **Dashboard รวม `dashboard_combined/build_dashboard.js` (Node, ใหม่ — ตัวที่ใช้จริง)** → `po_dashboard.build_combined_dashboard()` · แท็บ 📦 PO ค้างรับ | ⏳ วันหมดอายุ · **กราฟทุกอันบรรทัดละอัน (เต็มความกว้าง)**
+  · แท็บ PO: เหมือน po_dashboard เดิม (การ์ด · แท่ง ฿/PO คลิกกรอง · Vendor ยืด/หุบ · ตารางค้นหา/บริษัท/หมวด)
+  · แท็บหมดอายุ **cross-filter** (`F = {b, cat, kind, loc}` + chips "กรองอยู่ … ✕ / ล้างทั้งหมด"): คลิกแท่ง = ช่วง · คลิกชั้นสีในแท่ง = ช่วง+หมวด · คลิก legend = หมวด (ดับเบิลคลิก = ซ่อน) · คลิกการ์ดที่เก็บ = สาขา/คลัง/พักรอทำลาย · คลิกช่อง heat map = location+หมวด (ช่องว่างคลิกไม่ได้) · คลิกชื่อ location (heat map / ตาราง Action) = location → การ์ด / กราฟ 2 อัน / heat map / ตาราง Action / ตาราง Lot เปลี่ยนตามทั้งหมด · แต่ละภาพไม่กรองมิติของตัวเอง (`xf(skip)`) ให้ยังเห็นตัวเลือกอื่นเพื่อสลับได้
+  · **Heat map Location × หมวด**: สีแดงเข้มตามมูลค่า (สลับเป็นตามจำนวน lot ได้) · ตัวเลขในช่อง = lot · เรียง location ตามมูลค่า · คอลัมน์รวม lot/฿
+  · **ตาราง "Lot ไหนหมดอายุ · เป็นสินค้าอะไร · อยู่ที่ไหน"**: Lot · สินค้า (รหัส) · หมวด · Location · ที่เก็บ · จำนวน · วันหมดอายุ · เหลือ(วัน) · มูลค่า · สถานะ — เรียงมูลค่ามากสุดก่อน · ค้นหา · ตัวเลือกสถานะ (หมดอายุแล้ว ไม่รวม TIP / ใกล้หมด / TIP Warranty / ทุกสถานะ)
+  · `dashboard_po/` และ `dashboard_expiry/` (รอบ 5/7) ยังอยู่ (เทสต์เดิม) แต่ server ไม่เรียกแล้ว
+- เทสต์ `python tests\test_combined_mail.py` (8: 2 ส่วน · footer อันเดียว · subject · stats · ไม่มี JS/SVG ในเมล · Dashboard รวม 2 แท็บ + heat map + ตาราง Lot) · ทดสอบคลิก cross-filter ใน Chromium แล้ว (ข้อมูลจำลอง)
+- **ยังไม่ได้ส่งจริง** — รีสตาร์ท RUN.bat · "ส่งถึงตัวเองก่อน" ต้องได้ไฟล์แนบ 3 ไฟล์

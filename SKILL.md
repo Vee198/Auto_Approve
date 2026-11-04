@@ -329,3 +329,9 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - `odoo/expiry_report.py` (analyze/build_mail) · Aging = หมดมาแล้ว 0–30/31–60/61+ วัน · Y = lot / ฿ · ไม่นับสินค้า TIP · Action: สาขา→คืนคลัง · คลัง→บดทำลาย/คืน vendor · พักรอทำลาย→เร่งปิดงาน
 - Dashboard Node `dashboard_expiry/build_expiry_dashboard.js` · ทุก Dashboard ที่ส่งเมล **เก็บสำเนาใน `exports\`**
 - เทสต์ `python tests\test_expiry_mail.py` (13)
+
+## 📧📊 ส่งเมลปุ่มเดียว PO + หมดอายุ · Dashboard รวม 2 แท็บ (4/11/2026 รอบ 8 — รายละเอียดใน CLAUDE.md)
+- ปุ่มเดียวที่แท็บ PO ค้างรับ (แท็บวันหมดอายุไม่มีปุ่มเมลแล้ว) · หมดอายุใช้บริษัท/หมวดเดียวกับแท็บ PO · horizon soon · ผู้รับชุด PO
+- แนบ: Excel PO · Excel หมดอายุ · `dashboard_YYYYMMDD.html` จาก `dashboard_combined/build_dashboard.js` (สำเนาใน exports\)
+- Dashboard หมดอายุ cross-filter (แท่ง/ชั้นหมวด/legend/การ์ดที่เก็บ/heat map Location×หมวด/location) + ตาราง Lot
+- เทสต์ `python tests\test_combined_mail.py` (8)

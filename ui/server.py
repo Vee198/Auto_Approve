@@ -436,44 +436,83 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 return JSONResponse({"error": str(e)}, status_code=500)
         return {**res, "year": year}
 
+    async def _combined_collect(year, include_ex: bool, company_ids, cat) -> dict:
+        """ข้อมูลอีเมลรวม (4/11/2026 รอบ 8): PO ค้างรับ (ตัวกรองแท็บ PO) + วันหมดอายุ (บริษัท/หมวดเดียวกัน · ทุกที่เก็บ ·
+        หมดอายุแล้วปีนี้ + ใกล้หมด ≤warn_days) — ต้องเรียกใต้ lock"""
+        from odoo.category import filter_category
+        from odoo.combined_mail import build as build_combined
+        from odoo.expiry_report import build_mail as build_expiry_mail
+        from odoo.po_dates import fetch_outstanding_po_lines, filter_companies, filter_ex
+        all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
+        in_co, _hc = filter_companies(all_rows, company_ids)
+        in_co = filter_category(in_co, cat)
+        po_rows, _hidden = filter_ex(in_co, include_ex, view=True)
+        po_summ = state["mailer"].build_po_dates_summary(po_rows, year)
+        xfilters = {"horizon": "soon", "location": None, "q": None, "company": company_ids, "category": cat or None}
+        ex_rows, meta = await _expiry_fetch(xfilters)
+        await _expiry_costs(ex_rows)
+        ex_scope = _expiry_scope(xfilters, meta)
+        ex_summ = build_expiry_mail(ex_rows, meta["warn_days"], meta["watch_days"], ex_scope)
+        summ = build_combined(po_summ, ex_summ, year)
+        po_scope = ("PO ปี " + str(year) if year else "PO ทุกปี") + (f" · หมวด {cat}" if cat else "")
+        return {"summ": summ, "po_rows": po_rows, "ex_rows": ex_rows, "meta": meta, "po_scope": po_scope, "ex_scope": ex_scope}
+
+    def _combined_attachments(c: dict) -> tuple[list[tuple[str, bytes, str]], str]:
+        """ไฟล์แนบอีเมลรวม: ① Excel PO ค้างรับ ② Excel วันหมดอายุ ③ Dashboard รวม (.html แท็บ PO | วันหมดอายุ · Node.js)
+        Node ไม่มี/ล้ม = ข้าม ③ แล้วบอกเหตุผล · ทุกไฟล์เก็บสำเนาใน exports\\"""
+        from odoo.expiry import build_expiry_export
+        from odoo.po_dashboard import build_combined_dashboard
+        from odoo.po_dates import build_po_report
+        xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        atts: list[tuple[str, bytes, str]] = []
+        day = f"{datetime.now():%Y%m%d}"
+        if c["po_rows"]:
+            res = build_po_report(c["po_rows"], HERE.parent / "exports", c["po_scope"])
+            if res.get("path"):
+                p = Path(res["path"])
+                atts.append((f"po_outstanding_{day}{p.suffix.lower()}", p.read_bytes(), xlsx if p.suffix.lower() == ".xlsx" else "text/csv"))
+        if c["ex_rows"]:
+            res = build_expiry_export([dict(r) for r in c["ex_rows"]], HERE.parent / "exports", c["ex_scope"],
+                                      c["meta"]["warn_days"], c["meta"]["watch_days"])
+            if res.get("path"):
+                p = Path(res["path"])
+                atts.append((f"expiry_{day}{p.suffix.lower()}", p.read_bytes(), xlsx if p.suffix.lower() == ".xlsx" else "text/csv"))
+        html_bytes, why = build_combined_dashboard(c["po_rows"], c["ex_rows"], c["po_scope"], c["ex_scope"],
+                                                   c["meta"]["warn_days"], save_dir=HERE.parent / "exports")
+        if html_bytes:
+            atts.append((f"dashboard_{day}.html", html_bytes, "text/html"))
+        return atts, why
+
     @app.get("/api/po_dates_summary")
     async def po_dates_summary(req: Request):
-        """พรีวิวอีเมลสรุป "PO ค้างรับ" (ดึงสดจาก Odoo) — ใช้ก่อนกด "ส่งอีเมล" ในแท็บ "📦 PO ค้างรับ"  ?year=…"""
-        from odoo.po_dates import fetch_outstanding_po_lines, filter_companies, filter_ex
-        mailer = state.get("mailer")
-        if not mailer:
+        """พรีวิวอีเมลรวม "PO ค้างรับ + วันหมดอายุ" (ดึงสดจาก Odoo) — ปุ่ม 📧 ในแท็บ "📦 PO ค้างรับ" (ปุ่มเดียวตั้งแต่ 4/11/2026 รอบ 8)"""
+        if not state.get("mailer"):
             return JSONResponse({"error": "mailer ไม่พร้อม"}, status_code=400)
         year = _year(req.query_params.get("year"))
-        include_ex = _flag(req.query_params.get("include_ex"))
-        company_ids = _companies(req.query_params.get("company"))
         async with lock:
             try:
-                all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
+                c = await _combined_collect(year, _flag(req.query_params.get("include_ex")),
+                                            _companies(req.query_params.get("company")), req.query_params.get("cat") or None)
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
-        from odoo.category import filter_category
-        in_co, _hc = filter_companies(all_rows, company_ids)
-        in_co = filter_category(in_co, req.query_params.get("cat"))
-        rows, _hidden = filter_ex(in_co, include_ex, view=True)
-        summ = mailer.build_po_dates_summary(rows, year)
         mcfg = state["config"].get("mail", {}).get("summary", {})
         from odoo.po_dashboard import find_node
-        att = (f"po_outstanding_{datetime.now():%Y%m%d}.xlsx ({len(rows)} บรรทัด) · po_dashboard_{datetime.now():%Y%m%d}.html (Dashboard)"
-               + ("" if find_node() else " — ⚠ ไม่พบ Node.js จะแนบเฉพาะ Excel") if rows else "")
-        return {**summ, "year": year, "to": mcfg.get("to", []), "cc": _po_cc(mcfg), "attachment": att}
+        day = f"{datetime.now():%Y%m%d}"
+        files = ([f"po_outstanding_{day}.xlsx ({len(c['po_rows'])} บรรทัด)"] if c["po_rows"] else []) + \
+                ([f"expiry_{day}.xlsx ({len(c['ex_rows'])} แถว)"] if c["ex_rows"] else []) + \
+                ([f"dashboard_{day}.html (Dashboard 2 แท็บ)" + ("" if find_node() else " — ⚠ ไม่พบ Node.js จะไม่แนบ")]
+                 if (c["po_rows"] or c["ex_rows"]) else [])
+        return {**c["summ"], "year": year, "to": mcfg.get("to", []), "cc": _po_cc(mcfg), "attachment": " · ".join(files)}
 
     @app.post("/api/mail/po_dates")
     async def mail_po_dates(req: Request):
-        """ส่งอีเมลสรุป "PO ค้างรับ" — คนกดยืนยันในหน้า UI ก่อนเสมอ (ดึงสดจาก Odoo ตอนกดส่งอีกที กันข้อมูลเก่าค้าง)
-        body: {to_self, year}"""
-        from odoo.po_dates import fetch_outstanding_po_lines, filter_companies, filter_ex
+        """ส่งอีเมลรวม "PO ค้างรับ + วันหมดอายุ" — คนกดยืนยันในหน้า UI ก่อนเสมอ (ดึงสดจาก Odoo ตอนกดส่งอีกที)
+        body: {to_self, year, include_ex, company, cat}"""
         body = await req.json()
         mailer = state.get("mailer")
         if not mailer:
             return JSONResponse({"error": "mailer ไม่พร้อม"}, status_code=400)
         year = _year(body.get("year"))
-        include_ex = _flag(body.get("include_ex"))
-        company_ids = _companies(body.get("company"))
         mcfg = state["config"].get("mail", {}).get("summary", {})
         if body.get("to_self"):
             to, cc = [state["session"].user_email], []
@@ -483,14 +522,9 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
         async with lock:
             try:
-                all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
-                from odoo.category import filter_category
-                in_co, _hc = filter_companies(all_rows, company_ids)
-                in_co = filter_category(in_co, body.get("cat"))
-                rows, _hidden = filter_ex(in_co, include_ex, view=True)
-                summ = mailer.build_po_dates_summary(rows, year)
-                atts, dash_why = await asyncio.to_thread(_po_attachments, rows, year)   # Excel รายบรรทัด + Dashboard HTML (Node.js)
-                res = await mailer.send_mail(summ["subject"], summ["html"], to, cc, attachments=atts)
+                c = await _combined_collect(year, _flag(body.get("include_ex")), _companies(body.get("company")), body.get("cat") or None)
+                atts, dash_why = await asyncio.to_thread(_combined_attachments, c)
+                res = await mailer.send_mail(c["summ"]["subject"], c["summ"]["html"], to, cc, attachments=atts)
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
         return {"ok": True, "to": to, "cc": cc, "year": year, "attached": [a[0] for a in atts], "dashboard_skipped": dash_why, **res}

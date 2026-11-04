@@ -2,6 +2,7 @@
 Dashboard HTML ไฟล์เดียว สร้างด้วย Node.js แล้วแนบอีเมล (4/11/2026)
   - PO ค้างรับ  : dashboard_po/build_po_dashboard.js          → build_po_dashboard()
   - วันหมดอายุ : dashboard_expiry/build_expiry_dashboard.js  → build_expiry_dashboard()  (รอบ 7)
+  - **รวม (ใช้จริงตั้งแต่รอบ 8)**: dashboard_combined/build_dashboard.js → build_combined_dashboard()  แท็บ PO | วันหมดอายุ
 
 Python กรองข้อมูล (ชุดเดียวกับตาราง/อีเมล) → เขียน JSON ชั่วคราว → `node <script> in.json out.html` → อ่าน bytes
 - ไม่มี Node / Node ล้ม / เกินเวลา = คืน (None, เหตุผล) → ผู้เรียกส่งเมลต่อโดยไม่แนบ ห้ามทำให้อีเมลล้ม
@@ -96,4 +97,28 @@ def build_expiry_dashboard(rows: list[dict], scope: str = "", warn_days: int = 9
             "rows": [{k: r.get(k) for k in EXPIRY_FIELDS} for r in rows]}
     out, why = run_node(EXPIRY_SCRIPT, data, node, timeout)
     _save(out, save_dir, "expiry_dashboard")
+    return out, why
+
+
+COMBINED_SCRIPT = ROOT / "dashboard_combined" / "build_dashboard.js"
+
+
+def build_combined_dashboard(po_rows: list[dict], exp_rows: list[dict], po_scope: str = "", exp_scope: str = "",
+                             warn_days: int = 90, node: str | None = None, timeout: int = 60,
+                             save_dir: Path | None = None) -> tuple[bytes | None, str]:
+    """Dashboard รวมไฟล์เดียว แท็บ 📦 PO ค้างรับ | ⏳ วันหมดอายุ (4/11/2026 รอบ 8 — แทนการแนบ 2 ไฟล์แยก)
+    เก็บสำเนา exports\\dashboard_YYYYMMDD_HHMMSS.html"""
+    if not po_rows and not exp_rows:
+        return None, "ไม่มีข้อมูล"
+    from .expiry_report import CAT_COLORS, EXP_BUCKETS, KIND_ACTION, KIND_LABEL
+    from .category import CATEGORIES, OTHER, category_label
+    data = {"generated": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            "po": {"scope": po_scope, "rows": [{k: r.get(k) for k in FIELDS} for r in po_rows]},
+            "ex": {"scope": exp_scope, "warn_days": warn_days,
+                   "buckets": [{"label": l, "lo": lo, "hi": hi} for l, lo, hi in EXP_BUCKETS],
+                   "cats": [{"key": k, "label": category_label(k), "color": CAT_COLORS[k]} for k in list(CATEGORIES) + [OTHER]],
+                   "kinds": [{"key": k, "label": KIND_LABEL[k], "action": KIND_ACTION[k]} for k in ("branch", "warehouse", "quarantine")],
+                   "rows": [{k: r.get(k) for k in EXPIRY_FIELDS} for r in exp_rows]}}
+    out, why = run_node(COMBINED_SCRIPT, data, node, timeout)
+    _save(out, save_dir, "dashboard")
     return out, why

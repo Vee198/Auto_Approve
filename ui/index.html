@@ -171,7 +171,7 @@
     <div class="section">
       <h2>PO ที่ยังค้างรับ <span class="cnt" id="pd-cnt"></span>
         <span class="spacer"></span>
-        <button id="pd-mail">📧 ส่งอีเมลสรุป</button>
+        <button id="pd-mail" title="ส่งอีเมลรวม: PO ค้างรับ + วันหมดอายุ (บริษัท/หมวดเดียวกับที่เลือก) พร้อมแนบ Excel 2 ไฟล์ + Dashboard">📧 ส่งอีเมลสรุป (PO + หมดอายุ)</button>
         <span id="pd-auto" class="dp-auto"></span>
         <button id="pd-push" class="primary" title="ดึงจาก Odoo แล้วส่งวันที่ PO เข้าเว็บ dp ทันที (ปกติโปรแกรมส่งให้เองตอนเปิดอยู่แล้ว — ปุ่มนี้ไว้ส่งซ้ำระหว่างวัน)">🚀 ส่งขึ้น dp อีกครั้ง</button>
         <button id="pd-xlsx" title="ไฟล์ Excel รายบรรทัด คอลัมน์เหมือนตารางข้างล่าง (ตามตัวกรองบริษัท/ปี/EX ที่เลือกอยู่)">📗 Export Excel</button>
@@ -196,7 +196,6 @@
     <div class="section">
       <h2>วันหมดอายุของสต็อก (รายล็อต) <span class="cnt" id="xp-cnt"></span>
         <span class="spacer"></span>
-        <button id="xp-mail">📧 ส่งอีเมลสรุป</button>
         <button id="xp-export">📗 Export Excel</button>
         <span id="xp-auto" class="dp-auto"></span>
         <button id="xp-pushall" class="primary" title="ดึงจาก Odoo ใหม่ทั้งชุด (Master: SOH ทุกที่เก็บ + การใช้ 12 เดือน + PO ค้าง · lot/วันหมดอายุ · วันที่ PO · ประวัติ PR/PO 24 เดือนสำหรับแท็บผู้ขาย) แล้วส่งขึ้น dp — ชุดเดียวกับตอนเปิดโปรแกรม ใช้เวลาหลายนาที">🔄 ส่งทั้งหมดขึ้น dp อีกครั้ง</button>
@@ -688,13 +687,14 @@ async function poDatesMailDialog() {
   catch (e) { $('#overlay').style.display = 'none'; return notify('โหลดสรุปไม่ได้', e.message); }
   $('#overlay').style.display = 'none';
   const st = j.stats;
-  const body = `<div class="sub" style="margin-bottom:8px">ทั้งหมด ${st.pos} PO${st.late_pos ? ' · เกินกำหนด ' + st.late_pos + ' PO' : ''}${st.late_gt3_pos ? ` · <b style="color:var(--bad)">เกิน 3 วัน ${st.late_gt3_pos}</b>` : ''}</div>
+  const body = `<div class="sub" style="margin-bottom:8px">📦 PO ค้างรับ ${st.po.pos} PO${st.po.late_pos ? ' · เกินกำหนด ' + st.po.late_pos + ' PO' : ''}${st.po.late_gt3_pos ? ` · <b style="color:var(--bad)">เกิน 3 วัน ${st.po.late_gt3_pos}</b>` : ''}
+    &nbsp;|&nbsp; ⏳ <b style="color:var(--bad)">หมดอายุ ${st.ex.expired} lot</b> (สาขา ${st.ex.branch} · คลัง ${st.ex.warehouse} · รอทำลาย ${st.ex.quarantine}) · ใกล้หมด ${st.ex.soon}</div>
     <div class="sub">ถึง: ${esc(j.to.join(', '))}${j.cc.length ? ' &nbsp;|&nbsp; CC: ' + esc(j.cc.join(', ')) : ''}</div>
     <div class="sub" style="margin:4px 0 8px">เรื่อง: <b>${esc(j.subject)}</b></div>
     ${j.attachment ? `<div class="sub" style="margin:4px 0 8px">📎 ไฟล์แนบ: <b>${esc(j.attachment)}</b> </div>` : ''}
     <div class="mailprev">${j.html}</div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="mail-self"> ส่งถึงตัวเองก่อน (ทดสอบ) — ${esc(META.mail.my_email || '')}</label>`;
-  const ok = await ask('📧 ส่งอีเมลสรุป PO ค้างรับ?', body, 'ส่งอีเมล');
+  const ok = await ask('📧 ส่งอีเมลสรุป PO ค้างรับ + วันหมดอายุ?', body, 'ส่งอีเมล');
   if (!ok) return;
   const toSelf = $('#mail-self') && $('#mail-self').checked;
   $('#overlay').style.display = 'flex';
@@ -977,7 +977,7 @@ $('#xp-pushall').onclick = async () => {
   } catch (e) { $('#overlay').style.display = 'none'; dpAutoRefresh(); await notify('ส่งขึ้น dp ไม่สำเร็จ', e.message); }
 };
 $('#xp-reload').onclick = loadExpiry;
-$('#xp-mail').onclick = expiryMailDialog;
+// 4/11/2026 รอบ 8: ปุ่มส่งเมลของแท็บนี้ถูกเอาออก — ส่งรวม (PO ค้างรับ + วันหมดอายุ) จากปุ่ม 📧 ในแท็บ PO ค้างรับเท่านั้น
 $('#tab-review').onclick = () => showView('review');
 // ---------------- 🛒 PR รอเปิด (คิวจากเว็บ dp) ----------------
 // เจ้าของสั่ง 18/09/2026 · โมเดล AI คัดของที่ "ขายแน่นอน" ในเว็บ dp → คนส่งเข้าคิว → ที่นี่คนกดเปิด PR ร่างใน Odoo
