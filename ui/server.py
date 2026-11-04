@@ -356,12 +356,15 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         cats = categories_in(filter_ex(in_co, include_ex, view=True)[0])     # dropdown หมวด (ก่อนกรองหมวด)
         in_co = filter_category(in_co, cat)                                   # 4/11/2026 หมวดตาม Prefix รหัส Odoo
         rows, hidden_ex = filter_ex(in_co, include_ex, view=True)
-        from odoo.po_dates import hidden_counts
+        from odoo.po_dates import filter_ghost, hidden_counts
+        hide_ghost = _ghost(req.query_params.get("hide_ghost"))
+        rows, hidden_ghost = filter_ghost(rows, hide_ghost)          # 4/11/2026 รอบ 11: ใบรับ "/" ค้างทั้งที่ Done+Bill ครบ
         hc = hidden_counts(in_co, include_ex)
         return {"rows": rows, "year": year, "include_ex": include_ex, "hidden_ex": hidden_ex,
                 "hidden_junk": count_junk(in_co),   # 4/11/2026: ใบรับค้างทั้งที่รับครบแล้ว (ตัดเสมอ)
                 "hidden_no_code": hc["no_code"], "hidden_partial": hc["partial"],   # 4/11/2026 รอบ 2 (เฉพาะหน้าจอ)
                 "company": company_ids, "hidden_company": hidden_company,
+                "hide_ghost": hide_ghost, "hidden_ghost": hidden_ghost,
                 "companies": companies_in(all_rows), "categories": cats, "cat": cat or ""}   # ให้หน้า UI สร้าง dropdown บริษัทเองจากข้อมูลจริง
 
     @app.post("/api/export_po_dates")
@@ -431,12 +434,18 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 in_co, _hc = filter_companies(all_rows, _companies(body.get("company")))
                 in_co = filter_category(in_co, body.get("cat"))
                 rows, _hx = filter_ex(in_co, _flag(body.get("include_ex")), view=True)
+                from odoo.po_dates import filter_ghost
+                rows, _hg = filter_ghost(rows, _ghost(body.get("hide_ghost")))
                 res = build_po_report(rows, HERE.parent / "exports", str(body.get("scope") or ""))
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
         return {**res, "year": year}
 
-    async def _combined_collect(year, include_ex: bool, company_ids, cat) -> dict:
+    def _ghost(v) -> bool:
+        """checkbox "ซ่อนใบรับ '/' ค้าง" — ไม่ส่งมา = ซ่อน (ค่าเริ่มต้น)"""
+        return True if v is None or v == "" else _flag(v)
+
+    async def _combined_collect(year, include_ex: bool, company_ids, cat, hide_ghost: bool = True) -> dict:
         """ข้อมูลอีเมลรวม (4/11/2026 รอบ 8): PO ค้างรับ (ตัวกรองแท็บ PO) + วันหมดอายุ (บริษัท/หมวดเดียวกัน · ทุกที่เก็บ ·
         หมดอายุแล้วปีนี้ + ใกล้หมด ≤warn_days) — ต้องเรียกใต้ lock"""
         from odoo.category import filter_category
@@ -447,6 +456,8 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         in_co, _hc = filter_companies(all_rows, company_ids)
         in_co = filter_category(in_co, cat)
         po_rows, _hidden = filter_ex(in_co, include_ex, view=True)
+        from odoo.po_dates import filter_ghost
+        po_rows, _hg = filter_ghost(po_rows, hide_ghost)
         po_summ = state["mailer"].build_po_dates_summary(po_rows, year)
         xfilters = {"horizon": "soon", "location": None, "q": None, "company": company_ids, "category": cat or None}
         ex_rows, meta = await _expiry_fetch(xfilters)
@@ -504,7 +515,8 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         async with lock:
             try:
                 c = await _combined_collect(year, _flag(req.query_params.get("include_ex")),
-                                            _companies(req.query_params.get("company")), req.query_params.get("cat") or None)
+                                            _companies(req.query_params.get("company")), req.query_params.get("cat") or None,
+                                            _ghost(req.query_params.get("hide_ghost")))
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
         mcfg = state["config"].get("mail", {}).get("summary", {})
@@ -534,7 +546,8 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
         async with lock:
             try:
-                c = await _combined_collect(year, _flag(body.get("include_ex")), _companies(body.get("company")), body.get("cat") or None)
+                c = await _combined_collect(year, _flag(body.get("include_ex")), _companies(body.get("company")), body.get("cat") or None,
+                                            _ghost(body.get("hide_ghost")))
                 atts, dash_why = await asyncio.to_thread(_combined_attachments, c)
                 res = await mailer.send_mail(c["summ"]["subject"], c["summ"]["html"], to, cc, attachments=atts)
             except Exception as e:  # noqa: BLE001

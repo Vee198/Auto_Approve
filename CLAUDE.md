@@ -1040,3 +1040,15 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - Dashboard แท็บ FIFO: checkbox **"รวม Virtual Location"** (ค่าเริ่มต้น **ไม่ติ๊ก**) → การ์ด/% ต่อที่เก็บ/ตาราง location (คำนวณ+เรียงใหม่)/สินค้า/รายการหยิบผิด/lot หมดอายุคาที่ เปลี่ยนตาม · แถวที่เป็น virtual มีป้าย "Virtual" ในคอลัมน์ "ไปที่"
 - อีเมลส่วนที่ 3 ใช้ตัวเลขแบบ **ไม่รวม virtual** เสมอ + หมายเหตุ "ไม่นับการเคลื่อนไหวไป Virtual Location"
 - `po_dashboard.fefo_payload` ส่งคีย์ `*_all` เพิ่ม · เทสต์ `test_fefo` 10 (เพิ่มแถวปรับยอดตรวจนับ)
+
+## 🧾 4 พ.ย. 2569 รอบ 11 — PO ค้างรับ: checkbox ซ่อนใบรับ "/" ค้าง โดยดูคู่กับ Vendor Bill
+
+เจ้าของ (เคส **PO2603-0166**: Transfers = REC/EKW-WHS-2604-0162 Done · REC/EKW-WHS-2605-0114 Done · **"/" Ready** — Bills = PP-2605-0280, PP-2604-0167 posted/paid): *"ไม่เอา Reference = '/' และ Status ≠ Done มันน่าจะเป็นขยะ ทำ Check box ให้เลือก กรองหรือไม่กรอง · ดูร่วมกับ Vendor Bill ด้วย Bill มี 2 Receipt มี 3 (1 ใบไม่ Done) ซึ่งสอดคล้องกัน"*
+- `po_dates.fetch_outstanding_po_lines`: อ่าน `picking_id` ของ stock.move ที่ค้าง → แถวมี `open_picks` (ชื่อใบรับค้าง, "/" = ยังไม่ Validate) + `po_id` · แล้วเรียก **`attach_receipt_bill(rpc, rows)`** (ล้ม = ไม่ตัด ไม่ทำให้แท็บพัง):
+  · `done_receipts` = จำนวน `stock.picking` ของ PO ที่ state done และ **ปลายทางเป็นคลังภายใน** (ไม่นับใบคืนของ) · `bills` = `purchase.order.invoice_ids` ที่ `move_type = in_invoice` และ `state = posted` (ไม่นับ draft / credit note) · `done_names`, `bill_names`
+  · **`ghost` = ใบค้างของบรรทัดนี้ทุกใบชื่อ "/"** และ PO มีใบรับ Done ≥ 1 และ Bill ≥ 1 และ **Bill ≥ ใบรับ Done** (รับของจริงวางบิลครบทุกครั้ง → ใบ "/" ที่เหลือคือ backorder ไม่มีใครรับ)
+  · ไม่ ghost: PO ที่ยังไม่เคยรับเลย (ไม่มี Done) · บิลน้อยกว่าใบรับ Done (บิลยังไม่ครบ อาจยังมีของมา) · ใบค้างมีเลขแล้ว (REC/…) · บิล draft
+- `filter_ghost(rows, hide)` ใช้ใน `/api/po_dates` (?hide_ghost) · Export Excel · พรีวิว/ส่งอีเมลรวม + Dashboard (body `hide_ghost`) — **ไม่ส่ง = ซ่อน (ค่าเริ่มต้น)** (`_ghost()`) · **ข้อมูลส่ง dp ไม่ตัด**
+- UI แท็บ PO ค้างรับ: checkbox **`#pd-ghost` "ซ่อนใบรับ "/" ค้าง (มีใบรับ Done + Vendor Bill ครบแล้ว)" ติ๊กไว้เป็นค่าเริ่มต้น** · บรรทัดนับ "ซ่อนใบรับ "/" ค้าง (Done+Bill ครบ) N" · ใต้เลข PO แสดง **"รับ Done x · Bill y"** (+ ป้าย "ใบ / ค้าง" เมื่อเป็น ghost แต่เอาติ๊กออก) · tooltip บอกชื่อใบรับ Done / Bill / ใบค้าง
+- เทสต์ `python tests\test_po_ghost.py` (5: เคส PO2603-0166 · PO ใหม่ · บิลไม่ครบ · ใบมีเลข · บิล draft · ไม่มีข้อมูล) · เทสต์ PO เดิมยังผ่าน
+- **ยังไม่ได้ตรวจกับ Odoo จริง** — เปิดแท็บแล้วเอาติ๊กออก ดู PO2603-0166 ต้องขึ้น "รับ Done 2 · Bill 2 · ใบ / ค้าง" · ถ้าอ่าน `account.move` ไม่ได้ (สิทธิ์บัญชี) log จะขึ้น `[po_dates] อ่านใบรับ Done / Vendor Bill ไม่ได้` และไม่ตัดอะไร

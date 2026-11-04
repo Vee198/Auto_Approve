@@ -341,3 +341,7 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - `odoo/fefo.py`: FEFO 90 วัน จาก stock.move.line Done + quant ปัจจุบัน (หลักฐาน lot เก่าที่ยังค้าง → นับต่ำได้ ไม่กล่าวหาเกิน) · แท็บ 🔄 FIFO Analysis + ส่วนที่ 3 ในอีเมลรวม
 - เทสต์ `python tests\test_fefo.py` (8) · `test_combined_mail` (10)
 - FIFO: ค่าเริ่มต้นไม่นับปลายทาง "Virtual Locations/…" (ปรับยอดตรวจนับ/Scrap) · Dashboard มี checkbox "รวม Virtual Location" · อีเมลใช้แบบไม่รวมเสมอ (4/11/2026 รอบ 10)
+
+## 🧾 PO ค้างรับ: ซ่อนใบรับ "/" ค้าง + ดูคู่ Vendor Bill (4/11/2026 รอบ 11 — รายละเอียดใน CLAUDE.md)
+- `attach_receipt_bill` / `filter_ghost` ใน `odoo/po_dates.py` · ghost = ใบค้างทุกใบเป็น "/" + มีใบรับ Done ≥1 + Bill posted ≥ ใบรับ Done · checkbox `#pd-ghost` ค่าเริ่มต้น = ซ่อน · ส่ง dp ไม่ตัด
+- เทสต์ `python tests\test_po_ghost.py` (5)

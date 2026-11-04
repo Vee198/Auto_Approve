@@ -185,6 +185,7 @@
         <label title="กรองจากวันที่สั่งของ PO — ค่าเริ่มต้นคือปีปัจจุบัน เพื่อไม่ให้ PO เก่าค้างจากปีก่อนๆ ปนมา">ปีของ PO
           <select id="pd-year"></select></label>
         <label title="รหัส EX* = ค่าใช้จ่าย (Miscellaneous, Ad. Media, ซ่อมบำรุง, ครุภัณฑ์ ฯลฯ) · รหัส Odoo OSX* = ค่าบริการ (Service fee, Professional servises, Maintenance, Logistics, Project service) — ไม่ใช่สินค้าคงคลัง ปกติซ่อนไว้"><input type="checkbox" id="pd-ex"> รวมค่าใช้จ่าย/ค่าบริการ (EX, OSX)</label>
+        <label class="chk" title="ใบรับ Reference = &quot;/&quot; (ยังไม่เคย Validate) ที่ยังไม่ Done ทั้งที่ PO นั้นมีใบรับ Done แล้ว และ Vendor Bill (posted) ≥ จำนวนใบรับ Done = รับของจริงวางบิลครบแล้ว ใบ / ที่เหลือน่าจะเป็นขยะ · PO ที่ยังไม่เคยรับเลยไม่ถูกซ่อน"><input type="checkbox" id="pd-ghost" checked> ซ่อนใบรับ "/" ค้าง (มีใบรับ Done + Vendor Bill ครบแล้ว)</label>
       </div>
       <div class="sub" style="padding:10px 16px 0">ดึงสดจาก Odoo ทุกครั้งที่เปิดแท็บนี้ (read-only) — แสดงเฉพาะบรรทัดที่มีรหัส และยังไม่เคยรับของเลย (ใบรับยังไม่ Done · backorder ที่ค้างหลังรับไปบางส่วนแล้วไม่แสดง) · ใบคืนของ (Return) ไม่นับ · ช่อง "ค้างรับ" = ยอดที่ยังรอรับจริง (ไม่เกิน สั่ง − รับแล้ว) · รับครบแล้วแต่ใบรับค้าง = ตัดทิ้ง · ปุ่ม Export และอีเมลใช้ปีเดียวกับที่เลือกไว้</div>
       <div id="pd-aging" style="padding:12px 16px 4px"></div>
@@ -555,7 +556,8 @@ async function dailyDialog(date) {
 }
 $('#daily').onclick = () => dailyDialog();
 // ---------------- PO ค้างรับ ----------------
-let PD_ROWS = [], PD_HIDDEN_EX = 0, PD_HIDDEN_CO = 0, PD_HIDDEN_JUNK = 0, PD_HIDDEN_NOCODE = 0, PD_HIDDEN_PARTIAL = 0;
+let PD_ROWS = [], PD_HIDDEN_EX = 0, PD_HIDDEN_CO = 0, PD_HIDDEN_JUNK = 0, PD_HIDDEN_NOCODE = 0, PD_HIDDEN_PARTIAL = 0, PD_HIDDEN_GHOST = 0;
+const pdGhost = () => !$('#pd-ghost') || $('#pd-ghost').checked;   // ซ่อนใบรับ "/" ค้าง (ค่าเริ่มต้น = ซ่อน) — 4/11/2026 รอบ 11
 // ปีที่เลือกอยู่ = ตัวกรอง "วันที่สั่งของ PO" ใช้ร่วมกันทั้งตาราง / ปุ่ม Export / อีเมลสรุป
 // ค่าเริ่มต้น = ปีปัจจุบัน (เจ้าของขอ: PO เก่าค้างจากปีก่อนๆ ใน Odoo มีเยอะ ถ้าโชว์หมดทีมจะตกใจ)
 const pdYear = () => ($('#pd-year') && $('#pd-year').value) || String(new Date().getFullYear());
@@ -565,7 +567,7 @@ const pdEx = () => !!($('#pd-ex') && $('#pd-ex').checked);
 let PD_CO = '';
 let PD_CAT = '';   // หมวด (Prefix รหัส Odoo) '' = ทุกหมวด — ใช้ร่วมกับตาราง/Export/อีเมล (4/11/2026)
 const pdQuery = () => 'year=' + encodeURIComponent(pdYear()) + '&include_ex=' + (pdEx() ? '1' : '0')
-  + (PD_CO === '' ? '' : '&company=' + encodeURIComponent(PD_CO)) + (PD_CAT ? '&cat=' + encodeURIComponent(PD_CAT) : '');
+  + (PD_CO === '' ? '' : '&company=' + encodeURIComponent(PD_CO)) + (PD_CAT ? '&cat=' + encodeURIComponent(PD_CAT) : '') + '&hide_ghost=' + (pdGhost() ? '1' : '0');
 function pdCatRender(cats) {
   const sel = $('#pd-cat'); if (!sel) return;
   sel.innerHTML = '<option value="">ทุกหมวด</option>' + (cats || []).map(c => `<option value="${esc(c.key)}">${esc(c.label)} (${c.n})</option>`).join('');
@@ -581,6 +583,7 @@ function pdYearInit() {
   $('#pd-ex').onchange = loadPoDates;
   $('#pd-co').onchange = e => { PD_CO = e.target.value; PD_CAT = ''; loadPoDates(); };
   $('#pd-cat').onchange = e => { PD_CAT = e.target.value; loadPoDates(); };
+  $('#pd-ghost').onchange = loadPoDates;
 }
 // เติมรายชื่อบริษัทจากข้อมูลจริงที่ server ส่งมา (คงค่าที่ผู้ใช้เลือกไว้)
 function pdCoRender(companies, active) {
@@ -596,7 +599,8 @@ function poDatesRow(r) {
   let overdue = days == null ? '<span class="sub">—</span>' : (days < 0 ? String(-days) : '0');
   if (days != null && days < 0 && -days > 3) overdue = `<b style="color:var(--bad)">${overdue}</b>`;
   const code = r.code ? `<span class="sub">(${esc(r.code)})</span>` : '<span class="flag bad">ไม่มีรหัส</span>';
-  return `<tr class="${r.late ? 'notready' : ''}"><td class="name">${esc(r.po)}</td>
+  const rb = r.done_receipts == null ? '' : `<div class="sub" title="ใบรับ Done: ${esc((r.done_names || []).join(', ') || '-')} · Vendor Bill: ${esc((r.bill_names || []).join(', ') || '-')} · ใบค้าง: ${esc((r.open_picks || []).join(', ') || '-')}">รับ Done ${r.done_receipts} · Bill ${r.bills}${r.ghost ? ' · <span class="flag bad">ใบ / ค้าง</span>' : ''}</div>`;
+  return `<tr class="${r.late ? 'notready' : ''}"><td class="name">${esc(r.po)}${rb}</td>
     <td><span class="co">${esc(coShort(r.company || ''))}</span></td><td>${esc(r.partner || '')}</td>
     <td>${esc(r.product || '')} ${code}</td><td><span class="sub" title="${esc(r.category_label || '')}">${esc(r.category || '-')}</span></td><td class="num">${fmt(r.qty)}${r.qty_received > 0 ? `<div class="sub" title="สั่ง ${fmt(r.qty_ordered)} · รับแล้ว ${fmt(r.qty_received)} — จำนวนที่โชว์คือส่วนที่ยังไม่ได้รับ">สั่ง ${fmt(r.qty_ordered)} · รับแล้ว ${fmt(r.qty_received)}</div>` : ''}</td>
     <td>${esc(r.order_date || '')}</td><td>${esc(r.eta || '—')}</td><td class="num">${overdue}</td></tr>`;
@@ -660,6 +664,7 @@ function renderPoDates() {
     + (PD_HIDDEN_JUNK ? ` · ตัดใบรับค้างที่รับครบแล้ว ${PD_HIDDEN_JUNK}` : '')
     + (PD_HIDDEN_NOCODE ? ` · ซ่อนไม่มีรหัส ${PD_HIDDEN_NOCODE}` : '')
     + (PD_HIDDEN_PARTIAL ? ` · ซ่อน backorder ที่รับไปบางส่วนแล้ว ${PD_HIDDEN_PARTIAL}` : '')
+    + (PD_HIDDEN_GHOST ? ` · ซ่อนใบรับ "/" ค้าง (Done+Bill ครบ) ${PD_HIDDEN_GHOST}` : '')
     + (PD_HIDDEN_CO ? ` · ซ่อนบริษัทอื่น ${PD_HIDDEN_CO}` : '');
   $('#pd-table').innerHTML = PD_ROWS.length
     ? `<table><thead><tr><th></th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th>หมวด</th><th class="num">ค้างรับ</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th class="num">เกินกำหนด (วัน)</th></tr></thead>
@@ -672,7 +677,7 @@ async function loadPoDates() {
   try {
     const r = await fetch('/api/po_dates?' + pdQuery()); const j = await r.json();
     if (j.error) throw new Error(j.error);
-    PD_ROWS = j.rows; PD_HIDDEN_EX = j.hidden_ex || 0; PD_HIDDEN_CO = j.hidden_company || 0; PD_HIDDEN_JUNK = j.hidden_junk || 0; PD_HIDDEN_NOCODE = j.hidden_no_code || 0; PD_HIDDEN_PARTIAL = j.hidden_partial || 0;
+    PD_ROWS = j.rows; PD_HIDDEN_EX = j.hidden_ex || 0; PD_HIDDEN_CO = j.hidden_company || 0; PD_HIDDEN_JUNK = j.hidden_junk || 0; PD_HIDDEN_GHOST = j.hidden_ghost || 0; PD_HIDDEN_NOCODE = j.hidden_no_code || 0; PD_HIDDEN_PARTIAL = j.hidden_partial || 0;
     pdCoRender(j.companies, j.company); pdCatRender(j.categories); renderPoDates();
     $('#status').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
   } catch (e) {
@@ -699,7 +704,7 @@ async function poDatesMailDialog() {
   const toSelf = $('#mail-self') && $('#mail-self').checked;
   $('#overlay').style.display = 'flex';
   try {
-    const r = await fetch('/api/mail/po_dates', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({to_self: toSelf, year: pdYear(), include_ex: pdEx(), company: PD_CO, cat: PD_CAT})});
+    const r = await fetch('/api/mail/po_dates', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({to_self: toSelf, year: pdYear(), include_ex: pdEx(), company: PD_CO, cat: PD_CAT, hide_ghost: pdGhost()})});
     const k = await r.json(); if (k.error) throw new Error(k.error);
     $('#status').textContent = `ส่งอีเมลสรุป PO ค้างรับแล้ว → ${k.to.join(', ')}` + (toSelf ? ' (ทดสอบ)' : '') + (k.dashboard_skipped ? ' · ⚠ ไม่ได้แนบ Dashboard: ' + k.dashboard_skipped : '');
     if (k.dashboard_skipped) await notifyHtml('ส่งอีเมลแล้ว แต่ไม่ได้แนบ Dashboard', esc(k.dashboard_skipped) + '<br>(ไฟล์ Excel แนบไปตามปกติ)');
@@ -714,7 +719,7 @@ $('#pd-xlsx').onclick = async () => {
   $('#overlay').style.display = 'flex';
   try {
     const r = await fetch('/api/export_po_report', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({year: pdYear(), include_ex: pdEx(), company: PD_CO, cat: PD_CAT, scope})});
+      body: JSON.stringify({year: pdYear(), include_ex: pdEx(), company: PD_CO, cat: PD_CAT, hide_ghost: pdGhost(), scope})});
     const j = await r.json(); if (j.error) throw new Error(j.error);
     $('#overlay').style.display = 'none';
     if (!j.path) { await notify('ไม่มีข้อมูล', 'ไม่มี PO ค้างรับตามตัวกรองที่เลือก — ไม่ได้สร้างไฟล์'); return; }

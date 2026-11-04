@@ -158,6 +158,7 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
     #   (ใบคืนของที่นี่ picking_type_code = incoming ด้วย → ดูจาก location ปลายทางเท่านั้นถึงจะแยกได้)
     #   และ "ค้างรับ" = min(ยอดใน move ขาเข้าที่เปิดอยู่, สั่ง − รับแล้ว) · ≤ 0 = **ขยะ** (รับครบแล้วแต่ใบรับค้าง) → is_junk
     open_by_line: dict[int, float] | None = None
+    open_picks: dict[int, set] = {}      # 4/11/2026 รอบ 11: ใบรับค้างต่อบรรทัด (ใช้ตัดใบ "/" ขยะ — ดู attach_receipt_bill)
     try:
         mvs = await rpc.search_read(
             "stock.move",
@@ -165,12 +166,14 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
              ["purchase_line_id.order_id.state", "in", ["purchase", "done"]],
              ["location_dest_id.usage", "=", "internal"]]
             + [["purchase_line_id." + d[0], d[1], d[2]] for d in year_dom],
-            ["purchase_line_id", "product_uom_qty"], limit=20000)
+            ["purchase_line_id", "product_uom_qty", "picking_id"], limit=20000)
         open_by_line = {}
         for m in mvs:
             lid = m["purchase_line_id"][0] if m.get("purchase_line_id") else None
             if lid:
                 open_by_line[lid] = open_by_line.get(lid, 0.0) + float(m.get("product_uom_qty") or 0)
+                pk = m.get("picking_id")
+                open_picks.setdefault(lid, set()).add(pk[1] if pk else "/")   # ชื่อใบรับที่ยังค้าง ("/" = ยังไม่ Validate)
         ids = sorted(open_by_line)
         lines = []
         for i in range(0, len(ids), 1000):
@@ -220,6 +223,8 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
             "is_ex": is_expense_code(code) or is_service_code(prod.get("default_code")),
             "is_service": is_service_code(prod.get("default_code")),
             "po": order.get("name") or (l["order_id"][1] if l.get("order_id") else ""),
+            "po_id": l["order_id"][0] if l.get("order_id") else None,
+            "open_picks": sorted(open_picks.get(l.get("id"), set())),
             "company": order["company_id"][1] if order.get("company_id") else "",
             "company_id": order["company_id"][0] if order.get("company_id") else None,
             "partner": order["partner_id"][1] if order.get("partner_id") else "",
@@ -241,8 +246,59 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
         })
     for r in out:
         _tag_category(r, r.get("inv_id"), None)      # category / category_label (CSA/FGC/FGP/FGS/FM1/FM2/FM3 · ไม่ตรง = OTHER)
+    try:
+        await attach_receipt_bill(rpc, out)
+    except Exception as e:  # noqa: BLE001 — อ่านใบรับ/บิลไม่ได้ = ไม่ตัด (ghost=False) แต่หน้าจอยังทำงาน
+        print(f"[po_dates] อ่านใบรับ Done / Vendor Bill ไม่ได้ ({(str(e).splitlines() or [repr(e)])[0][:120]}) — ไม่ตัดใบ '/'")
     out.sort(key=lambda r: r["eta"] or "9999-99-99")
     return out
+
+
+async def attach_receipt_bill(rpc, rows: list[dict]) -> None:
+    """4/11/2026 รอบ 11 — เจ้าของ: "ในหน้า Transfer ไม่เอา Reference = '/' (ไม่มีเลข) และ Status ≠ Done มันน่าจะเป็นขยะ
+    ทำ checkbox ให้เลือก · ดูร่วมกับ Vendor Bill ด้วย เช่น PO2603-0166 Bill มี 2 แต่ Receipt มี 3 (1 ใบไม่ Done) ซึ่งสอดคล้องกัน"
+    เติมต่อแถว: done_receipts (ใบรับเข้าคลังที่ Done ของ PO นั้น — ไม่นับใบคืนของ) · bills (Vendor Bill in_invoice ที่ posted)
+      · ghost = ใบรับที่ค้างของบรรทัดนี้ **ทุกใบเป็น "/"** (ยังไม่เคย Validate) และ PO มีใบรับ Done ≥ 1 และ Bill ≥ 1 และ Bill ≥ ใบรับ Done
+        (= ทุกครั้งที่รับของจริงถูกวางบิลครบแล้ว ใบ "/" ที่เหลือคือ backorder ค้างที่ไม่มีใครรับ)
+    PO ที่ยังไม่เคยรับเลย (ใบ "/" ใบเดียว ไม่มี Done) → ghost=False เสมอ (ของกำลังมาจริง)"""
+    po_ids = sorted({r["po_id"] for r in rows if r.get("po_id")})
+    if not po_ids:
+        return
+    done: dict[int, list] = {}
+    for i in range(0, len(po_ids), 500):
+        for p in await rpc.search_read("stock.picking", [["purchase_id", "in", po_ids[i:i + 500]], ["state", "=", "done"],
+                                                         ["location_dest_id.usage", "=", "internal"]],
+                                       ["name", "purchase_id"], limit=20000):
+            if p.get("purchase_id"):
+                done.setdefault(p["purchase_id"][0], []).append(p["name"])
+    orders = []
+    for i in range(0, len(po_ids), 500):
+        orders += await rpc.read("purchase.order", po_ids[i:i + 500], ["invoice_ids"])
+    inv_ids = sorted({x for o in orders for x in (o.get("invoice_ids") or [])})
+    moves = {}
+    for i in range(0, len(inv_ids), 1000):
+        for m in await rpc.read("account.move", inv_ids[i:i + 1000], ["name", "state", "move_type"]):
+            moves[m["id"]] = m
+    bills: dict[int, list] = {}
+    for o in orders:
+        bills[o["id"]] = [moves[x]["name"] for x in (o.get("invoice_ids") or [])
+                          if x in moves and moves[x].get("state") == "posted" and moves[x].get("move_type") == "in_invoice"]
+    for r in rows:
+        pid = r.get("po_id")
+        d, b = done.get(pid, []), bills.get(pid, [])
+        r["done_receipts"], r["bills"] = len(d), len(b)
+        r["done_names"], r["bill_names"] = d, b
+        picks = r.get("open_picks") or []
+        r["ghost"] = bool(picks) and all(p in ("/", "", None) for p in picks) and len(d) >= 1 and len(b) >= 1 and len(b) >= len(d)
+
+
+def filter_ghost(rows: list[dict], hide: bool = True) -> tuple[list[dict], int]:
+    """ตัดบรรทัด ghost (ใบรับ "/" ค้าง ทั้งที่ PO มีใบรับ Done + Vendor Bill ครบแล้ว) — checkbox ในแท็บ (ค่าเริ่มต้น = ตัด)
+    ใช้เฉพาะหน้าจอ/Excel/อีเมล/Dashboard · **ข้อมูลที่ส่ง dp ไม่ตัด**"""
+    if not hide:
+        return list(rows), 0
+    kept = [r for r in rows if not r.get("ghost")]
+    return kept, len(rows) - len(kept)
 
 
 async def build_po_dates_export(rpc, out_dir: Path, year: int | None = None, include_ex: bool = False,
