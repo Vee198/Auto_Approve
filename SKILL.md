@@ -318,3 +318,9 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - แท็บ PO ค้างรับ: คลิก vendor ในตาราง "Vendor ที่ค้างเกินกำหนดมากสุด" = ยืด/หุบดู PO
 - `dashboard_po/build_po_dashboard.js` (Node, ไม่ใช้แพ็กเกจ) สร้าง HTML ไฟล์เดียวไม่พึ่งเน็ต · `odoo/po_dashboard.py` เรียก node · ไม่มี Node = ข้าม (อีเมลไม่ล้ม) · แนบพร้อม Excel ตอนกดส่งอีเมลเท่านั้น
 - เทสต์ `python tests\test_po_dashboard.py` (7)
+
+## 🏷️ หมวดสินค้า (Category) ตาม Prefix + TIP = Warranty Expire (4/11/2026 — รายละเอียดใน CLAUDE.md)
+- `odoo/category.py`: prefix ของ **default_code** (CSA/FGC/FGP/FGS/FM1/FM2/FM3, อื่น = OTHER) · ชื่อมี TIP/TIPS ทั้งคำ = warranty
+- แท็บ ⏳ วันหมดอายุ: dropdown/คอลัมน์หมวด · TIP แสดง "หมดประกัน/ใกล้หมดประกัน" + ป้าย 🛡 Warranty Expire · Excel มีคอลัมน์ ชนิดวันที่/หมวด + ชีต "สรุปต่อหมวด" · อีเมลมีหมวดและป้าย
+- แท็บ 📦 PO ค้างรับ: dropdown/คอลัมน์หมวด · Excel 14 คอลัมน์ · Dashboard กรองหมวดได้ · ส่ง dp ไม่เปลี่ยน
+- เทสต์ `python tests\test_category.py` (35)

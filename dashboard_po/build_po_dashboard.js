@@ -22,7 +22,7 @@ const BUCKETS = [
 function build(data) {
   const rows = (data.rows || []).map(r => ({
     po: r.po || '', co: r.company || '', v: r.partner || '-', p: r.product || '', c: r.code || '',
-    q: Number(r.qty) || 0, val: Number(r.value) || 0, d: r.days == null ? null : Number(r.days),
+    cg: r.category || 'OTHER', cl: r.category_label || '', q: Number(r.qty) || 0, val: Number(r.value) || 0, d: r.days == null ? null : Number(r.days),
     od: r.order_date || '', eta: r.eta || '',
   }));
   rows.forEach(r => { const b = BUCKETS.find(b => b.fn(r.d)); r.b = b ? b.key : 'b6'; });
@@ -69,7 +69,7 @@ input,select{background:var(--panel);color:var(--text);border:1px solid var(--li
 <div class="sub" style="margin:-6px 0 10px">คลิกแท่งเพื่อกรองช่วงอายุ · คลิกอีกครั้งเพื่อยกเลิก · ช่วงอายุนับจากวันนัดส่งเทียบวันที่สร้างไฟล์ · PO ที่มีหลายสินค้าอยู่คนละช่วงจะนับในทุกช่วงที่มี</div>
 <div class="card"><h2>Vendor — คลิกเพื่อยืด/หุบดู PO</h2><div class="bar-row"><select id="vsort"><option value="over">เรียงตามมูลค่าที่เกินกำหนด</option><option value="all">เรียงตามมูลค่าทั้งหมด</option><option value="po">เรียงตามจำนวน PO</option></select><span class="sub" id="vinfo"></span><button id="vall">ยืดทั้งหมด</button></div>
   <div class="scroll" style="max-height:480px"><table id="vt"></table></div></div>
-<div class="card"><h2>รายละเอียดรายบรรทัด</h2><div class="bar-row"><input id="q" placeholder="ค้นหา PO / vendor / สินค้า / รหัส" size="34"><select id="co"></select><span class="sub" id="cnt"></span><button id="clr">ล้างตัวกรอง</button></div>
+<div class="card"><h2>รายละเอียดรายบรรทัด</h2><div class="bar-row"><input id="q" placeholder="ค้นหา PO / vendor / สินค้า / รหัส" size="34"><select id="co"></select><select id="cat"></select><span class="sub" id="cnt"></span><button id="clr">ล้างตัวกรอง</button></div>
   <div class="scroll"><table id="dt"></table></div></div>
 </main>
 <script>
@@ -77,7 +77,7 @@ const D=/*__DATA__*/null;
 const $=s=>document.querySelector(s),esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const baht=v=>Number(v||0).toLocaleString('th-TH',{maximumFractionDigits:0});
 let fb=null,fv=null,sortKey='d',sortDir=1,vOpen=new Set(),vAll=false;
-const base=()=>D.rows.filter(r=>(!fb||r.b===fb)&&($('#co').value===''||r.co===$('#co').value));
+const base=()=>D.rows.filter(r=>(!fb||r.b===fb)&&($('#co').value===''||r.co===$('#co').value)&&($('#cat').value===''||r.cg===$('#cat').value));
 const nPO=rs=>new Set(rs.map(r=>r.po)).size;
 function chart(el,items,f){const mx=Math.max(...items.map(i=>i.v),1),H=150;
   el.innerHTML='<div class="chart">'+items.map(i=>'<div class="col'+(fb===i.key?' on':'')+'" data-k="'+i.key+'" title="'+esc(i.label)+': '+f(i.v)+'"><div class="n">'+f(i.v)+'</div><div class="bar" style="height:'+(i.v>0?Math.max(2,Math.round(H*i.v/mx)):0)+'px;background:'+i.color+'"></div></div>').join('')+'</div><div class="labs">'+items.map(i=>'<div>'+esc(i.label)+'</div>').join('')+'</div>';
@@ -90,7 +90,8 @@ function render(){
     ['เกิน 90 วัน',baht(all.filter(r=>r.d!=null&&r.d<-90).reduce((a,r)=>a+r.val,0))+' ฿',nPO(all.filter(r=>r.d!=null&&r.d<-90))+' PO — น่าจะต้องตามจัดซื้อ','color:var(--bad)']]
     .map(t=>'<div class="tile"><span class="sub">'+t[0]+'</span><span class="big" style="'+t[3]+'">'+t[1]+'</span><span class="sub">'+t[2]+'</span></div>').join('');
   const co=$('#co');if(!co.options.length){co.innerHTML='<option value="">ทุกบริษัท</option>'+[...new Set(all.map(r=>r.co))].sort().map(c=>'<option>'+esc(c)+'</option>').join('');co.onchange=render;}
-  const inCo=all.filter(r=>$('#co').value===''||r.co===$('#co').value);
+  const cat=$('#cat');if(!cat.options.length){const cl={};all.forEach(r=>cl[r.cg]=r.cl||r.cg);cat.innerHTML='<option value="">ทุกหมวด</option>'+Object.keys(cl).sort().map(k=>'<option value="'+esc(k)+'">'+esc(cl[k])+'</option>').join('');cat.onchange=render;}
+  const inCo=all.filter(r=>($('#co').value===''||r.co===$('#co').value)&&($('#cat').value===''||r.cg===$('#cat').value));
   const items=D.buckets.map(b=>{const rs=inCo.filter(r=>r.b===b.key);return{key:b.key,label:b.label,color:b.color,v:rs.reduce((a,r)=>a+r.val,0),n:nPO(rs)}});
   chart($('#ch-v'),items,baht);chart($('#ch-n'),items.map(i=>({...i,v:i.n})),baht);
   // vendor
@@ -110,13 +111,13 @@ function render(){
   let dr=rs.filter(r=>!t||[r.po,r.v,r.p,r.c,r.co].join(' ').toLowerCase().includes(t));
   dr.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];return (x==null)-(y==null)||(x>y?1:x<y?-1:0)*sortDir;});
   $('#cnt').textContent=dr.length+' รายการ';
-  const cols=[['po','เลข PO'],['co','บริษัท'],['v','Vendor'],['p','สินค้า'],['c','รหัส'],['q','ค้างรับ'],['val','มูลค่า (฿)'],['od','วันที่สั่ง'],['eta','คาดว่าของเข้า'],['d','เกินกำหนด (วัน)']];
+  const cols=[['po','เลข PO'],['co','บริษัท'],['v','Vendor'],['p','สินค้า'],['c','รหัส'],['cg','หมวด'],['q','ค้างรับ'],['val','มูลค่า (฿)'],['od','วันที่สั่ง'],['eta','คาดว่าของเข้า'],['d','เกินกำหนด (วัน)']];
   $('#dt').innerHTML='<thead><tr>'+cols.map(c=>'<th data-k="'+c[0]+'">'+c[1]+(sortKey===c[0]?(sortDir>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr></thead><tbody>'
-    +dr.slice(0,1500).map(r=>'<tr><td>'+esc(r.po)+'</td><td>'+esc(r.co)+'</td><td>'+esc(r.v)+'</td><td>'+esc(r.p)+'</td><td>'+esc(r.c)+'</td><td class="num">'+r.q+'</td><td class="num">'+baht(r.val)+'</td><td>'+esc(r.od)+'</td><td>'+esc(r.eta||'-')+'</td><td class="num'+(r.d!=null&&r.d<-3?' bad':'')+'">'+(r.d==null?'-':r.d<0?-r.d:0)+'</td></tr>').join('')+'</tbody>';
+    +dr.slice(0,1500).map(r=>'<tr><td>'+esc(r.po)+'</td><td>'+esc(r.co)+'</td><td>'+esc(r.v)+'</td><td>'+esc(r.p)+'</td><td>'+esc(r.c)+'</td><td title="'+esc(r.cl)+'">'+esc(r.cg)+'</td><td class="num">'+r.q+'</td><td class="num">'+baht(r.val)+'</td><td>'+esc(r.od)+'</td><td>'+esc(r.eta||'-')+'</td><td class="num'+(r.d!=null&&r.d<-3?' bad':'')+'">'+(r.d==null?'-':r.d<0?-r.d:0)+'</td></tr>').join('')+'</tbody>';
   document.querySelectorAll('#dt th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(sortKey===k)sortDir=-sortDir;else{sortKey=k;sortDir=1;}render();});
 }
 $('#q').oninput=render;$('#vsort').onchange=render;
-$('#clr').onclick=()=>{fb=null;$('#q').value='';$('#co').value='';render();};
+$('#clr').onclick=()=>{fb=null;$('#q').value='';$('#co').value='';$('#cat').value='';render();};
 $('#vall').onclick=()=>{vAll=!vAll;$('#vall').textContent=vAll?'หุบทั้งหมด':'ยืดทั้งหมด';vOpen.clear();render();};
 render();
 </script></body></html>`;

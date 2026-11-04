@@ -26,11 +26,23 @@ import csv
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from .category import categories_in, category_label, tag  # noqa: F401  (หมวดตาม Prefix + กฎ TIP = Warranty)
+
 TH_TZ = timezone(timedelta(hours=7))  # เครื่องผู้ใช้ไม่มี tzdata (ดู CLAUDE.md) ห้ามใช้ ZoneInfo
 
 DEFAULT_WARN_DAYS = 90     # ≤ ค่านี้ = "ใกล้หมดอายุ" (ส้ม/ตัวหนา) — เจ้าของเลือก 10/09/2026, แก้ได้ที่ config.yaml → expiry.warn_days
 DEFAULT_WATCH_DAYS = 180   # ≤ ค่านี้ = "เฝ้าระวัง" (เหลือง) — config.yaml → expiry.watch_days
 STATUS_LABEL = {"expired": "หมดอายุแล้ว", "soon": "ใกล้หมดอายุ", "watch": "เฝ้าระวัง", "ok": "ปกติ"}
+# สินค้า TIP (Ulthera Tip ฯลฯ) = ไม่หมดอายุแต่มีวันหมดประกัน → ใช้คำว่า Warranty Expire (4/11/2026)
+WARRANTY_STATUS_LABEL = {"expired": "หมดประกัน", "soon": "ใกล้หมดประกัน", "watch": "เฝ้าระวัง (ประกัน)", "ok": "ปกติ"}
+
+
+def status_label(r: dict) -> str:
+    """ป้ายสถานะของแถว — แถว warranty (ชื่อมี TIP) ใช้คำว่า "หมดประกัน/ใกล้หมดประกัน" แทน "หมดอายุ" """
+    st = r.get("status")
+    return (WARRANTY_STATUS_LABEL if r.get("warranty") else STATUS_LABEL).get(st, st)
+
+
 STATUS_ORDER = {"expired": 0, "soon": 1, "watch": 2, "ok": 3}
 
 # ประเภทของ location — ตอบคำถาม "ของกองนี้เป็นงานของใคร" (สำรวจจริง 15/09/2026: ของหมดอายุ 876 แถว
@@ -134,7 +146,7 @@ def expired_year_of(r: dict) -> int | None:
 
 
 def filter_rows(rows: list[dict], horizon: str = "watch", location: str | None = None, q: str | None = None,
-                expired_scope: str = "year", loc_kind=None, active=None) -> list[dict]:
+                expired_scope: str = "year", loc_kind=None, active=None, category=None) -> list[dict]:
     """
     ตัวกรองที่หน้า UI / Export / อีเมล ใช้ร่วมกัน
       horizon: "expired" = เฉพาะหมดอายุแล้ว · "soon" = หมดอายุแล้ว + ≤ warn_days · "watch" (ค่าเริ่มต้น) = + ≤ watch_days · "all" = ทุกแถว
@@ -147,6 +159,8 @@ def filter_rows(rows: list[dict], horizon: str = "watch", location: str | None =
         "active" = เฉพาะที่ยังใช้อยู่ · "INACTIVE" = เฉพาะที่ทีมเลิกใช้แล้ว · "unknown" = ไม่มีในไฟล์ Master
         None/"" = ไม่กรอง · รับ list ได้ด้วย (เผื่อหน้าจอทำเป็น checkbox ติ๊กหลายอัน)
     """
+    from .category import filter_category
+    rows = filter_category(rows, category)   # หมวดตาม Prefix รหัส Odoo (CSA/FGC/FGP/FGS/FM1/FM2/FM3) — ว่าง = ทุกหมวด
     hz = horizon or "watch"
     keep = {"expired": {"expired"}, "soon": {"expired", "soon"}, "watch": {"expired", "soon", "watch"}}.get(hz)
     # loc_kind รับได้ทั้งค่าเดียว ("branch") และหลายค่า (["warehouse", "branch"]) — หน้าจอเป็น checkbox ติ๊กได้หลายอัน
@@ -324,7 +338,7 @@ async def fetch_expiry_rows(rpc, warn_days: int = DEFAULT_WARN_DAYS, watch_days:
         prod = product_by_id.get(q["product_id"][0], {}) if q.get("product_id") else {}
         exp = utc_to_th_date(lot.get("expiration_date"))
         days = (datetime.strptime(exp, "%Y-%m-%d") - today).days if exp else None
-        out.append({
+        out.append(tag({
             "quant_id": q["id"],
             "company_id": q["company_id"][0] if q.get("company_id") else None,
             "company": q["company_id"][1] if q.get("company_id") else "",
@@ -349,7 +363,7 @@ async def fetch_expiry_rows(rpc, warn_days: int = DEFAULT_WARN_DAYS, watch_days:
             "removal_date": utc_to_th_date(lot.get("removal_date")),
             "days": days,
             "status": classify(days, warn_days, watch_days),
-        })
+        }, prod.get("default_code"), prod.get("name") or (q["product_id"][1] if q.get("product_id") else "")))
     out.sort(key=lambda r: (r["exp"] or "9999-99-99", r["location"], r["product"]))
     return out
 
@@ -448,6 +462,8 @@ def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_d
     """
     for r in rows:                      # ป้ายภาษาไทยของประเภทที่เก็บ ใช้ในไฟล์ Excel
         r["loc_kind_label"] = LOC_KIND_LABEL.get(r.get("loc_kind") or "branch", "")
+        r["date_kind"] = "Warranty Expire" if r.get("warranty") else "Expiry"   # TIP = วันหมดประกัน (4/11/2026)
+        r["status_text"] = status_label(r)
     summ = summarize(rows)
     vsum = lambda st=None: round(sum(float(r.get("value") or 0) for r in rows if st is None or r.get("status") == st), 2)   # noqa: E731
     res = {"path": None, "rows": len(rows), "format": None,
@@ -463,8 +479,8 @@ def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_d
         return res
     out_dir.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(TH_TZ).strftime("%Y%m%d_%H%M%S")
-    cols = [("status", "สถานะ"), ("days", "เหลือ (วัน)"), ("exp", "วันหมดอายุ"), ("code", "รหัส SLC-MASTER-INV"),
-            ("product_code", "รหัส Odoo"), ("product", "สินค้า"), ("lot", "Lot"), ("location", "Location"), ("loc_kind_label", "ประเภทที่เก็บ"),
+    cols = [("status", "สถานะ"), ("days", "เหลือ (วัน)"), ("exp", "วันหมดอายุ / Warranty Expire"), ("date_kind", "ชนิดวันที่"), ("code", "รหัส SLC-MASTER-INV"),
+            ("product_code", "รหัส Odoo"), ("category_label", "หมวด (Category)"), ("product", "สินค้า"), ("lot", "Lot"), ("location", "Location"), ("loc_kind_label", "ประเภทที่เก็บ"),
             ("company", "บริษัท"), ("active_label", "สถานะสินค้า (ทีม DP)"), ("qty", "จำนวน"), ("uom", "หน่วย"), ("cost_unit", "ต้นทุน/หน่วย (บาท)"), ("value", "มูลค่าคงเหลือ (บาท)"), ("cost_src_label", "ที่มาต้นทุน"), ("reserved", "จองแล้ว"), ("mfg", "วันผลิต"),
             ("in_date", "วันรับเข้า"), ("use_date", "Best before"), ("removal_date", "Removal date")]
     try:
@@ -477,7 +493,7 @@ def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_d
             w = csv.writer(fh)
             w.writerow([h for _, h in cols])
             for r in rows:
-                w.writerow([STATUS_LABEL.get(r.get(k), r.get(k)) if k == "status" else (r.get(k) if r.get(k) is not None else "") for k, _ in cols])
+                w.writerow([r.get("status_text") if k == "status" else (r.get(k) if r.get(k) is not None else "") for k, _ in cols])
         res.update({"path": str(p), "format": "csv"})
         return res
 
@@ -503,15 +519,16 @@ def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_d
         c.font, c.fill = head_font, head_fill
         c.alignment = Alignment(vertical="center")
     for r in rows:
-        ws.append([STATUS_LABEL.get(r.get("status"), r.get("status")) if k == "status" else (r.get(k) if r.get(k) is not None else "")
+        ws.append([r.get("status_text") if k == "status" else (r.get(k) if r.get(k) is not None else "")
                    for k, _ in cols])
         f = fills.get(r.get("status"))
         if f:
             for c in ws[ws.max_row][:3]:
                 c.fill = f
-    for i, w in enumerate([13, 10, 12, 20, 20, 46, 16, 16, 22, 10, 10, 12, 12], 1):
-        ws.column_dimensions[get_column_letter(i)].width = w
     keys = [k for k, _ in cols]
+    for k, w in {"status": 14, "days": 10, "exp": 16, "date_kind": 16, "code": 20, "product_code": 20, "category_label": 30, "product": 46, "lot": 16,
+                 "location": 16, "loc_kind_label": 22, "company": 10, "active_label": 12, "qty": 12, "uom": 12}.items():
+        ws.column_dimensions[get_column_letter(keys.index(k) + 1)].width = w
     for k, w, fmt in (("cost_unit", 16, "#,##0.00"), ("value", 18, "#,##0.00"), ("cost_src_label", 14, None)):
         ci = keys.index(k) + 1
         ws.column_dimensions[get_column_letter(ci)].width = w
@@ -562,10 +579,12 @@ def build_expiry_export(rows: list[dict], out_dir: Path, scope: str = "", warn_d
         r["_pkey"] = f"{r.get('product_code') or r.get('code') or ''} {r.get('product') or ''}".strip()
     _sheet("สรุปต่อสินค้า", "_pkey", "สินค้า", [60, 16, 16, 16, 14, 14, 14, 16, 14])
     _sheet("สรุปต่อหน่วยนับ", "uom", "หน่วยนับ", [22, 16, 16, 16, 14, 14, 14, 16, 14])
+    _sheet("สรุปต่อหมวด", "category_label", "หมวด (Category)", [34, 16, 16, 16, 14, 14, 14, 16, 14])   # Prefix CSA/FGC/FGP/FGS/FM1/FM2/FM3 (4/11/2026)
     _sheet("สรุปต่อประเภทที่เก็บ", "loc_kind_label", "ประเภทที่เก็บ", [24, 16, 16, 16, 14, 14, 14, 16, 14])   # ยอดรวมมีความหมายเฉพาะภายในหน่วยเดียวกัน
     for r in rows:
         r.pop("_pkey", None)
         r.pop("cost_src_label", None)
+        r.pop("status_text", None)
     wb.save(p)
     res.update({"path": str(p), "format": "xlsx"})
     return res

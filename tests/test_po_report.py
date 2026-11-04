@@ -22,7 +22,7 @@ ROWS = [
 def run():
     ok = 0
     heads = [h for _, h in REPORT_COLS]
-    assert heads == ["เลขที่ PO", "บริษัท", "Vendor", "สินค้า", "รหัส SLC-MASTER-INV", "รหัส Odoo", "ค้างรับ",
+    assert heads == ["เลขที่ PO", "บริษัท", "Vendor", "สินค้า", "รหัส SLC-MASTER-INV", "รหัส Odoo", "หมวด (Category)", "ค้างรับ",
                      "สั่ง", "รับแล้ว", "มูลค่าค้างรับ (บาท)", "วันที่สั่ง", "คาดว่าของเข้า", "เกินกำหนด (วัน)"]; ok += 1
     with tempfile.TemporaryDirectory() as d:
         res = build_po_report(ROWS, Path(d), "ปี 2026 · Aesthetic Answer")
@@ -31,9 +31,9 @@ def run():
         ws = load_workbook(res["path"]).active
         assert [c.value for c in ws[2]] == heads; ok += 1
         r3 = [c.value for c in ws[3]]
-        assert r3[0] == "PO2602-0114" and r3[1] == "Aesthetic Answer" and r3[6] == 2355 and r3[12] == 271, r3; ok += 1
-        assert ws.cell(row=3, column=13).font.bold and ws.cell(row=4, column=13).font.bold is not True; ok += 1  # แดงเฉพาะ >3 วัน
-        assert ws.cell(row=5, column=13).value in (None, "") and ws.cell(row=5, column=12).value in (None, ""); ok += 1   # ไม่มี ETA = ว่าง
+        assert r3[0] == "PO2602-0114" and r3[1] == "Aesthetic Answer" and r3[7] == 2355 and r3[13] == 271, r3; ok += 1
+        assert ws.cell(row=3, column=14).font.bold and ws.cell(row=4, column=14).font.bold is not True; ok += 1  # แดงเฉพาะ >3 วัน
+        assert ws.cell(row=5, column=14).value in (None, "") and ws.cell(row=5, column=13).value in (None, ""); ok += 1   # ไม่มี ETA = ว่าง
         assert build_po_report([], Path(d))["path"] is None; ok += 1
     print(f"test_po_report: ผ่าน {ok}/7")
 

@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from odoo import po_dashboard as pd  # noqa: E402
 
-ROWS = [dict(po="PO1", company="Aesthetic Answer", partner="MERZ", product="Toxin </script> A", code="IN1", qty=2, value=120000, days=-200, order_date="2026-01-01", eta="2026-02-01"),
+ROWS = [dict(po="PO1", company="Aesthetic Answer", partner="MERZ", product="Toxin </script> A", code="IN1", category="FGP", category_label="FGP · FG – Pharmaceutical", qty=2, value=120000, days=-200, order_date="2026-01-01", eta="2026-02-01"),
         dict(po="PO1", company="Aesthetic Answer", partner="MERZ", product="Filler", code="IN2", qty=1, value=5000, days=-200, order_date="2026-01-01", eta="2026-02-01"),
         dict(po="PO2", company="Lumie", partner="G & Co", product="Mask", code="IN3", qty=10, value=50000, days=-45, order_date="2026-03-01", eta="2026-03-20"),
         dict(po="PO3", company="Lumie", partner="X", product="Serum", code="IN4", qty=3, value=8000, days=5, order_date="2026-10-01", eta="2026-11-09"),
@@ -34,9 +34,10 @@ def run():
     import json
     d = json.loads(m.group(1))
     assert len(d["rows"]) == 5 and {r["b"] for r in d["rows"]} == {"b0", "b2", "b5", "b6"}, {r["b"] for r in d["rows"]}; ok += 1
+    assert {r["cg"] for r in d["rows"]} == {"FGP", "OTHER"} and "id=\"cat\"" in s; ok += 1       # หมวด + ตัวกรองหมวดใน Dashboard
     if len(sys.argv) > 1:
         Path(sys.argv[1]).write_bytes(html)
-    print(f"test_po_dashboard: ผ่าน {ok}/7")
+    print(f"test_po_dashboard: ผ่าน {ok}/8")
 
 
 if __name__ == "__main__":

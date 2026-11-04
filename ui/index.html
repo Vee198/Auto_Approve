@@ -180,6 +180,8 @@
       <div class="filterbar">
         <label title="เลือกบริษัทที่จะดู — ค่าเริ่มต้นตั้งไว้ที่ config.yaml (po_dates.companies) ปัจจุบันคือเฉพาะ Aesthetic Answer">บริษัท
           <select id="pd-co"></select></label>
+        <label title="หมวดสินค้าตาม Prefix ของรหัส Odoo: CSA · FGC · FGP · FGS · FM1 · FM2 · FM3 (รหัสอื่น = อื่นๆ)">หมวด
+          <select id="pd-cat"><option value="">ทุกหมวด</option></select></label>
         <label title="กรองจากวันที่สั่งของ PO — ค่าเริ่มต้นคือปีปัจจุบัน เพื่อไม่ให้ PO เก่าค้างจากปีก่อนๆ ปนมา">ปีของ PO
           <select id="pd-year"></select></label>
         <label title="รหัส EX* = ค่าใช้จ่าย (Miscellaneous, Ad. Media, ซ่อมบำรุง, ครุภัณฑ์ ฯลฯ) · รหัส Odoo OSX* = ค่าบริการ (Service fee, Professional servises, Maintenance, Logistics, Project service) — ไม่ใช่สินค้าคงคลัง ปกติซ่อนไว้"><input type="checkbox" id="pd-ex"> รวมค่าใช้จ่าย/ค่าบริการ (EX, OSX)</label>
@@ -206,6 +208,8 @@
           <select id="xp-co"></select></label>
         <label title="หมดอายุแล้ว = วันหมดอายุผ่านไปแล้ว · ≤N วัน = จะหมดอายุภายใน N วัน (รวมที่หมดแล้วด้วย) · ทั้งหมด = ทุกล็อตที่มีของ (หลายพันแถว โหลดช้า)">ช่วง
           <select id="xp-horizon"></select></label>
+        <label title="หมวดสินค้าตาม Prefix ของรหัส Odoo: CSA · FGC · FGP · FGS · FM1 · FM2 · FM3 (รหัสอื่น = อื่นๆ) · สินค้าชื่อมี TIP แสดงเป็น Warranty Expire">หมวด
+          <select id="xp-cat"><option value="">ทุกหมวด</option></select></label>
         <label title="กรองเฉพาะ location เดียว">Location
           <select id="xp-loc"><option value="">ทุก location</option></select></label>
         <label>ค้นหา <input type="search" id="xp-q" placeholder="รหัส / ชื่อสินค้า / เลข lot" style="font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;width:220px"></label>
@@ -560,8 +564,15 @@ const pdYear = () => ($('#pd-year') && $('#pd-year').value) || String(new Date()
 const pdEx = () => !!($('#pd-ex') && $('#pd-ex').checked);
 // บริษัทที่เลือกอยู่ — '' = ยังไม่เคยโหลด (ให้ server ตัดสินจาก config), 'all' = ทุกบริษัท, ตัวเลข = company id
 let PD_CO = '';
+let PD_CAT = '';   // หมวด (Prefix รหัส Odoo) '' = ทุกหมวด — ใช้ร่วมกับตาราง/Export/อีเมล (4/11/2026)
 const pdQuery = () => 'year=' + encodeURIComponent(pdYear()) + '&include_ex=' + (pdEx() ? '1' : '0')
-  + (PD_CO === '' ? '' : '&company=' + encodeURIComponent(PD_CO));
+  + (PD_CO === '' ? '' : '&company=' + encodeURIComponent(PD_CO)) + (PD_CAT ? '&cat=' + encodeURIComponent(PD_CAT) : '');
+function pdCatRender(cats) {
+  const sel = $('#pd-cat'); if (!sel) return;
+  sel.innerHTML = '<option value="">ทุกหมวด</option>' + (cats || []).map(c => `<option value="${esc(c.key)}">${esc(c.label)} (${c.n})</option>`).join('');
+  if (PD_CAT && ![...sel.options].some(o => o.value === PD_CAT)) sel.insertAdjacentHTML('beforeend', `<option value="${esc(PD_CAT)}">${esc(PD_CAT)}</option>`);
+  sel.value = PD_CAT;
+}
 function pdYearInit() {
   const sel = $('#pd-year'); if (!sel || sel.options.length) return;
   const y = new Date().getFullYear();
@@ -569,7 +580,8 @@ function pdYearInit() {
   sel.value = String(y);
   sel.onchange = loadPoDates;
   $('#pd-ex').onchange = loadPoDates;
-  $('#pd-co').onchange = e => { PD_CO = e.target.value; loadPoDates(); };
+  $('#pd-co').onchange = e => { PD_CO = e.target.value; PD_CAT = ''; loadPoDates(); };
+  $('#pd-cat').onchange = e => { PD_CAT = e.target.value; loadPoDates(); };
 }
 // เติมรายชื่อบริษัทจากข้อมูลจริงที่ server ส่งมา (คงค่าที่ผู้ใช้เลือกไว้)
 function pdCoRender(companies, active) {
@@ -587,7 +599,7 @@ function poDatesRow(r) {
   const code = r.code ? `<span class="sub">(${esc(r.code)})</span>` : '<span class="flag bad">ไม่มีรหัส</span>';
   return `<tr class="${r.late ? 'notready' : ''}"><td class="name">${esc(r.po)}</td>
     <td><span class="co">${esc(coShort(r.company || ''))}</span></td><td>${esc(r.partner || '')}</td>
-    <td>${esc(r.product || '')} ${code}</td><td class="num">${fmt(r.qty)}${r.qty_received > 0 ? `<div class="sub" title="สั่ง ${fmt(r.qty_ordered)} · รับแล้ว ${fmt(r.qty_received)} — จำนวนที่โชว์คือส่วนที่ยังไม่ได้รับ">สั่ง ${fmt(r.qty_ordered)} · รับแล้ว ${fmt(r.qty_received)}</div>` : ''}</td>
+    <td>${esc(r.product || '')} ${code}</td><td><span class="sub" title="${esc(r.category_label || '')}">${esc(r.category || '-')}</span></td><td class="num">${fmt(r.qty)}${r.qty_received > 0 ? `<div class="sub" title="สั่ง ${fmt(r.qty_ordered)} · รับแล้ว ${fmt(r.qty_received)} — จำนวนที่โชว์คือส่วนที่ยังไม่ได้รับ">สั่ง ${fmt(r.qty_ordered)} · รับแล้ว ${fmt(r.qty_received)}</div>` : ''}</td>
     <td>${esc(r.order_date || '')}</td><td>${esc(r.eta || '—')}</td><td class="num">${overdue}</td></tr>`;
 }
 // 📊 Aging (4/11/2026) — เจ้าของ: "อยากดู Aging ว่า PO ที่ค้างๆ มันอยู่ช่วงไหน, รวมมูลค่าเท่าไร"
@@ -651,7 +663,7 @@ function renderPoDates() {
     + (PD_HIDDEN_PARTIAL ? ` · ซ่อน backorder ที่รับไปบางส่วนแล้ว ${PD_HIDDEN_PARTIAL}` : '')
     + (PD_HIDDEN_CO ? ` · ซ่อนบริษัทอื่น ${PD_HIDDEN_CO}` : '');
   $('#pd-table').innerHTML = PD_ROWS.length
-    ? `<table><thead><tr><th></th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th class="num">ค้างรับ</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th class="num">เกินกำหนด (วัน)</th></tr></thead>
+    ? `<table><thead><tr><th></th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th>หมวด</th><th class="num">ค้างรับ</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th class="num">เกินกำหนด (วัน)</th></tr></thead>
        <tbody>${PD_ROWS.map(poDatesRow).join('')}</tbody></table>`
     : '<div class="empty">ไม่มี PO ที่ยังค้างรับตอนนี้ 🎉</div>';
 }
@@ -662,7 +674,7 @@ async function loadPoDates() {
     const r = await fetch('/api/po_dates?' + pdQuery()); const j = await r.json();
     if (j.error) throw new Error(j.error);
     PD_ROWS = j.rows; PD_HIDDEN_EX = j.hidden_ex || 0; PD_HIDDEN_CO = j.hidden_company || 0; PD_HIDDEN_JUNK = j.hidden_junk || 0; PD_HIDDEN_NOCODE = j.hidden_no_code || 0; PD_HIDDEN_PARTIAL = j.hidden_partial || 0;
-    pdCoRender(j.companies, j.company); renderPoDates();
+    pdCoRender(j.companies, j.company); pdCatRender(j.categories); renderPoDates();
     $('#status').textContent = 'อัปเดต ' + new Date().toLocaleTimeString('th-TH');
   } catch (e) {
     $('#status').textContent = 'ผิดพลาด: ' + e.message;
@@ -687,7 +699,7 @@ async function poDatesMailDialog() {
   const toSelf = $('#mail-self') && $('#mail-self').checked;
   $('#overlay').style.display = 'flex';
   try {
-    const r = await fetch('/api/mail/po_dates', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({to_self: toSelf, year: pdYear(), include_ex: pdEx(), company: PD_CO})});
+    const r = await fetch('/api/mail/po_dates', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({to_self: toSelf, year: pdYear(), include_ex: pdEx(), company: PD_CO, cat: PD_CAT})});
     const k = await r.json(); if (k.error) throw new Error(k.error);
     $('#status').textContent = `ส่งอีเมลสรุป PO ค้างรับแล้ว → ${k.to.join(', ')}` + (toSelf ? ' (ทดสอบ)' : '') + (k.dashboard_skipped ? ' · ⚠ ไม่ได้แนบ Dashboard: ' + k.dashboard_skipped : '');
     if (k.dashboard_skipped) await notifyHtml('ส่งอีเมลแล้ว แต่ไม่ได้แนบ Dashboard', esc(k.dashboard_skipped) + '<br>(ไฟล์ Excel แนบไปตามปกติ)');
@@ -702,7 +714,7 @@ $('#pd-xlsx').onclick = async () => {
   $('#overlay').style.display = 'flex';
   try {
     const r = await fetch('/api/export_po_report', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({year: pdYear(), include_ex: pdEx(), company: PD_CO, scope})});
+      body: JSON.stringify({year: pdYear(), include_ex: pdEx(), company: PD_CO, cat: PD_CAT, scope})});
     const j = await r.json(); if (j.error) throw new Error(j.error);
     $('#overlay').style.display = 'none';
     if (!j.path) { await notify('ไม่มีข้อมูล', 'ไม่มี PO ค้างรับตามตัวกรองที่เลือก — ไม่ได้สร้างไฟล์'); return; }
@@ -741,12 +753,14 @@ $('#pd-mail').onclick = poDatesMailDialog;
 // ---------------- ⏳ วันหมดอายุ (stock.quant รายล็อต + stock.lot.expiration_date) ----------------
 let XP = {rows: [], meta: {warn_days: 90, watch_days: 180}, co: '', loaded: false};
 const XP_LABEL = {expired: 'หมดอายุแล้ว', soon: 'ใกล้หมดอายุ', watch: 'เฝ้าระวัง', ok: 'ปกติ'};
+const XP_WARRANTY_LABEL = {expired: 'หมดประกัน', soon: 'ใกล้หมดประกัน', watch: 'เฝ้าระวัง (ประกัน)', ok: 'ปกติ'};
 const XP_MAX_ROWS = 2500;   // กันหน้าเว็บค้างถ้าเลือก "ทั้งหมด" (หลักหมื่นแถว) — ที่เหลือดูใน Excel
 const xpHorizon = () => ($('#xp-horizon') && $('#xp-horizon').value) || 'watch';
 const xpLoc = () => ($('#xp-loc') && $('#xp-loc').value) || '';
 const xpQ = () => ($('#xp-q') && $('#xp-q').value.trim()) || '';
 // ตัวกรองชุดเดียวกันใช้ทั้งตาราง / Export / อีเมล (server กรองเองจากข้อมูลสด)
-const xpParams = () => ({horizon: xpHorizon(), location: xpLoc(), q: xpQ(), company: XP.co});
+const xpCat = () => ($('#xp-cat') && $('#xp-cat').value) || '';
+const xpParams = () => ({horizon: xpHorizon(), location: xpLoc(), q: xpQ(), company: XP.co, cat: xpCat()});
 const xpQuery = () => Object.entries(xpParams()).filter(([, v]) => v !== '').map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
 function xpInit() {
   const sel = $('#xp-horizon'); if (!sel || sel.options.length) return;
@@ -756,6 +770,7 @@ function xpInit() {
   sel.value = 'watch';
   sel.onchange = loadExpiry;
   $('#xp-loc').onchange = loadExpiry;
+  $('#xp-cat').onchange = loadExpiry;
   $('#xp-co').onchange = e => { XP.co = e.target.value; loadExpiry(); };
   let t; $('#xp-q').oninput = () => { clearTimeout(t); t = setTimeout(loadExpiry, 450); };
   $('#xp-q').onkeydown = e => { if (e.key === 'Enter') { clearTimeout(t); loadExpiry(); } };
@@ -769,6 +784,9 @@ function xpFillSelects(meta) {
   const loc = $('#xp-loc'), cur = xpLoc();
   loc.innerHTML = '<option value="">ทุก location</option>' + (meta.locations || []).map(l => `<option value="${esc(l.name)}">${esc(l.name)} (${l.n})</option>`).join('');
   if ([...loc.options].some(o => o.value === cur)) loc.value = cur;
+  const cat = $('#xp-cat'), curCat = xpCat();
+  cat.innerHTML = '<option value="">ทุกหมวด</option>' + (meta.categories || []).map(c => `<option value="${esc(c.key)}">${esc(c.label)} (${c.n})</option>`).join('');
+  if ([...cat.options].some(o => o.value === curCat)) cat.value = curCat;
   // ตัวเลือก "ช่วง" ใช้เกณฑ์วันจาก config — ถ้าเปลี่ยน config ให้ป้ายตามด้วย
   const hz = $('#xp-horizon');
   if (hz.options.length === 4) { hz.options[1].textContent = `≤ ${meta.warn_days} วัน (+หมดแล้ว)`; hz.options[2].textContent = `≤ ${meta.watch_days} วัน (+หมดแล้ว)`; }
@@ -777,8 +795,10 @@ function xpRow(r) {
   const d = r.days;
   let left = d == null ? '<span class="sub">—</span>' : d < 0 ? `<b style="color:var(--bad)">-${-d}</b>` : d <= XP.meta.warn_days ? `<b style="color:var(--warn)">${d}</b>` : String(d);
   const code = r.product_code || r.code ? `<span class="sub">(${esc(r.product_code || r.code)})</span>` : '';
-  return `<tr class="xp-${r.status}"><td><span class="st ${r.status}">${XP_LABEL[r.status] || r.status}</span></td>
-    <td>${esc(r.product || '')} ${code}</td><td class="name">${esc(r.lot || '')}</td>
+  const lbl = r.warranty ? XP_WARRANTY_LABEL[r.status] : XP_LABEL[r.status];   // TIP = Warranty Expire (วันหมดประกัน)
+  const war = r.warranty ? ' <span class="flag" style="background:#ede9fe;color:#6d28d9" title="สินค้า TIP — วันที่คือ Warranty Expire (วันหมดประกัน) ไม่ใช่วันหมดอายุ">🛡 Warranty Expire</span>' : '';
+  return `<tr class="xp-${r.status}"><td><span class="st ${r.status}">${lbl || r.status}</span></td>
+    <td>${esc(r.product || '')} ${code}${war}</td><td><span class="sub" title="${esc(r.category_label || '')}">${esc(r.category || '-')}</span></td><td class="name">${esc(r.lot || '')}</td>
     <td>${esc(r.location || '')}</td><td><span class="co">${esc(coShort(r.company || ''))}</span></td>
     <td class="num">${fmt(r.qty)}</td><td>${esc(r.mfg || '—')}</td><td>${esc(r.exp || '—')}</td><td class="num">${left}</td><td class="sub">${esc(r.in_date || '')}</td></tr>`;
 }
@@ -791,12 +811,12 @@ function renderExpiry() {
     + (n('soon') ? ` · ใกล้หมดอายุ ${n('soon')}` : '') + (n('watch') ? ` · เฝ้าระวัง ${n('watch')}` : '')
     + (XP.meta.hidden_company ? ` · ซ่อนบริษัทอื่น ${XP.meta.hidden_company}` : '');
   if (!XP.rows.length) { $('#xp-table').innerHTML = '<div class="empty">ไม่มีล็อตในช่วงที่เลือก 🎉</div>'; return; }
-  const head = `<thead><tr><th>สถานะ</th><th>สินค้า</th><th>Lot</th><th>Location</th><th>บริษัท</th><th class="num">จำนวน</th><th>วันผลิต</th><th>วันหมดอายุ</th><th class="num">เหลือ (วัน)</th><th>รับเข้า</th></tr></thead>`;
+  const head = `<thead><tr><th>สถานะ</th><th>สินค้า</th><th>หมวด</th><th>Lot</th><th>Location</th><th>บริษัท</th><th class="num">จำนวน</th><th>วันผลิต</th><th>วันหมดอายุ / Warranty</th><th class="num">เหลือ (วัน)</th><th>รับเข้า</th></tr></thead>`;
   const groups = [['expired', '🔴 หมดอายุแล้ว'], ['soon', `🟠 ใกล้หมดอายุ (≤${XP.meta.warn_days} วัน)`], ['watch', `🟡 เฝ้าระวัง (≤${XP.meta.watch_days} วัน)`], ['ok', '🟢 ปกติ']];
   let body = '', shown = 0;
   for (const [st, label] of groups) {
     const rs = XP.rows.filter(r => r.status === st); if (!rs.length) continue;
-    body += `<tr class="xp-group"><td colspan="10">${label} — ${rs.length} แถว</td></tr>`;
+    body += `<tr class="xp-group"><td colspan="11">${label} — ${rs.length} แถว</td></tr>`;
     for (const r of rs) { if (shown >= XP_MAX_ROWS) break; body += xpRow(r); shown++; }
   }
   const more = XP.rows.length > shown ? `<div class="empty">แสดง ${shown} จาก ${XP.rows.length} แถว — กด "📗 Export Excel" เพื่อดูทั้งหมด</div>` : '';

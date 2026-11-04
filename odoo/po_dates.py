@@ -24,6 +24,8 @@ import csv
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from .category import tag as _tag_category  # หมวดตาม Prefix รหัส Odoo (4/11/2026)
+
 TH_TZ = timezone(timedelta(hours=7))  # เครื่องผู้ใช้ไม่มี tzdata (ดู CLAUDE.md) ห้ามใช้ ZoneInfo
 
 
@@ -237,6 +239,8 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
             "days": days,
             "late": bool(days is not None and days < 0),
         })
+    for r in out:
+        _tag_category(r, r.get("inv_id"), None)      # category / category_label (CSA/FGC/FGP/FGS/FM1/FM2/FM3 · ไม่ตรง = OTHER)
     out.sort(key=lambda r: r["eta"] or "9999-99-99")
     return out
 
@@ -297,7 +301,7 @@ async def build_po_dates_export(rpc, out_dir: Path, year: int | None = None, inc
 # ปุ่ม 📤 Export ให้ dp เดิม = CSV รวมต่อรหัส (code,po,qty,order_date,eta) สำหรับลากเข้า dp — **ไม่แตะ** (รูปแบบผูกกับ dp)
 # ไฟล์นี้ = รายบรรทัดเหมือนตารางแท็บ 📦 PO ค้างรับ ทุกแถว ทุกคอลัมน์ เรียงเหมือนกัน (eta เร็วสุดก่อน)
 REPORT_COLS = [("po", "เลขที่ PO"), ("company", "บริษัท"), ("partner", "Vendor"), ("product", "สินค้า"),
-               ("code", "รหัส SLC-MASTER-INV"), ("inv_id", "รหัส Odoo"), ("qty", "ค้างรับ"),
+               ("code", "รหัส SLC-MASTER-INV"), ("inv_id", "รหัส Odoo"), ("category_label", "หมวด (Category)"), ("qty", "ค้างรับ"),
                ("qty_ordered", "สั่ง"), ("qty_received", "รับแล้ว"), ("value", "มูลค่าค้างรับ (บาท)"), ("order_date", "วันที่สั่ง"),
                ("eta", "คาดว่าของเข้า"), ("overdue", "เกินกำหนด (วัน)")]
 
@@ -371,10 +375,10 @@ def build_po_report(rows: list[dict], out_dir: Path, scope: str = "") -> dict:
                 cell.fill = late_fill
         if (r["overdue"] or 0) > 3:                                # ตัวหนาแดงเมื่อเกิน 3 วัน (กติกาเดียวกับตาราง/อีเมล)
             ws.cell(row=ws.max_row, column=od_col).font = red
-    for col, w in zip("ABCDEFGHIJKLM", [14, 18, 34, 46, 18, 22, 11, 11, 11, 16, 12, 13, 12]):
+    for col, w in zip("ABCDEFGHIJKLMN", [14, 18, 34, 46, 18, 22, 30, 11, 11, 11, 16, 12, 13, 12]):
         ws.column_dimensions[col].width = w
     ws.freeze_panes = "A3"
-    ws.auto_filter.ref = f"A2:M{ws.max_row}"
+    ws.auto_filter.ref = f"A2:N{ws.max_row}"
     wb.save(path)
     res.update(path=str(path), format="xlsx")
     return res

@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "dashboard_po" / "build_po_dashboard.js"
-FIELDS = ("po", "company", "partner", "product", "code", "qty", "value", "days", "order_date", "eta")
+FIELDS = ("po", "company", "partner", "product", "code", "qty", "value", "days", "order_date", "eta", "category", "category_label")
 
 
 def find_node() -> str | None:

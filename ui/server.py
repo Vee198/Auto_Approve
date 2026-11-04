@@ -345,12 +345,16 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         year = _year(req.query_params.get("year"))
         include_ex = _flag(req.query_params.get("include_ex"))
         company_ids = _companies(req.query_params.get("company"))
+        cat = req.query_params.get("cat") or None
         async with lock:
             try:
                 all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
+        from odoo.category import categories_in, filter_category
         in_co, hidden_company = filter_companies(all_rows, company_ids)
+        cats = categories_in(filter_ex(in_co, include_ex, view=True)[0])     # dropdown หมวด (ก่อนกรองหมวด)
+        in_co = filter_category(in_co, cat)                                   # 4/11/2026 หมวดตาม Prefix รหัส Odoo
         rows, hidden_ex = filter_ex(in_co, include_ex, view=True)
         from odoo.po_dates import hidden_counts
         hc = hidden_counts(in_co, include_ex)
@@ -358,7 +362,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 "hidden_junk": count_junk(in_co),   # 4/11/2026: ใบรับค้างทั้งที่รับครบแล้ว (ตัดเสมอ)
                 "hidden_no_code": hc["no_code"], "hidden_partial": hc["partial"],   # 4/11/2026 รอบ 2 (เฉพาะหน้าจอ)
                 "company": company_ids, "hidden_company": hidden_company,
-                "companies": companies_in(all_rows)}   # ให้หน้า UI สร้าง dropdown บริษัทเองจากข้อมูลจริง
+                "companies": companies_in(all_rows), "categories": cats, "cat": cat or ""}   # ให้หน้า UI สร้าง dropdown บริษัทเองจากข้อมูลจริง
 
     @app.post("/api/export_po_dates")
     async def export_po_dates(req: Request):
@@ -423,7 +427,9 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         async with lock:
             try:
                 all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
+                from odoo.category import filter_category
                 in_co, _hc = filter_companies(all_rows, _companies(body.get("company")))
+                in_co = filter_category(in_co, body.get("cat"))
                 rows, _hx = filter_ex(in_co, _flag(body.get("include_ex")), view=True)
                 res = build_po_report(rows, HERE.parent / "exports", str(body.get("scope") or ""))
             except Exception as e:  # noqa: BLE001
@@ -445,7 +451,9 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
+        from odoo.category import filter_category
         in_co, _hc = filter_companies(all_rows, company_ids)
+        in_co = filter_category(in_co, req.query_params.get("cat"))
         rows, _hidden = filter_ex(in_co, include_ex, view=True)
         summ = mailer.build_po_dates_summary(rows, year)
         mcfg = state["config"].get("mail", {}).get("summary", {})
@@ -476,7 +484,9 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         async with lock:
             try:
                 all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
+                from odoo.category import filter_category
                 in_co, _hc = filter_companies(all_rows, company_ids)
+                in_co = filter_category(in_co, body.get("cat"))
                 rows, _hidden = filter_ex(in_co, include_ex, view=True)
                 summ = mailer.build_po_dates_summary(rows, year)
                 atts, dash_why = await asyncio.to_thread(_po_attachments, rows, year)   # Excel รายบรรทัด + Dashboard HTML (Node.js)
@@ -515,18 +525,19 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
     def _expiry_filters(src) -> dict:
         """ตัวกรองที่หน้า UI ส่งมา (query string หรือ JSON body) → {horizon, location, q, company}"""
         return {"horizon": (src.get("horizon") or "watch"), "location": src.get("location") or None,
-                "q": src.get("q") or None, "company": _expiry_companies(src.get("company"))}
+                "q": src.get("q") or None, "company": _expiry_companies(src.get("company")),
+                "category": src.get("cat") or None}   # 4/11/2026 หมวดตาม Prefix รหัส Odoo
 
     async def _expiry_fetch(filters: dict, apply_horizon: bool = True) -> tuple[list[dict], dict]:
         """ดึงสดจาก Odoo แล้วกรองบริษัท (+ ตัวกรองอื่นถ้า apply_horizon) — คืน (แถว, meta) · ต้องเรียกใต้ lock"""
-        from odoo.expiry import companies_in, fetch_expiry_rows, filter_companies, filter_rows, locations_in
+        from odoo.expiry import categories_in, companies_in, fetch_expiry_rows, filter_companies, filter_rows, locations_in
         cfg = _expiry_cfg()
         all_rows = await fetch_expiry_rows(state["session"].rpc, cfg["warn_days"], cfg["watch_days"])
         in_co, hidden_co = filter_companies(all_rows, filters["company"])
-        rows = filter_rows(in_co, filters["horizon"], filters["location"], filters["q"]) if apply_horizon else in_co
+        rows = filter_rows(in_co, filters["horizon"], filters["location"], filters["q"], category=filters.get("category")) if apply_horizon else in_co
         meta = {"warn_days": cfg["warn_days"], "watch_days": cfg["watch_days"], "company": filters["company"],
                 "hidden_company": hidden_co, "companies": companies_in(all_rows), "locations": locations_in(in_co),
-                "total_in_company": len(in_co)}
+                "total_in_company": len(in_co), "categories": categories_in(in_co)}
         return rows, meta
 
     def _expiry_scope(filters: dict, meta: dict) -> str:
@@ -536,6 +547,8 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         bits = [hz]
         if filters["location"]:
             bits.append(filters["location"])
+        if filters.get("category"):
+            bits.append("หมวด " + str(filters["category"]))
         if filters["q"]:
             bits.append(f'ค้นหา "{filters["q"]}"')
         return " · ".join(bits)

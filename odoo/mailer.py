@@ -363,12 +363,21 @@ class Mailer:
                     + "<br>ของที่ <b>พักรอคืน/ทำลาย</b> และของที่ <b>สาขา</b> ถืออยู่ ไม่ใช่งานจัดซื้อ "
                       "ถ้าจะส่งหาจัดซื้อ ให้กรอง \"ที่เก็บ = คลังกลาง\" ในแท็บ ⏳ วันหมดอายุ ก่อนส่ง</p>")
 
+        # แยกตามหมวด (Prefix รหัส Odoo) เฉพาะแถวที่หมดอายุ/ใกล้หมด + จำนวนแถว Warranty Expire (สินค้า TIP)
+        cat_n: dict[str, int] = {}
+        for r in expired + soon:
+            cat_n[r.get("category") or "OTHER"] = cat_n.get(r.get("category") or "OTHER", 0) + 1
+        cat_line = " · ".join(f"{k} {v}" for k, v in sorted(cat_n.items(), key=lambda kv: -kv[1]))
+        n_war = sum(1 for r in expired + soon if r.get("warranty"))
         parts = [f"<p>สรุปสต็อกคงเหลือรายล็อตตามวันหมดอายุ{(' — <b>' + html.escape(scope) + '</b>') if scope else ''}"
                  f" · ข้อมูล ณ {now:%d/%m/%Y %H:%M} (จาก Odoo Inventory › Stock on hand)<br>"
                  f"<b style='color:#dc2626'>หมดอายุแล้ว {len(expired)} รายการ ({_uom_brief(expired)})</b> · "
                  f"<b style='color:#d97706'>ใกล้หมดอายุ (≤{warn_days} วัน) {len(soon)} รายการ ({_uom_brief(soon)})</b> · "
                  f"เฝ้าระวัง (≤{watch_days} วัน) {n_watch} รายการ" + (f" · ปกติ {n_ok} รายการ" if n_ok else "")
-                 + (f"<br>ที่เก็บ: {html.escape(kind_line)}" if kind_line else "") + "</p>", warn]
+                 + (f"<br>ที่เก็บ: {html.escape(kind_line)}" if kind_line else "")
+                 + (f"<br>แยกตามหมวด (หมดอายุ + ใกล้หมด): {html.escape(cat_line)}" if cat_line else "")
+                 + (f"<br><span style='color:#7c3aed'>มี {n_war} แถวเป็นสินค้า TIP — วันที่คือ Warranty Expire (วันหมดประกัน) ไม่ใช่วันหมดอายุ</span>" if n_war else "")
+                 + "</p>", warn]
 
         def _table(title: str, rs: list[dict], color: str, budget: int) -> int:
             if not rs:
@@ -377,13 +386,15 @@ class Mailer:
             shown = rs[:budget]
             parts.append(f"<p><b style='color:{color}'>{title} — {len(rs)} รายการ</b></p>"
                          "<table border='1' cellpadding='4' cellspacing='0' style='border-collapse:collapse;font-size:13px'>"
-                         "<tr><th>สินค้า</th><th>รหัส</th><th>Lot</th><th>Location</th><th>บริษัท</th>"
+                         "<tr><th>สินค้า</th><th>รหัส</th><th>หมวด</th><th>Lot</th><th>Location</th><th>บริษัท</th>"
                          "<th style='text-align:right'>จำนวน</th><th>หน่วย</th><th>วันหมดอายุ</th><th>เหลือ (วัน)</th></tr>")
             for r in shown:
                 d = r.get("days")
                 cell = "" if d is None else (f"<b style='color:#dc2626'>-{-d}</b>" if d < 0 else (f"<b style='color:#d97706'>{d}</b>" if d <= warn_days else str(d)))
-                parts.append(f"<tr><td>{html.escape(r.get('product') or '')}</td>"
+                wtag = (" <span style='color:#7c3aed;font-size:11px'>[Warranty Expire]</span>" if r.get("warranty") else "")   # TIP = วันหมดประกัน
+                parts.append(f"<tr><td>{html.escape(r.get('product') or '')}{wtag}</td>"
                              f"<td>{html.escape(r.get('product_code') or r.get('code') or '')}</td>"
+                             f"<td>{html.escape(r.get('category') or '-')}</td>"
                              f"<td>{html.escape(str(r.get('lot') or ''))}</td><td>{html.escape(r.get('location') or '')}"
                              f"<br><span style='color:#6b7280;font-size:11px'>{html.escape(kinds.get(r.get('loc_kind') or 'branch', ''))}</span></td>"
                              f"<td>{html.escape(_short_co(r.get('company') or ''))}</td>"

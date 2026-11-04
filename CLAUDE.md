@@ -967,3 +967,18 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - **ข้อควรระวัง**: บาง mail gateway/Outlook บล็อกไฟล์แนบ `.html` — ถ้าผู้รับไม่ได้ไฟล์ ให้ดูว่า Excel มาไหม แล้วแจ้ง IT/เปลี่ยนเป็น .zip · **ยังไม่เคยแนบ .html กับ Odoo จริง**
 - เทสต์ `python tests\test_po_dashboard.py` (7: ไม่มีข้อมูล · Node หาไม่เจอ=ข้าม · สร้างสำเร็จ · เนื้อหา · `</script>` ถูก escape · ไม่มี URL เน็ต · ช่วงอายุถูก) · ไม่มี Node ในเครื่อง = เทสต์ข้ามส่วนที่ใช้ Node
 - ต้องรีสตาร์ท RUN.bat (server.py · index.html · ไฟล์ใหม่ `odoo/po_dashboard.py`, `dashboard_po/`)
+
+## 🏷️ 4 พ.ย. 2569 รอบ 6 — หมวดสินค้า (Category) ตาม Prefix รหัส Odoo + สินค้า TIP = "Warranty Expire"
+
+เจ้าของส่งตาราง Prefix: **CSA** Consumables Aesthetic · **FGC** FG–Cosmeceutical · **FGP** FG–Pharmaceutical · **FGS** FG–Supplements · **FM1/FM2/FM3** Medical Device Class I/II/III — *"แยก Category ตาม Prefix จาก Product code"* + *"สินค้าชื่อ TIP (เช่น Ulthera Tip) ไม่หมดอายุ ใช้คำว่า Warranty Expire"* · ตอบคำถาม: ใช้ใน **แท็บ ⏳ วันหมดอายุ + 📦 PO ค้างรับ** · TIP อยู่รายการเดิมแต่เปลี่ยนคำ
+- **`odoo/category.py` (ใหม่)**: `category_key(default_code)` = ส่วนหน้าเครื่องหมาย `-` ถ้าตรง 7 prefix (ไม่สนตัวพิมพ์/ช่องว่าง) ไม่ตรง = `OTHER` ("อื่นๆ / ไม่มีรหัสหมวด" — ไม่เดา เช่น `IN…`, `EX…`, `OSX…`, ว่าง, `FGPX-1`) · `category_label` ("FGP · FG – Pharmaceutical") · `is_warranty(ชื่อ)` = มีคำว่า **TIP/TIPS ทั้งคำ** ไม่สนตัวพิมพ์ (Ulthera Tip ✓ · Tipton ✗ · Multipack ✗) · `tag()` · `filter_category(rows, cat)` (ว่าง/all = ทุกหมวด · "FGP,FM2" หลายหมวดได้) · `categories_in(rows)` ให้ dropdown
+  · **ใช้ `product.product.default_code` (รหัส Odoo) ไม่ใช่ `ref_old_id`** (IN… ไม่มี prefix หมวด)
+- **แท็บวันหมดอายุ**: `fetch_expiry_rows` เติม `category/category_label/warranty` · `filter_rows(..., category=)` · UI: dropdown "หมวด" + คอลัมน์ "หมวด" + แถว TIP มีป้าย 🛡 Warranty Expire และสถานะเป็น **หมดประกัน / ใกล้หมดประกัน / เฝ้าระวัง (ประกัน)** (`expiry.status_label`, `WARRANTY_STATUS_LABEL`) · หัวคอลัมน์ "วันหมดอายุ / Warranty" · `/api/expiry*?cat=` ใช้กับตาราง/Export/อีเมล (`_expiry_filters` → `category`) · meta คืน `categories`
+  · Excel: คอลัมน์ "วันหมดอายุ / Warranty Expire", **"ชนิดวันที่" (Expiry / Warranty Expire)**, "หมวด (Category)" + ชีตใหม่ **"สรุปต่อหมวด"** (ความกว้างคอลัมน์ผูกตามชื่อคีย์แล้ว ไม่ใช่ตำแหน่ง)
+  · อีเมล: คอลัมน์ "หมวด" · ป้าย `[Warranty Expire]` · บรรทัด "แยกตามหมวด (หมดอายุ + ใกล้หมด): FGP 12 · FM2 5" + หมายเหตุจำนวนแถว TIP
+  · **ข้อมูลที่ส่งขึ้น dp ไม่เปลี่ยน** (DP_LOT_COLUMNS เดิม) — dp ยังเห็น lot ของ TIP เหมือนเดิม
+- **แท็บ PO ค้างรับ**: แถวจาก `fetch_outstanding_po_lines` มี `category/category_label` (จาก `inv_id` = default_code) · dropdown "หมวด" + คอลัมน์ "หมวด" · `?cat=` / body `cat` ใช้กับตาราง + Export Excel (คอลัมน์ใหม่ **"หมวด (Category)" ต่อจาก "รหัส Odoo" → 14 คอลัมน์ A–N**) + พรีวิว/ส่งอีเมล + Dashboard · เปลี่ยนบริษัท = รีเซ็ตหมวด · **ส่ง dp ไม่กรองหมวด** (ทางส่ง dp ไม่แตะ)
+  · สินค้า TIP ในแท็บ PO ค้างรับ **ไม่ได้เปลี่ยนคำ** (เจ้าของระบุเฉพาะวันหมดอายุ) — ถ้าต้องการให้ติดป้ายด้วยบอกได้
+- **Dashboard (Node)**: แถวมีหมวด · dropdown หมวด (กรองกราฟ/Vendor/ตาราง) · คอลัมน์ "หมวด" · `po_dashboard.FIELDS` เพิ่ม `category, category_label`
+- เทสต์: `python tests\test_category.py` (35: prefix ทุกตัว + รหัสไม่ตรง · กฎ TIP · filter · dropdown · status_label · Excel (คอลัมน์/ชีต/ชนิดวันที่) · อีเมล) · `test_po_report` ปรับเป็น 14 คอลัมน์ · `test_po_dashboard` 8
+- **ข้อควรระวัง**: ตอนนี้ถือว่าวันที่ในช่อง expiration ของ lot สินค้า TIP **คือวันหมดประกัน** (ยังไม่ได้ตรวจกับ Odoo จริง) — ให้เปิดแท็บวันหมดอายุ ค้น "tip" ดูว่าวันที่ถูกต้องไหม · ชื่อสินค้าที่มีคำว่า "Tip" แต่ไม่ใช่ของประกัน (ถ้ามี) จะถูกติดป้ายผิด → แจ้งเพื่อปรับกฎ (เช่นใช้ `exclude`) · รีสตาร์ท RUN.bat · ยังไม่ได้เห็นกับ Odoo จริง
