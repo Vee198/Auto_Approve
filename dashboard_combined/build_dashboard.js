@@ -103,8 +103,8 @@ input,select,button{background:var(--panel);color:var(--text);border:1px solid v
   <div class="card"><h2>จำนวน lot ที่หมดอายุ แยกตามช่วงที่หมดมาแล้ว × หมวด <span class="sub">— คลิกแท่ง = กรองช่วง+หมวด · คลิกชื่อช่วง = กรองช่วง</span></h2><div id="x-ch-n"></div></div>
   <div class="card"><h2>มูลค่าของหมดอายุ (฿) แยกตามช่วงที่หมดมาแล้ว × หมวด</h2><div id="x-ch-v"></div></div>
   <div class="card"><h2>Heat map: Location × หมวด (จำนวน lot) <span class="sub">— สีเข้ม = lot เยอะ · คลิกช่อง = กรอง</span></h2><div class="sub" id="x-hminfo" style="margin-bottom:6px"></div><div class="scroll" style="max-height:520px" id="x-heat"></div></div>
-  <div class="card"><h2>Lot ไหนหมดอายุ · เป็นสินค้าอะไร · อยู่ที่ไหน → ควรทำอะไร <span class="sub">— คลิก location เพื่อยืด/หุบ</span></h2>
-    <div class="bar-row"><input id="x-q" placeholder="ค้นหา สินค้า / รหัส / lot / location" size="34">
+  <div class="card"><h2>Lot ไหนหมดอายุ · เป็นสินค้าอะไร · อยู่ที่ไหน → ควรทำอะไร <span class="sub">— คลิกแถว Lot เพื่อดูยอดคงเหลือแยกตาม Location</span></h2>
+    <div class="bar-row"><input id="x-q" placeholder="ค้นหา lot / สินค้า / รหัส / location" size="34">
     <select id="x-st"><option value="expired">หมดอายุแล้ว (ไม่รวม TIP)</option><option value="soon">ใกล้หมดอายุ</option><option value="war">สินค้า TIP (Warranty Expire)</option><option value="">ทุกสถานะ</option></select>
     <button id="x-all">ยืดทั้งหมด</button><span class="sub" id="x-cnt"></span></div>
     <div class="scroll"><table id="x-dt"></table></div></div>
@@ -225,20 +225,21 @@ function xRender(){
     if(k==='soon'||k==='war'){$('#x-st').value=$('#x-st').value===k?'expired':k;xRender();$('#x-dt').scrollIntoView({behavior:'smooth',block:'start'});}
     else if(k==='*'){F.kind='';$('#x-st').value='expired';xRender();} else setF('kind',k);});
   grouped($('#x-ch-n'),'n',num);grouped($('#x-ch-v'),'v',baht);heat();
-  // ตารางรวม: ที่เก็บ → location (ยืด/หุบ) → lot
+  // ตารางรวม: Lot (ตัวตั้ง: รวมยอดคงเหลือทุกที่เก็บ) → ยืด/หุบ → Location
   const t=$('#x-q').value.trim().toLowerCase();
   let dr=s==='expired'?xf():X.rows.filter(r=>(!s||(s==='war'?r.w:(r.st===s&&!r.w)))&&(!F.cat||r.cg===F.cat)&&(!F.kind||r.k===F.kind)&&(!F.loc||r.loc===F.loc));
   dr=dr.filter(r=>!t||[r.p,r.pc,r.lot,r.loc].join(' ').toLowerCase().includes(t));
-  $('#x-cnt').textContent=dr.length.toLocaleString()+' lot · '+sum(dr);
-  let h='<thead><tr><th>Location / Lot</th><th>สินค้า</th><th>หมวด</th><th class="num">จำนวน</th><th>วันหมดอายุ / Warranty</th><th class="num">เหลือ (วัน)</th><th class="num">มูลค่า (฿)</th><th>สถานะ</th></tr></thead><tbody>',shown=0;
-  (X.kinds||[]).forEach(k=>{const rs=dr.filter(r=>r.k===k.key);if(!rs.length)return;
-    h+='<tr class="kh"><td colspan="8"><b>'+esc(k.label)+'</b> — '+rs.length.toLocaleString()+' lot · '+sum(rs)+' <span class="act">👉 '+esc(k.action)+'</span></td></tr>';
-    const lm={};rs.forEach(r=>{const o=lm[r.loc]=lm[r.loc]||{loc:r.loc,co:r.co,v:0,rs:[]};o.v+=r.val;o.rs.push(r);});
-    Object.values(lm).sort((a,b)=>b.v-a.v||b.rs.length-a.rs.length).forEach(o=>{const op=xAll||xOpen.has(o.loc)||(t&&o.rs.length<=20),mxd=Math.max(...o.rs.map(r=>r.d==null?0:-r.d));
-      h+='<tr class="row'+(F.loc===o.loc?' sel':'')+'" data-l="'+esc(o.loc)+'"><td colspan="3">'+(op?'▾':'▸')+' <b>'+esc(o.loc)+'</b> <span class="sub">'+esc(o.co)+'</span></td><td class="num">'+o.rs.length+' lot</td><td></td><td class="num'+(mxd>0?' bad':'')+'">'+(mxd>0?'หมดมานานสุด '+mxd:'')+'</td><td class="num"><b>'+baht(o.v)+'</b></td><td></td></tr>';
-      if(op)o.rs.sort((a,b)=>(a.d==null)-(b.d==null)||a.d-b.d).forEach(r=>{if(shown++>3000)return;
-        h+='<tr><td style="padding-left:28px"><b>'+esc(r.lot)+'</b></td><td>'+esc(r.p)+' <span class="sub">('+esc(r.pc)+')</span>'+(r.w?' <span class="tag war">🛡 Warranty Expire</span>':'')+'</td><td>'+esc(r.cg)+'</td><td class="num">'+r.q+' '+esc(r.u)+'</td><td>'+esc(r.exp||'-')+'</td><td class="num'+(r.d!=null&&r.d<0?' bad':'')+'">'+(r.d==null?'-':r.d)+'</td><td class="num">'+(r.hc?baht(r.val):'-')+'</td><td class="'+(r.w?'war':r.st==='expired'?'bad':r.st==='soon'?'warn':'')+'">'+(r.w?STW:ST)[r.st]+'</td></tr>';});});});
-  $('#x-dt').innerHTML=dr.length?h+'</tbody>':'<tbody><tr><td class="sub">ไม่มีรายการในตัวกรองนี้ 🎉</td></tr></tbody>';
+  const lots={};dr.forEach(r=>{const key=(r.pc||r.p)+'|'+(r.lot||'-');const o=lots[key]=lots[key]||{key:key,lot:r.lot||'-',p:r.p,pc:r.pc,cg:r.cg,u:r.u,w:r.w,st:r.st,exp:r.exp,d:r.d,q:0,v:0,hc:false,rs:[]};
+    o.q+=(+r.q||0);o.v+=(+r.val||0);o.hc=o.hc||!!r.hc;o.rs.push(r);if(r.d!=null&&(o.d==null||r.d<o.d)){o.d=r.d;o.exp=r.exp;}if(r.st==='expired')o.st='expired';});
+  const L=Object.values(lots).sort((a,b)=>b.v-a.v||(a.d==null)-(b.d==null)||a.d-b.d);
+  $('#x-cnt').textContent=L.length.toLocaleString()+' lot · '+dr.length.toLocaleString()+' ที่เก็บ · '+sum(dr);
+  const kl={};(X.kinds||[]).forEach(k=>kl[k.key]=k);
+  let h='<thead><tr><th>Lot / Location</th><th>สินค้า</th><th>หมวด</th><th class="num">คงเหลือ</th><th>วันหมดอายุ / Warranty</th><th class="num">เหลือ (วัน)</th><th class="num">มูลค่า (฿)</th><th>สถานะ</th></tr></thead><tbody>',shown=0;
+  L.forEach(o=>{if(shown++>2000)return;const op=xAll||xOpen.has(o.key);
+    h+='<tr class="row" data-l="'+esc(o.key)+'"><td><b>'+(op?'▾':'▸')+' '+esc(o.lot)+'</b> <span class="sub">'+o.rs.length+' ที่เก็บ</span></td><td>'+esc(o.p)+' <span class="sub">('+esc(o.pc)+')</span>'+(o.w?' <span class="tag war">🛡 Warranty Expire</span>':'')+'</td><td>'+esc(o.cg)+'</td><td class="num"><b>'+(Math.round(o.q*100)/100)+' '+esc(o.u)+'</b></td><td>'+esc(o.exp||'-')+'</td><td class="num'+(o.d!=null&&o.d<0?' bad':'')+'">'+(o.d==null?'-':o.d)+'</td><td class="num"><b>'+(o.hc?baht(o.v):'-')+'</b></td><td class="'+(o.w?'war':o.st==='expired'?'bad':o.st==='soon'?'warn':'')+'">'+(o.w?STW:ST)[o.st]+'</td></tr>';
+    if(op)o.rs.slice().sort((a,b)=>b.q-a.q).forEach(r=>{const k=kl[r.k]||{};
+      h+='<tr style="background:#fafbfc"><td style="padding-left:30px">📍 '+esc(r.loc)+' <span class="sub">'+esc(r.co)+'</span></td><td colspan="2"><span class="sub">'+esc(k.label||'')+(k.action?' · 👉 '+esc(k.action):'')+'</span></td><td class="num">'+r.q+' '+esc(r.u)+'</td><td></td><td></td><td class="num">'+(r.hc?baht(r.val):'-')+'</td><td></td></tr>';});});
+  $('#x-dt').innerHTML=L.length?h+'</tbody>':'<tbody><tr><td class="sub">ไม่มีรายการในตัวกรองนี้ 🎉</td></tr></tbody>';
   document.querySelectorAll('#x-dt .row').forEach(tr=>tr.onclick=()=>{const l=tr.dataset.l;xOpen.has(l)?xOpen.delete(l):xOpen.add(l);xRender();});
   $('#x-all').textContent=xAll?'หุบทั้งหมด':'ยืดทั้งหมด';
 }
