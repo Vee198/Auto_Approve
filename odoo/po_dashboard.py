@@ -1,10 +1,12 @@
 """
-Dashboard "PO ค้างรับ" เป็นไฟล์ HTML ไฟล์เดียว สร้างด้วย Node.js แล้วแนบอีเมล (4/11/2026)
+Dashboard HTML ไฟล์เดียว สร้างด้วย Node.js แล้วแนบอีเมล (4/11/2026)
+  - PO ค้างรับ  : dashboard_po/build_po_dashboard.js          → build_po_dashboard()
+  - วันหมดอายุ : dashboard_expiry/build_expiry_dashboard.js  → build_expiry_dashboard()  (รอบ 7)
 
-Python ดึง/กรองข้อมูล (po_dates.filter_ex view=True ชุดเดียวกับตาราง/อีเมล) → เขียน JSON ชั่วคราว →
-เรียก `node dashboard_po/build_po_dashboard.js in.json out.html` → อ่านผลเป็น bytes
+Python กรองข้อมูล (ชุดเดียวกับตาราง/อีเมล) → เขียน JSON ชั่วคราว → `node <script> in.json out.html` → อ่าน bytes
 - ไม่มี Node / Node ล้ม / เกินเวลา = คืน (None, เหตุผล) → ผู้เรียกส่งเมลต่อโดยไม่แนบ ห้ามทำให้อีเมลล้ม
 - ไฟล์ไม่โหลดอะไรจากอินเทอร์เน็ต (บริษัทห้ามเอาข้อมูลออกนอก) — ข้อมูลฝังในไฟล์
+- save_dir (เช่น exports\\) = เก็บสำเนาไว้ในเครื่องด้วย (เจ้าของถาม "dashboard เก็บไว้ไหน" — เดิมไม่เก็บ)
 """
 from __future__ import annotations
 
@@ -15,8 +17,12 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "dashboard_po" / "build_po_dashboard.js"
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "dashboard_po" / "build_po_dashboard.js"
+EXPIRY_SCRIPT = ROOT / "dashboard_expiry" / "build_expiry_dashboard.js"
 FIELDS = ("po", "company", "partner", "product", "code", "qty", "value", "days", "order_date", "eta", "category", "category_label")
+EXPIRY_FIELDS = ("product", "product_code", "code", "category", "category_label", "warranty", "lot", "location", "loc_kind",
+                 "company", "qty", "uom", "exp", "days", "status", "value", "cost_unit")
 
 
 def find_node() -> str | None:
@@ -30,22 +36,17 @@ def find_node() -> str | None:
     return None
 
 
-def build_po_dashboard(rows: list[dict], scope: str = "", node: str | None = None, timeout: int = 40) -> tuple[bytes | None, str]:
-    """คืน (html_bytes, "") ถ้าสำเร็จ · (None, เหตุผล) ถ้าข้าม/ล้ม"""
-    if not rows:
-        return None, "ไม่มีข้อมูล"
+def run_node(script: Path, data: dict, node: str | None = None, timeout: int = 40) -> tuple[bytes | None, str]:
     node = node or find_node()
     if not node:
         return None, "ไม่พบ Node.js (node) บนเครื่อง"
-    if not SCRIPT.exists():
-        return None, f"ไม่พบสคริปต์ {SCRIPT.name}"
-    data = {"scope": scope, "generated": datetime.now().strftime("%d/%m/%Y %H:%M"),
-            "rows": [{k: r.get(k) for k in FIELDS} for r in rows]}
+    if not script.exists():
+        return None, f"ไม่พบสคริปต์ {script.name}"
     try:
         with tempfile.TemporaryDirectory() as tmp:
             src, dst = Path(tmp) / "in.json", Path(tmp) / "out.html"
-            src.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-            pr = subprocess.run([node, str(SCRIPT), str(src), str(dst)], capture_output=True, timeout=timeout)
+            src.write_text(json.dumps(data, ensure_ascii=False, default=str), encoding="utf-8")
+            pr = subprocess.run([node, str(script), str(src), str(dst)], capture_output=True, timeout=timeout)
             if pr.returncode != 0 or not dst.exists():
                 err = (pr.stderr or pr.stdout or b"").decode("utf-8", "replace").strip().splitlines()
                 return None, "Node ล้มเหลว: " + (err[-1] if err else f"exit {pr.returncode}")
@@ -54,3 +55,45 @@ def build_po_dashboard(rows: list[dict], scope: str = "", node: str | None = Non
         return None, "Node ใช้เวลานานเกินไป"
     except Exception as e:  # noqa: BLE001  (AppLocker บล็อก ฯลฯ)
         return None, f"เรียก Node ไม่ได้: {(str(e).splitlines() or [repr(e)])[0]}"
+
+
+def _save(data: bytes | None, save_dir: Path | None, prefix: str) -> str:
+    """เก็บสำเนาไว้ใน save_dir (exports\\) — คืน path หรือ "" (เก็บไม่ได้ไม่เป็นไร)"""
+    if not data or not save_dir:
+        return ""
+    try:
+        save_dir.mkdir(parents=True, exist_ok=True)
+        p = save_dir / f"{prefix}_{datetime.now():%Y%m%d_%H%M%S}.html"
+        p.write_bytes(data)
+        return str(p)
+    except OSError:
+        return ""
+
+
+def build_po_dashboard(rows: list[dict], scope: str = "", node: str | None = None, timeout: int = 40,
+                       save_dir: Path | None = None) -> tuple[bytes | None, str]:
+    """คืน (html_bytes, "") ถ้าสำเร็จ · (None, เหตุผล) ถ้าข้าม/ล้ม"""
+    if not rows:
+        return None, "ไม่มีข้อมูล"
+    data = {"scope": scope, "generated": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            "rows": [{k: r.get(k) for k in FIELDS} for r in rows]}
+    out, why = run_node(SCRIPT, data, node, timeout)
+    _save(out, save_dir, "po_dashboard")
+    return out, why
+
+
+def build_expiry_dashboard(rows: list[dict], scope: str = "", warn_days: int = 90, node: str | None = None,
+                           timeout: int = 60, save_dir: Path | None = None) -> tuple[bytes | None, str]:
+    """Dashboard วันหมดอายุ (แท่งซ้อนตามหมวด × ช่วงที่หมดมาแล้ว · อยู่ที่ไหน→Action · รายการเต็ม)"""
+    if not rows:
+        return None, "ไม่มีข้อมูล"
+    from .expiry_report import CAT_COLORS, EXP_BUCKETS, KIND_ACTION, KIND_LABEL
+    from .category import CATEGORIES, OTHER, category_label
+    data = {"scope": scope, "generated": datetime.now().strftime("%d/%m/%Y %H:%M"), "warn_days": warn_days,
+            "buckets": [{"label": l, "lo": lo, "hi": hi} for l, lo, hi in EXP_BUCKETS],
+            "cats": [{"key": k, "label": category_label(k), "color": CAT_COLORS[k]} for k in list(CATEGORIES) + [OTHER]],
+            "kinds": [{"key": k, "label": KIND_LABEL[k], "action": KIND_ACTION[k]} for k in ("branch", "warehouse", "quarantine")],
+            "rows": [{k: r.get(k) for k in EXPIRY_FIELDS} for r in rows]}
+    out, why = run_node(EXPIRY_SCRIPT, data, node, timeout)
+    _save(out, save_dir, "expiry_dashboard")
+    return out, why

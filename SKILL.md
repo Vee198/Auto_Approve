@@ -324,3 +324,8 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - แท็บ ⏳ วันหมดอายุ: dropdown/คอลัมน์หมวด · TIP แสดง "หมดประกัน/ใกล้หมดประกัน" + ป้าย 🛡 Warranty Expire · Excel มีคอลัมน์ ชนิดวันที่/หมวด + ชีต "สรุปต่อหมวด" · อีเมลมีหมวดและป้าย
 - แท็บ 📦 PO ค้างรับ: dropdown/คอลัมน์หมวด · Excel 14 คอลัมน์ · Dashboard กรองหมวดได้ · ส่ง dp ไม่เปลี่ยน
 - เทสต์ `python tests\test_category.py` (35)
+
+## ⏳📧 อีเมลวันหมดอายุ = สรุป + แท่งซ้อนตามหมวด + ที่เก็บ→Action + แนบ Excel/Dashboard (4/11/2026 — รายละเอียดใน CLAUDE.md)
+- `odoo/expiry_report.py` (analyze/build_mail) · Aging = หมดมาแล้ว 0–30/31–60/61+ วัน · Y = lot / ฿ · ไม่นับสินค้า TIP · Action: สาขา→คืนคลัง · คลัง→บดทำลาย/คืน vendor · พักรอทำลาย→เร่งปิดงาน
+- Dashboard Node `dashboard_expiry/build_expiry_dashboard.js` · ทุก Dashboard ที่ส่งเมล **เก็บสำเนาใน `exports\`**
+- เทสต์ `python tests\test_expiry_mail.py` (13)

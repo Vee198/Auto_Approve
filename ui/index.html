@@ -844,9 +844,10 @@ async function expiryMailDialog() {
   catch (e) { $('#overlay').style.display = 'none'; return notify('โหลดสรุปไม่ได้', e.message); }
   $('#overlay').style.display = 'none';
   const st = j.stats;
-  const body = `<div class="sub" style="margin-bottom:8px"><b style="color:var(--bad)">หมดอายุแล้ว ${st.expired}</b> · <b style="color:var(--warn)">ใกล้หมดอายุ ${st.soon}</b> · เฝ้าระวัง ${st.watch}${st.truncated ? ` · <span class="sub">(ตัดแสดงในอีเมล ${st.truncated} แถว)</span>` : ''}</div>
+  const body = `<div class="sub" style="margin-bottom:8px"><b style="color:var(--bad)">หมดอายุ ${st.expired} lot</b> (สาขา ${st.branch} · คลัง ${st.warehouse} · รอทำลาย ${st.quarantine}) · <b style="color:var(--warn)">ใกล้หมดอายุ ${st.soon}</b>${st.warranty ? ' · TIP หมดประกัน ' + st.warranty : ''}${st.no_cost ? ` · <span class="sub">ไม่มีต้นทุน ${st.no_cost} lot</span>` : ''}</div>
     <div class="sub">ถึง: ${esc(j.to.join(', '))}${j.cc.length ? ' &nbsp;|&nbsp; CC: ' + esc(j.cc.join(', ')) : ''}</div>
     <div class="sub" style="margin:4px 0 8px">เรื่อง: <b>${esc(j.subject)}</b></div>
+    ${j.attachment ? `<div class="sub" style="margin:4px 0 8px">📎 ไฟล์แนบ: <b>${esc(j.attachment)}</b></div>` : ''}
     <div class="mailprev">${j.html}</div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="mail-self"> ส่งถึงตัวเองก่อน (ทดสอบ) — ${esc(META.mail.my_email || '')}</label>`;
   const ok = await ask('📧 ส่งอีเมลสรุปวันหมดอายุ?', body, 'ส่งอีเมล');
@@ -856,7 +857,8 @@ async function expiryMailDialog() {
   try {
     const r = await fetch('/api/mail/expiry', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({to_self: toSelf, ...xpParams()})});
     const k = await r.json(); if (k.error) throw new Error(k.error);
-    $('#status').textContent = `ส่งอีเมลสรุปวันหมดอายุแล้ว → ${k.to.join(', ')}` + (toSelf ? ' (ทดสอบ)' : '');
+    $('#status').textContent = `ส่งอีเมลสรุปวันหมดอายุแล้ว → ${k.to.join(', ')}` + (toSelf ? ' (ทดสอบ)' : '') + (k.dashboard_skipped ? ' · ⚠ ไม่ได้แนบ Dashboard: ' + k.dashboard_skipped : '');
+    if (k.dashboard_skipped) await notifyHtml('ส่งอีเมลแล้ว แต่ไม่ได้แนบ Dashboard', esc(k.dashboard_skipped) + '<br>(ไฟล์ Excel แนบไปตามปกติ)');
     if (toSelf) { $('#overlay').style.display = 'none'; await expiryMailDialog(); return; }
   } catch (e) { await notify('ส่งอีเมลไม่สำเร็จ', e.message); }
   $('#overlay').style.display = 'none';

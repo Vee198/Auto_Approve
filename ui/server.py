@@ -409,7 +409,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             mime = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if ext == ".xlsx"
                     else "text/csv")
             atts.append((f"po_outstanding_{datetime.now():%Y%m%d}{ext}", p.read_bytes(), mime))
-        html_bytes, why = build_po_dashboard(rows, scope)
+        html_bytes, why = build_po_dashboard(rows, scope, save_dir=HERE.parent / "exports")   # เก็บสำเนาใน exports\ ด้วย
         if html_bytes:
             atts.append((f"po_dashboard_{datetime.now():%Y%m%d}.html", html_bytes, "text/html"))
         return atts, why
@@ -755,9 +755,43 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 rows, meta = await _expiry_fetch(filters)
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
-        summ = mailer.build_expiry_summary(rows, meta["warn_days"], meta["watch_days"], _expiry_scope(filters, meta))
+        async with lock:
+            await _expiry_costs(rows)
+        from odoo.expiry_report import build_mail
+        from odoo.po_dashboard import find_node
+        summ = build_mail(rows, meta["warn_days"], meta["watch_days"], _expiry_scope(filters, meta))
         mcfg = state["config"].get("mail", {}).get("summary", {})
-        return {**summ, "to": mcfg.get("to", []), "cc": mcfg.get("cc", [])}
+        att = (f"expiry_{datetime.now():%Y%m%d}.xlsx ({len(rows)} แถว) · expiry_dashboard_{datetime.now():%Y%m%d}.html (Dashboard)"
+               + ("" if find_node() else " — ⚠ ไม่พบ Node.js จะแนบเฉพาะ Excel") if rows else "")
+        return {**summ, "to": mcfg.get("to", []), "cc": mcfg.get("cc", []), "attachment": att}
+
+    async def _expiry_costs(rows: list[dict]) -> None:
+        """เติมต้นทุน/มูลค่าให้แถว (ใช้ในกราฟมูลค่า) — อ่านไม่ได้ = ไม่มีมูลค่า แต่อีเมลยังไปได้ · ต้องเรียกใต้ lock"""
+        if not rows:
+            return
+        try:
+            from odoo.expiry import attach_costs
+            await attach_costs(state["session"].rpc, rows, progress=lambda m: print(f"[expiry/cost] {m}"))
+        except Exception as e:  # noqa: BLE001
+            print(f"[expiry/cost] ! อ่านต้นทุนไม่ได้ (อีเมลไปต่อโดยไม่มีมูลค่า): {e}")
+
+    def _expiry_attachments(rows: list[dict], scope: str, meta: dict) -> tuple[list[tuple[str, bytes, str]], str]:
+        """ไฟล์แนบอีเมลวันหมดอายุ (4/11/2026 รอบ 7): ① Excel รายล็อต (ชุดเดียวกับปุ่ม Export) ② Dashboard HTML (Node.js)
+        Node ไม่มี/ล้ม = ข้าม ② แล้วบอกเหตุผล · สำเนาเก็บใน exports\\"""
+        from odoo.expiry import build_expiry_export
+        from odoo.po_dashboard import build_expiry_dashboard
+        if not rows:
+            return [], ""
+        atts: list[tuple[str, bytes, str]] = []
+        res = build_expiry_export([dict(r) for r in rows], HERE.parent / "exports", scope, meta["warn_days"], meta["watch_days"])
+        if res.get("path"):
+            p = Path(res["path"])
+            mime = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if p.suffix.lower() == ".xlsx" else "text/csv")
+            atts.append((f"expiry_{datetime.now():%Y%m%d}{p.suffix.lower()}", p.read_bytes(), mime))
+        html_bytes, why = build_expiry_dashboard(rows, scope, meta["warn_days"], save_dir=HERE.parent / "exports")
+        if html_bytes:
+            atts.append((f"expiry_dashboard_{datetime.now():%Y%m%d}.html", html_bytes, "text/html"))
+        return atts, why
 
     @app.post("/api/mail/expiry")
     async def mail_expiry(req: Request):
@@ -774,14 +808,18 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             to, cc = list(mcfg.get("to", [])), list(mcfg.get("cc", []))
         if not to:
             return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
+        from odoo.expiry_report import build_mail
         async with lock:
             try:
                 rows, meta = await _expiry_fetch(filters)
-                summ = mailer.build_expiry_summary(rows, meta["warn_days"], meta["watch_days"], _expiry_scope(filters, meta))
-                res = await mailer.send_mail(summ["subject"], summ["html"], to, cc)
+                await _expiry_costs(rows)
+                scope = _expiry_scope(filters, meta)
+                summ = build_mail(rows, meta["warn_days"], meta["watch_days"], scope)   # body = สรุป + กราฟ · รายการเต็มอยู่ในไฟล์แนบ
+                atts, dash_why = await asyncio.to_thread(_expiry_attachments, rows, scope, meta)
+                res = await mailer.send_mail(summ["subject"], summ["html"], to, cc, attachments=atts)
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
-        return {"ok": True, "to": to, "cc": cc, **res}
+        return {"ok": True, "to": to, "cc": cc, "attached": [a[0] for a in atts], "dashboard_skipped": dash_why, **res}
 
     # ---------------- ส่งขึ้น dp อัตโนมัติตอนเปิดโปรแกรม ----------------
     # เจ้าของเลือกเมื่อ 10 ก.ย. 2569: ไม่อยากกดปุ่มเอง — เปิด RUN.bat แล้วให้ lot + วันที่ PO ขึ้น dp เลย
