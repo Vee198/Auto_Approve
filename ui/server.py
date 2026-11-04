@@ -389,19 +389,26 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 out.append(a)
         return out
 
-    def _po_attachments(rows: list[dict], year) -> list[tuple[str, bytes, str]]:
-        """สร้างไฟล์ Excel รายบรรทัด (ชุดเดียวกับปุ่ม Export) แล้วอ่านเป็น bytes เพื่อแนบอีเมล · ไม่มีแถว = ไม่แนบ"""
+    def _po_attachments(rows: list[dict], year) -> tuple[list[tuple[str, bytes, str]], str]:
+        """ไฟล์แนบอีเมล PO ค้างรับ: ① Excel รายบรรทัด (ชุดเดียวกับปุ่ม Export) ② Dashboard HTML ที่สร้างด้วย Node.js
+        คืน (ไฟล์แนบ, ข้อความเตือน) · ไม่มีแถว = ไม่แนบ · Node ไม่มี/ล้ม = ข้าม ② แล้วบอกเหตุผล (อีเมลยังส่งได้)"""
         from odoo.po_dates import build_po_report
+        from odoo.po_dashboard import build_po_dashboard
         if not rows:
-            return []
+            return [], ""
+        scope = "PO ปี " + str(year) if year else "PO ทุกปี"
+        atts: list[tuple[str, bytes, str]] = []
         res = build_po_report(rows, HERE.parent / "exports", "ปี " + str(year) if year else "ทุกปี")
-        if not res.get("path"):
-            return []
-        p = Path(res["path"])
-        ext = p.suffix.lower()
-        mime = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if ext == ".xlsx"
-                else "text/csv")
-        return [(f"po_outstanding_{datetime.now():%Y%m%d}{ext}", p.read_bytes(), mime)]
+        if res.get("path"):
+            p = Path(res["path"])
+            ext = p.suffix.lower()
+            mime = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if ext == ".xlsx"
+                    else "text/csv")
+            atts.append((f"po_outstanding_{datetime.now():%Y%m%d}{ext}", p.read_bytes(), mime))
+        html_bytes, why = build_po_dashboard(rows, scope)
+        if html_bytes:
+            atts.append((f"po_dashboard_{datetime.now():%Y%m%d}.html", html_bytes, "text/html"))
+        return atts, why
 
     @app.post("/api/export_po_report")
     async def export_po_report(req: Request):
@@ -442,7 +449,9 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         rows, _hidden = filter_ex(in_co, include_ex, view=True)
         summ = mailer.build_po_dates_summary(rows, year)
         mcfg = state["config"].get("mail", {}).get("summary", {})
-        att = f"po_outstanding_{datetime.now():%Y%m%d}.xlsx · {len(rows)} บรรทัด" if rows else ""
+        from odoo.po_dashboard import find_node
+        att = (f"po_outstanding_{datetime.now():%Y%m%d}.xlsx ({len(rows)} บรรทัด) · po_dashboard_{datetime.now():%Y%m%d}.html (Dashboard)"
+               + ("" if find_node() else " — ⚠ ไม่พบ Node.js จะแนบเฉพาะ Excel") if rows else "")
         return {**summ, "year": year, "to": mcfg.get("to", []), "cc": _po_cc(mcfg), "attachment": att}
 
     @app.post("/api/mail/po_dates")
@@ -470,11 +479,11 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 in_co, _hc = filter_companies(all_rows, company_ids)
                 rows, _hidden = filter_ex(in_co, include_ex, view=True)
                 summ = mailer.build_po_dates_summary(rows, year)
-                atts = _po_attachments(rows, year)   # รายละเอียดรายบรรทัด = ไฟล์ Excel แนบ (ไม่ใส่ใน body)
+                atts, dash_why = await asyncio.to_thread(_po_attachments, rows, year)   # Excel รายบรรทัด + Dashboard HTML (Node.js)
                 res = await mailer.send_mail(summ["subject"], summ["html"], to, cc, attachments=atts)
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
-        return {"ok": True, "to": to, "cc": cc, "year": year, "attached": [a[0] for a in atts], **res}
+        return {"ok": True, "to": to, "cc": cc, "year": year, "attached": [a[0] for a in atts], "dashboard_skipped": dash_why, **res}
 
     # ------------------------------------------------------------ ⏳ วันหมดอายุ (stock.quant + stock.lot.expiration_date) — read-only ล้วน
     def _expiry_cfg() -> dict:

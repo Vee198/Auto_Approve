@@ -594,6 +594,22 @@ function poDatesRow(r) {
 // คิดจากแถวที่โชว์ในตาราง (ตัวกรองเดียวกัน) · มูลค่า = ราคาในบรรทัด PO (ไม่รวม VAT, แปลงเป็นบาท) × ค้างรับ
 const PD_BUCKETS = [['ยังไม่ถึงกำหนด', d => d != null && d >= 0], ['เกิน 1–30 วัน', d => d < 0 && -d <= 30], ['เกิน 31–60 วัน', d => -d > 30 && -d <= 60],
   ['เกิน 61–90 วัน', d => -d > 60 && -d <= 90], ['เกิน 91–180 วัน', d => -d > 90 && -d <= 180], ['เกิน 180 วันขึ้นไป', d => -d > 180], ['ไม่มีวันนัด', d => d == null]];
+const bcol = i => i === 0 ? '#16a34a' : i >= 4 && i <= 5 ? '#dc2626' : i === 6 ? '#9ca3af' : '#f59e0b';
+// กราฟแท่งแนวตั้ง: แกน X = ช่วงอายุ · แกน Y = ค่า (4/11/2026 รอบ 4) — items = [[ป้าย, ค่า, สี]]
+function vchart(title, items, f) {
+  const mx = Math.max(...items.map(x => x[1]), 1), H = 150;
+  return `<div style="flex:1;min-width:300px"><div style="font-weight:700;margin-bottom:6px">${title}</div>
+    <div style="display:flex;align-items:flex-end;gap:6px;height:${H + 22}px;border-bottom:1px solid #9ca3af">
+      ${items.map(([l, v, c]) => `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%" title="${esc(l)}: ${f(v)}">
+        <div style="font-size:11px;font-weight:700">${f(v)}</div>
+        <div style="width:70%;max-width:40px;height:${v > 0 ? Math.max(2, Math.round(H * v / mx)) : 0}px;background:${c};border-radius:3px 3px 0 0"></div></div>`).join('')}
+    </div>
+    <div style="display:flex;gap:6px">${items.map(([l]) => `<div style="flex:1;text-align:center;font-size:10px;color:var(--muted,#6b7280);padding-top:3px">${esc(l)}</div>`).join('')}</div></div>`;
+}
+function pdVendToggle(tr) {   // ยืด/หุบรายการ PO ของ vendor (4/11/2026)
+  const sub = tr.nextElementSibling, open = sub.style.display === 'none';
+  sub.style.display = open ? '' : 'none'; tr.querySelector('.pd-car').textContent = open ? '▾' : '▸';
+}
 function renderAging() {
   const el = $('#pd-aging'); if (!el) return;
   if (!PD_ROWS.length) { el.innerHTML = ''; return; }
@@ -602,19 +618,24 @@ function renderAging() {
   const b = PD_BUCKETS.map(([label, fn]) => { const rs = PD_ROWS.filter(r => fn(r.days)); return {label, n: rs.length, v: rs.reduce((a, r) => a + (r.value || 0), 0), pos: new Set(rs.map(r => r.po)).size}; });
   const max = Math.max(...b.map(x => x.v), 1);
   const overdue = PD_ROWS.filter(r => r.days != null && r.days < 0);
-  const vend = {}; overdue.forEach(r => { const k = r.partner || '-'; vend[k] = vend[k] || {v: 0, n: 0}; vend[k].v += r.value || 0; vend[k].n++; });
+  const vend = {}; overdue.forEach(r => { const k = r.partner || '-'; vend[k] = vend[k] || {v: 0, n: 0, pos: {}}; vend[k].v += r.value || 0;
+    const q = vend[k].pos[r.po] = vend[k].pos[r.po] || {v: 0, d: 0, co: r.company || ''}; q.v += r.value || 0; q.d = Math.max(q.d, -r.days); vend[k].n = Object.keys(vend[k].pos).length; });
   const top = Object.entries(vend).sort((a, c) => c[1].v - a[1].v).slice(0, 8);
   el.innerHTML = `<div class="tiles" style="margin-bottom:10px">
-      <div class="tile"><b>มูลค่าค้างรับทั้งหมด</b><span class="big">${baht(total)} ฿</span><div class="sub">${PD_ROWS.length} บรรทัด · ${new Set(PD_ROWS.map(r => r.po)).size} PO</div></div>
-      <div class="tile"><b>เกินกำหนดแล้ว</b><span class="big" style="color:var(--bad)">${baht(overdue.reduce((a, r) => a + (r.value || 0), 0))} ฿</span><div class="sub">${overdue.length} บรรทัด</div></div>
-      <div class="tile"><b>เกิน 90 วัน</b><span class="big" style="color:var(--bad)">${baht(b[4].v + b[5].v)} ฿</span><div class="sub">${b[4].n + b[5].n} บรรทัด — น่าจะต้องตามจัดซื้อ</div></div></div>
+      <div class="tile"><b>มูลค่าค้างรับทั้งหมด</b><span class="big">${baht(total)} ฿</span><div class="sub">${new Set(PD_ROWS.map(r => r.po)).size} PO</div></div>
+      <div class="tile"><b>เกินกำหนดแล้ว</b><span class="big" style="color:var(--bad)">${baht(overdue.reduce((a, r) => a + (r.value || 0), 0))} ฿</span><div class="sub">${new Set(overdue.map(r => r.po)).size} PO</div></div>
+      <div class="tile"><b>เกิน 90 วัน</b><span class="big" style="color:var(--bad)">${baht(b[4].v + b[5].v)} ฿</span><div class="sub">${new Set(PD_ROWS.filter(r => r.days != null && r.days < -90).map(r => r.po)).size} PO — น่าจะต้องตามจัดซื้อ</div></div></div>
     <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
-    <table style="flex:1;min-width:420px"><thead><tr><th>ช่วงอายุ (เทียบวันนัดส่ง)</th><th class="num">บรรทัด</th><th class="num">PO</th><th class="num">มูลค่า (฿)</th><th style="width:35%"></th></tr></thead><tbody>
-      ${b.map((x, i) => `<tr><td>${x.label}</td><td class="num">${x.n}</td><td class="num">${x.pos}</td><td class="num">${baht(x.v)}</td>
-        <td><div style="height:10px;border-radius:4px;width:${Math.round(100 * x.v / max)}%;background:${i === 0 ? '#16a34a' : i >= 4 && i <= 5 ? '#dc2626' : i === 6 ? '#9ca3af' : '#f59e0b'}"></div></td></tr>`).join('')}
-    </tbody></table>
-    <table style="flex:1;min-width:320px"><thead><tr><th>Vendor ที่ค้างเกินกำหนดมากสุด</th><th class="num">บรรทัด</th><th class="num">มูลค่า (฿)</th></tr></thead><tbody>
-      ${top.length ? top.map(([k, x]) => `<tr><td>${esc(k)}</td><td class="num">${x.n}</td><td class="num">${baht(x.v)}</td></tr>`).join('') : '<tr><td colspan="3" class="sub">ไม่มีรายการเกินกำหนด 🎉</td></tr>'}
+    <div style="flex:2;min-width:480px;display:flex;gap:20px;flex-wrap:wrap">
+      ${vchart('มูลค่า PO ค้างรับ (฿) แยกตามช่วงอายุ', b.map((x, i) => [x.label, x.v, bcol(i)]), baht)}
+      ${vchart('จำนวน PO ค้างรับ แยกตามช่วงอายุ', b.map((x, i) => [x.label, x.pos, bcol(i)]), baht)}
+    </div>
+    <table style="flex:1;min-width:320px"><thead><tr><th>Vendor ที่ค้างเกินกำหนดมากสุด <span class="sub">(คลิกเพื่อดู PO)</span></th><th class="num">PO</th><th class="num">มูลค่า (฿)</th></tr></thead><tbody>
+      ${top.length ? top.map(([k, x]) => `<tr class="pd-vrow" style="cursor:pointer" title="คลิกเพื่อดู PO ของ vendor นี้" onclick="pdVendToggle(this)"><td><span class="pd-car">▸</span> ${esc(k)}</td><td class="num">${x.n}</td><td class="num">${baht(x.v)}</td></tr>
+        <tr class="pd-vsub" style="display:none"><td colspan="3" style="background:var(--panel2,#f9fafb);padding:4px 10px 8px 28px">
+          <table style="width:100%"><thead><tr><th>เลข PO</th><th>บริษัท</th><th class="num">มูลค่า (฿)</th><th class="num">เกินกำหนด (วัน)</th></tr></thead><tbody>
+          ${Object.entries(x.pos).sort((a, c) => c[1].d - a[1].d).map(([po, q]) => `<tr><td>${esc(po)}</td><td>${esc(coShort ? coShort(q.co) : q.co)}</td><td class="num">${baht(q.v)}</td><td class="num"><b style="color:var(--bad)">${q.d}</b></td></tr>`).join('')}
+          </tbody></table></td></tr>`).join('') : '<tr><td colspan="3" class="sub">ไม่มีรายการเกินกำหนด 🎉</td></tr>'}
     </tbody></table></div>
     <div class="sub" style="margin-top:6px">มูลค่า = ราคาซื้อในบรรทัด PO (ไม่รวม VAT · แปลงสกุลเงินเป็นบาทตามอัตราของใบ) × จำนวนค้างรับ · คิดจากแถวในตารางข้างล่าง (ตามตัวกรองบริษัท/ปี/EX)</div>`;
 }
@@ -658,7 +679,7 @@ async function poDatesMailDialog() {
   const body = `<div class="sub" style="margin-bottom:8px">ทั้งหมด ${st.pos} PO${st.late_pos ? ' · เกินกำหนด ' + st.late_pos + ' PO' : ''}${st.late_gt3_pos ? ` · <b style="color:var(--bad)">เกิน 3 วัน ${st.late_gt3_pos}</b>` : ''}</div>
     <div class="sub">ถึง: ${esc(j.to.join(', '))}${j.cc.length ? ' &nbsp;|&nbsp; CC: ' + esc(j.cc.join(', ')) : ''}</div>
     <div class="sub" style="margin:4px 0 8px">เรื่อง: <b>${esc(j.subject)}</b></div>
-    ${j.attachment ? `<div class="sub" style="margin:4px 0 8px">📎 ไฟล์แนบ: <b>${esc(j.attachment)}</b> (รายละเอียดรายบรรทัด)</div>` : ''}
+    ${j.attachment ? `<div class="sub" style="margin:4px 0 8px">📎 ไฟล์แนบ: <b>${esc(j.attachment)}</b> </div>` : ''}
     <div class="mailprev">${j.html}</div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" id="mail-self"> ส่งถึงตัวเองก่อน (ทดสอบ) — ${esc(META.mail.my_email || '')}</label>`;
   const ok = await ask('📧 ส่งอีเมลสรุป PO ค้างรับ?', body, 'ส่งอีเมล');
@@ -668,7 +689,8 @@ async function poDatesMailDialog() {
   try {
     const r = await fetch('/api/mail/po_dates', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({to_self: toSelf, year: pdYear(), include_ex: pdEx(), company: PD_CO})});
     const k = await r.json(); if (k.error) throw new Error(k.error);
-    $('#status').textContent = `ส่งอีเมลสรุป PO ค้างรับแล้ว → ${k.to.join(', ')}` + (toSelf ? ' (ทดสอบ)' : '');
+    $('#status').textContent = `ส่งอีเมลสรุป PO ค้างรับแล้ว → ${k.to.join(', ')}` + (toSelf ? ' (ทดสอบ)' : '') + (k.dashboard_skipped ? ' · ⚠ ไม่ได้แนบ Dashboard: ' + k.dashboard_skipped : '');
+    if (k.dashboard_skipped) await notifyHtml('ส่งอีเมลแล้ว แต่ไม่ได้แนบ Dashboard', esc(k.dashboard_skipped) + '<br>(ไฟล์ Excel แนบไปตามปกติ)');
     if (toSelf) { $('#overlay').style.display = 'none'; await poDatesMailDialog(); return; }
   } catch (e) { await notify('ส่งอีเมลไม่สำเร็จ', e.message); }
   $('#overlay').style.display = 'none';

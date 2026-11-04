@@ -313,3 +313,8 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - CC เพิ่มผ่าน `config.yaml → mail.po_dates.cc_extra` (ตอนนี้ nan.aa@slc-group.com) เฉพาะอีเมล PO ค้างรับ
 - เทสต์ `python tests\test_po_email_aging.py` (13)
 - กล่อง Aging ในแท็บ PO ค้างรับก็เป็นกราฟแท่งแนวตั้ง 2 อัน (`vchart()`) นับเป็น PO แล้วเช่นกัน
+
+## 📊 Vendor ยืด/หุบ + Dashboard HTML (Node.js) แนบอีเมล PO ค้างรับ (4/11/2026 — รายละเอียดใน CLAUDE.md)
+- แท็บ PO ค้างรับ: คลิก vendor ในตาราง "Vendor ที่ค้างเกินกำหนดมากสุด" = ยืด/หุบดู PO
+- `dashboard_po/build_po_dashboard.js` (Node, ไม่ใช้แพ็กเกจ) สร้าง HTML ไฟล์เดียวไม่พึ่งเน็ต · `odoo/po_dashboard.py` เรียก node · ไม่มี Node = ข้าม (อีเมลไม่ล้ม) · แนบพร้อม Excel ตอนกดส่งอีเมลเท่านั้น
+- เทสต์ `python tests\test_po_dashboard.py` (7)

@@ -956,3 +956,14 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - UI: หัวพรีวิวนับเป็น PO (`st.pos / late_pos / late_gt3_pos`)
 - เทสต์ `python tests\test_po_email_aging.py` (13: 5 ช่วง · ยอดรวม · 2 กราฟ · แท่งแนวตั้ง · ไม่มีคำว่าบรรทัด · ไม่มีตารางใน body · นับ PO distinct · subject · ไม่มี JS/SVG · ส่งพร้อม/ไม่พร้อมไฟล์แนบ) · `test_mock.py` ส่วนอีเมล PO ปรับให้ตรงรูปแบบใหม่ (ยังไม่ได้รันในแซนด์บ็อกซ์ — รันบนเครื่อง)
 - **ยังไม่เคยทดสอบแนบไฟล์กับ Odoo จริง** — ให้ลอง "ส่งถึงตัวเองก่อน" แล้วเช็คว่าไฟล์ Excel มากับเมลและเปิดได้ · **ต้องรีสตาร์ท RUN.bat** (mailer.py · server.py · index.html · config.yaml)
+
+## 📊 4 พ.ย. 2569 รอบ 5 — Vendor ยืด/หุบดู PO + Dashboard HTML (Node.js) แนบอีเมล PO ค้างรับ
+
+เจ้าของ: *"Vendor ขอให้ยืด/หุบดูได้ว่ามาจาก PO ไหนบ้าง · Create Dashboard ด้วย Node.js เป็น Html และ attachment ไปในเมลด้วย"* · ตอบคำถาม: เนื้อหา = Aging PO ค้างรับ + Vendor ยืด/หุบ · เครื่องมี Node (ไม่เจอ = ข้าม) · สร้างเฉพาะตอนกดส่งอีเมล (ไม่มีปุ่มในแท็บ)
+- **แท็บ PO ค้างรับ → ตาราง "Vendor ที่ค้างเกินกำหนดมากสุด"** (`renderAging()` ใน ui/index.html): คลิกแถว vendor = ยืด/หุบ (`pdVendToggle`, ▸/▾) ดูตาราง PO ของ vendor นั้น (เลข PO · บริษัท · มูลค่า ฿ · เกินกำหนดสูงสุด วัน) เรียงเกินมากสุดก่อน · ยังเป็น top 8 ตามมูลค่าที่เกินกำหนด
+- **Dashboard (Node.js, ไม่ใช้แพ็กเกจเสริม)**: `dashboard_po/build_po_dashboard.js <in.json> <out.html>` → HTML ไฟล์เดียว ข้อมูลฝังในไฟล์ **ไม่โหลดอะไรจากเน็ต ไม่ต้อง login** (บริษัทห้ามเอาข้อมูลออกนอก — ไม่ใช่ตัวเดียวกับ `dashboard/` ของ Cloudflare ที่ถอดไปแล้ว): การ์ด 3 ใบ · กราฟแท่งแนวตั้ง 2 อัน (฿ / จำนวน PO · 7 ช่วงอายุ · **คลิกแท่ง = กรอง**) · Vendor ยืด/หุบ (เรียงได้ 3 แบบ, ปุ่ม "ยืดทั้งหมด") · ตารางรายบรรทัด ค้นหา/กรองบริษัท/คลิกหัวคอลัมน์เรียง · dark mode ตามระบบ · escape `<` ในข้อมูลกัน `</script>` พัง
+- **Python**: `odoo/po_dashboard.py → build_po_dashboard(rows, scope)` เขียน JSON ชั่วคราว → เรียก `node` (หา PATH แล้ว `C:\Program Files\nodejs\node.exe`) → คืน `(bytes, "")` หรือ `(None, เหตุผล)` — **ไม่มี Node/ล้ม/เกิน 40 วิ = ข้าม ไม่ทำให้อีเมลล้ม** · `ui/server.py → _po_attachments()` แนบ 2 ไฟล์: `po_outstanding_YYYYMMDD.xlsx` + `po_dashboard_YYYYMMDD.html` (รันใน `asyncio.to_thread`) · ถ้าข้าม Dashboard: ผลส่งคืน `dashboard_skipped` และ UI เตือน · พรีวิวโชว์ชื่อไฟล์แนบ (+ ⚠ ถ้าไม่พบ Node)
+- ข้อมูลใน Dashboard = ชุดเดียวกับอีเมล/ตาราง (`filter_ex(view=True)` · ตามตัวกรองบริษัท/ปี/EX ตอนกดส่ง)
+- **ข้อควรระวัง**: บาง mail gateway/Outlook บล็อกไฟล์แนบ `.html` — ถ้าผู้รับไม่ได้ไฟล์ ให้ดูว่า Excel มาไหม แล้วแจ้ง IT/เปลี่ยนเป็น .zip · **ยังไม่เคยแนบ .html กับ Odoo จริง**
+- เทสต์ `python tests\test_po_dashboard.py` (7: ไม่มีข้อมูล · Node หาไม่เจอ=ข้าม · สร้างสำเร็จ · เนื้อหา · `</script>` ถูก escape · ไม่มี URL เน็ต · ช่วงอายุถูก) · ไม่มี Node ในเครื่อง = เทสต์ข้ามส่วนที่ใช้ Node
+- ต้องรีสตาร์ท RUN.bat (server.py · index.html · ไฟล์ใหม่ `odoo/po_dashboard.py`, `dashboard_po/`)
