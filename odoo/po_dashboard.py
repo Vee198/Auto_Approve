@@ -58,13 +58,14 @@ def run_node(script: Path, data: dict, node: str | None = None, timeout: int = 4
         return None, f"เรียก Node ไม่ได้: {(str(e).splitlines() or [repr(e)])[0]}"
 
 
-def _save(data: bytes | None, save_dir: Path | None, prefix: str) -> str:
-    """เก็บสำเนาไว้ใน save_dir (exports\\) — คืน path หรือ "" (เก็บไม่ได้ไม่เป็นไร)"""
+def _save(data: bytes | None, save_dir: Path | None, prefix: str, fixed: bool = False) -> str:
+    """เก็บสำเนาไว้ใน save_dir (exports\\) — คืน path หรือ "" (เก็บไม่ได้ไม่เป็นไร)
+    fixed=True → ชื่อคงที่ <prefix>.html เขียนทับของเดิม (Dashboard รวม · 4/11/2026 รอบ 17 — ไม่เอาไฟล์ทีละเวลาเป็นกอง)"""
     if not data or not save_dir:
         return ""
     try:
         save_dir.mkdir(parents=True, exist_ok=True)
-        p = save_dir / f"{prefix}_{datetime.now():%Y%m%d_%H%M%S}.html"
+        p = save_dir / (f"{prefix}.html" if fixed else f"{prefix}_{datetime.now():%Y%m%d_%H%M%S}.html")
         p.write_bytes(data)
         return str(p)
     except OSError:
@@ -131,5 +132,5 @@ def build_combined_dashboard(po_rows: list[dict], exp_rows: list[dict], po_scope
                    "rows": [{k: r.get(k) for k in EXPIRY_FIELDS} for r in exp_rows]},
             "ff": fefo_payload(ff)}
     out, why = run_node(COMBINED_SCRIPT, data, node, timeout)
-    _save(out, save_dir, "dashboard")
+    _save(out, save_dir, "dashboard", fixed=True)
     return out, why

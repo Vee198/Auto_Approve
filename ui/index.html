@@ -177,6 +177,7 @@
       <h2>PO ที่ยังค้างรับ <span class="cnt" id="pd-cnt"></span>
         <span class="spacer"></span>
         <button id="pd-mail" title="ส่งอีเมลรวม: PO ค้างรับ + วันหมดอายุ (บริษัท/หมวดเดียวกับที่เลือก) พร้อมแนบ Excel 2 ไฟล์ + Dashboard">📧 ส่งอีเมลสรุป (PO + หมดอายุ)</button>
+        <button id="pd-dash" title="สร้าง Dashboard (PO | หมดอายุ | FIFO) อย่างเดียว ไม่ส่งเมล — เขียนทับ exports\dashboard.html แล้วเปิดให้ · ตัวกรองเดียวกับตารางนี้">📊 สร้าง Dashboard</button>
         <span id="pd-auto" class="dp-auto"></span>
         <button id="pd-push" class="primary" title="ดึงจาก Odoo แล้วส่งวันที่ PO เข้าเว็บ dp ทันที (ปกติโปรแกรมส่งให้เองตอนเปิดอยู่แล้ว — ปุ่มนี้ไว้ส่งซ้ำระหว่างวัน)">🚀 ส่งขึ้น dp อีกครั้ง</button>
         <button id="pd-xlsx" title="ไฟล์ Excel รายบรรทัด คอลัมน์เหมือนตารางข้างล่าง (ตามตัวกรองบริษัท/ปี/EX ที่เลือกอยู่)">📗 Export Excel</button>
@@ -809,6 +810,18 @@ $('#pd-export').onclick = async () => {
 };
 $('#pd-reload').onclick = loadPoDates;
 $('#pd-mail').onclick = poDatesMailDialog;
+$('#pd-dash').onclick = async () => {
+  const b = $('#pd-dash'); b.disabled = true; $('#status').textContent = 'กำลังสร้าง Dashboard (ดึงสดจาก Odoo + FIFO อาจใช้เวลาสักครู่)…';
+  try {
+    const q = new URLSearchParams(pdQuery()), body = {year: q.get('year'), include_ex: q.get('include_ex') === '1', company: q.get('company') || '', cat: q.get('cat') || '',
+      hide_ghost: q.get('hide_ghost') === '1', hide_marked: q.get('hide_marked') === '1', open: true};
+    const r = await fetch('/api/dashboard/generate', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    $('#status').textContent = 'สร้าง Dashboard แล้ว ' + new Date().toLocaleTimeString('th-TH');
+    notify('สร้าง Dashboard แล้ว', `${j.path} · ${j.po} บรรทัด PO · ${j.lots} lot${j.opened ? ' — เปิดในเบราว์เซอร์ให้แล้ว (เขียนทับไฟล์เดิม)' : ' — เปิดไฟล์นี้เองได้เลย'}`);
+  } catch (e) { $('#status').textContent = 'ผิดพลาด: ' + e.message; notify('สร้าง Dashboard ไม่สำเร็จ', e.message); }
+  b.disabled = false;
+};
 // ---------------- ⏳ วันหมดอายุ (stock.quant รายล็อต + stock.lot.expiration_date) ----------------
 let XP = {rows: [], meta: {warn_days: 90, watch_days: 180}, co: '', loaded: false};
 const XP_LABEL = {expired: 'หมดอายุแล้ว', soon: 'ใกล้หมดอายุ', watch: 'เฝ้าระวัง', ok: 'ปกติ'};

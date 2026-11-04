@@ -555,6 +555,33 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                  if (c["po_rows"] or c["ex_rows"]) else [])
         return {**c["summ"], "year": year, "to": mcfg.get("to", []), "cc": _po_cc(mcfg), "attachment": " · ".join(files)}
 
+    @app.post("/api/dashboard/generate")
+    async def dashboard_generate(req: Request):
+        """สร้าง Dashboard รวม (PO | หมดอายุ | FIFO) อย่างเดียว ไม่ส่งเมล — เขียนทับ exports\\dashboard.html (ชื่อเดียว) แล้วเปิดในเบราว์เซอร์
+        body: {year, include_ex, company, cat, hide_ghost, hide_marked, open} · ตัวกรองเดียวกับแท็บ PO ค้างรับ (4/11/2026 รอบ 17)"""
+        body = await req.json()
+        async with lock:
+            try:
+                c = await _combined_collect(_year(body.get("year")), _flag(body.get("include_ex")), _companies(body.get("company")),
+                                            body.get("cat") or None, _ghost(body.get("hide_ghost")), _ghost(body.get("hide_marked")))
+                from odoo.po_dashboard import build_combined_dashboard
+                html_bytes, why = build_combined_dashboard(c["po_rows"], c.get("ex_all") or c["ex_rows"], c["po_scope"], c["ex_scope"],
+                                                           c["meta"]["warn_days"], save_dir=HERE.parent / "exports", ff=c.get("ff"))
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
+        path = HERE.parent / "exports" / "dashboard.html"
+        if not html_bytes or not path.exists():
+            return JSONResponse({"error": "สร้าง Dashboard ไม่ได้: " + (why or "ไม่มีข้อมูล")}, status_code=500)
+        opened = False
+        if body.get("open", True) and sys.platform == "win32":
+            try:
+                os.startfile(str(path))  # noqa: S606
+                opened = True
+            except OSError:
+                pass
+        return {"ok": True, "path": str(path), "bytes": len(html_bytes), "opened": opened,
+                "po": len(c["po_rows"]), "lots": len(c.get("ex_all") or c["ex_rows"])}
+
     @app.post("/api/mail/po_dates")
     async def mail_po_dates(req: Request):
         """ส่งอีเมลรวม "PO ค้างรับ + วันหมดอายุ" — คนกดยืนยันในหน้า UI ก่อนเสมอ (ดึงสดจาก Odoo ตอนกดส่งอีกที)

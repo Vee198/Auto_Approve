@@ -371,3 +371,9 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - UI หลัก `ui/index.html`: ตาราง PO ค้างรับ เรียงได้ (`PD_SORT`, `pdSortBy`, `pdSorted`, `pdTh`) — เรียงเฉพาะที่แสดงบนจอ ไม่กระทบ Excel/อีเมล · แท็บวันหมดอายุเรียงได้อยู่แล้ว (รอบ 14)
 - ไม่เปลี่ยน Python/ข้อมูล · ไม่ต้อง deploy (ต้อง restart RUN.bat + Ctrl+F5 เพื่อให้ UI ใหม่ · Dashboard ใหม่เมื่อกดส่งเมลครั้งถัดไป)
 - ยังไม่เรียง: ตารางในแท็บ Review/PR (รอ approve) และ Log — ถามเจ้าของแล้วว่าต้องการไหม
+
+
+## รอบ 17 (4/11/2026) — ปุ่ม "📊 สร้าง Dashboard" + ไฟล์เดียวเขียนทับ
+- แท็บ 📦 PO ค้างรับ: ปุ่ม `#pd-dash` → `POST /api/dashboard/generate` (`_combined_collect` + `build_combined_dashboard`) สร้าง Dashboard รวม (PO | หมดอายุ | FIFO) **โดยไม่ส่งเมล** ใช้ตัวกรองเดียวกับตาราง (ปี/บริษัท/หมวด/ค่าใช้จ่าย/ซ่อน "/"/ซ่อนขยะ) → เขียนทับ `exports\dashboard.html` แล้ว `os.startfile` เปิดในเบราว์เซอร์ (Windows) · ใช้เวลาเท่าตอนส่งเมล (ดึง Odoo + FIFO)
+- `odoo/po_dashboard.py::_save(..., fixed=True)`: Dashboard รวมใช้ชื่อคงที่ `dashboard.html` (ทั้งปุ่มนี้และตอนส่งเมล) — ไม่มีไฟล์ `dashboard_YYYYMMDD_HHMMSS.html` เป็นกองอีก · ไฟล์เก่าที่มีเวลาลบเองได้ · ชื่อไฟล์แนบอีเมลยังเป็น `dashboard_YYYYMMDD.html` · Dashboard เดี่ยวรุ่นเก่า (po_/expiry_dashboard) ยังตั้งชื่อมีเวลา (ใช้แค่ในเทสต์)
+- ถ้าไม่มี Node.js → แจ้งผิดพลาดพร้อมเหตุผล · ไม่ต้อง deploy (restart RUN.bat + Ctrl+F5)
