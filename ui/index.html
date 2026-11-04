@@ -689,6 +689,23 @@ function renderAging() {
     </tbody></table></div>
     <div class="sub" style="margin-top:6px">มูลค่า = ราคาซื้อในบรรทัด PO (ไม่รวม VAT · แปลงสกุลเงินเป็นบาทตามอัตราของใบ) × จำนวนค้างรับ · คิดจากแถวในตารางข้างล่าง (ตามตัวกรองบริษัท/ปี/EX)</div>`;
 }
+// เรียงตารางหลัก PO ค้างรับ (4/11/2026 รอบ 16): คลิกหัวคอลัมน์ · คลิกซ้ำ = สลับ ▲/▼ · ค่าว่างอยู่ท้ายเสมอ — เรียงเฉพาะที่แสดง ไม่กระทบ Excel/อีเมล
+let PD_SORT = null;
+const PD_SORT_COLS = [['po', 'PO', r => r.po], ['company', 'บริษัท', r => r.company], ['partner', 'Vendor', r => r.partner], ['product', 'สินค้า', r => r.product],
+  ['category', 'หมวด', r => r.category], ['qty', 'ค้างรับ', r => r.qty, 1], ['order_date', 'วันที่สั่ง', r => r.order_date], ['eta', 'คาดว่าของเข้า', r => r.eta],
+  ['days', 'เกินกำหนด (วัน)', r => r.days == null ? null : -r.days, 1], ['note', 'สถานะ (ทีม) / Comment', r => (r.note_status_label && r.note_status_label !== 'ปกติ' ? r.note_status_label + ' ' : '') + (r.note || '')]];
+function pdSortBy(k) {
+  const c = PD_SORT_COLS.find(x => x[0] === k);
+  PD_SORT = PD_SORT && PD_SORT.k === k ? {k, d: -PD_SORT.d} : {k, d: c && c[3] ? -1 : 1}; renderPoDates();
+}
+function pdSorted() {
+  const c = PD_SORT && PD_SORT_COLS.find(x => x[0] === PD_SORT.k); if (!c) return PD_ROWS;
+  return PD_ROWS.slice().sort((a, b) => { const x = c[2](a), y = c[2](b), nx = x == null || x === '', ny = y == null || y === '';
+    if (nx || ny) return nx - ny; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'th', {numeric: true})) * PD_SORT.d; });
+}
+function pdTh() {
+  return PD_SORT_COLS.map(([k, t, , num]) => `<th class="${num ? 'num' : ''}" style="cursor:pointer${k === 'note' ? ';min-width:230px' : ''}" title="คลิกเพื่อเรียง" onclick="pdSortBy('${k}')">${t}${PD_SORT && PD_SORT.k === k ? (PD_SORT.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
+}
 function renderPoDates() {
   renderAging();
   const late = PD_ROWS.filter(r => r.late).length;
@@ -704,8 +721,8 @@ function renderPoDates() {
     + (PD_HIDDEN_MARKED ? ` · ซ่อนที่ทีม mark ขยะ ${PD_HIDDEN_MARKED}` : '')
     + (PD_HIDDEN_CO ? ` · ซ่อนบริษัทอื่น ${PD_HIDDEN_CO}` : '');
   $('#pd-table').innerHTML = PD_ROWS.length
-    ? `<table><thead><tr><th></th><th>บริษัท</th><th>Vendor</th><th>สินค้า</th><th>หมวด</th><th class="num">ค้างรับ</th><th>วันที่สั่ง</th><th>คาดว่าของเข้า</th><th class="num">เกินกำหนด (วัน)</th><th style="min-width:230px">สถานะ (ทีม) / Comment</th></tr></thead>
-       <tbody>${PD_ROWS.map(poDatesRow).join('')}</tbody></table>`
+    ? `<table><thead><tr>${pdTh()}</tr></thead>
+       <tbody>${pdSorted().map(poDatesRow).join('')}</tbody></table>`
     : '<div class="empty">ไม่มี PO ที่ยังค้างรับตอนนี้ 🎉</div>';
 }
 async function loadPoDates() {

@@ -363,3 +363,11 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - ไม่มีการเปลี่ยน Python/ข้อมูล; ไม่ต้อง deploy (ไฟล์ node เรียกตอนกดส่งเมล)
 - แก้ (ผู้ใช้เทียบ Odoo: Auto Approve เห็น 67 / 1 lot แต่ Odoo 184 / 2 lot): Dashboard ได้เฉพาะ lot ≤warn_days จึงไม่เห็น lot ที่ยังไม่ใกล้หมด → `_combined_collect` ดึงทุก lot (`ex_all`, ไม่รวมของหมดอายุปีก่อน) ส่งเข้า Dashboard; อีเมล/Excel/กราฟ/การ์ดยังใช้ `ex_rows` (≤warn_days) เหมือนเดิม · dropdown สถานะเพิ่ม "เฝ้าระวัง"/"ปกติ"/"ทุกสถานะ (ทุก lot)"
 - ส่วนต่างที่เหลือกับ Odoo อธิบายได้: Stock On Hand รวมของไม่มี lot (ระบบไม่นับ, quant ต้อง lot_id) และทุกบริษัท (ระบบกรองบริษัทตามแท็บ PO) + Available vs On hand
+
+
+## รอบ 16 (4/11/2026) — เรียงได้ทุกตาราง
+- Dashboard (`dashboard_combined/build_dashboard.js`): helper กลาง `SO` / `th(id,key,label,cls,desc)` / `ord(id,arr,getters)` + click delegate บน `th[data-s]` → คลิกหัวคอลัมน์ = เรียง, ซ้ำ = สลับ ▲/▼ (คอลัมน์ตัวเลขคลิกแรก = มาก→น้อย) · ค่าว่างอยู่ท้ายเสมอ · re-render ตามตัวแรกของ id (p→pRender, x→xRender, f→fRender)
+  ตารางที่เรียงได้: Vendor (`pv`) + PO ใต้ vendor (`pq`) · PO ทุกบรรทัด (`#p-dt` เดิม) · Lot/Location (`xd`, เรียงที่ระดับ Lot) · Heat map (`xh` ทุกคอลัมน์รวมหมวด) · FIFO: location (`fl`), สินค้าหยิบผิด (`fp`), รายการหยิบผิด (`fd`, เรียงก่อนตัด 2,000 แถว)
+- UI หลัก `ui/index.html`: ตาราง PO ค้างรับ เรียงได้ (`PD_SORT`, `pdSortBy`, `pdSorted`, `pdTh`) — เรียงเฉพาะที่แสดงบนจอ ไม่กระทบ Excel/อีเมล · แท็บวันหมดอายุเรียงได้อยู่แล้ว (รอบ 14)
+- ไม่เปลี่ยน Python/ข้อมูล · ไม่ต้อง deploy (ต้อง restart RUN.bat + Ctrl+F5 เพื่อให้ UI ใหม่ · Dashboard ใหม่เมื่อกดส่งเมลครั้งถัดไป)
+- ยังไม่เรียง: ตารางในแท็บ Review/PR (รอ approve) และ Log — ถามเจ้าของแล้วว่าต้องการไหม
