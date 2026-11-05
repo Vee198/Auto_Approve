@@ -1,0 +1,133 @@
+﻿month,company,src_usage,src,dst_usage,dst,line_uom,dp_counts,lines,days,qty_line_uom,qty_base_uom,sample_ref
+2026-10,"Aesthetic Answer Co., Ltd.",supplier,Partners/Vendors,internal,EKW-CNI,Unit,ไม่นับ,2,1,27000.0,27000.0,REC/EKW-CNI-2610-0241
+2026-10,"Lumie House Co., Ltd.",supplier,Partners/Vendors,internal,EKW-WHS,Unit,ไม่นับ,2,1,18000.0,18000.0,REC/EKW-WHS-2610-0026
+2026-10,"Lumie House Co., Ltd.",internal,EKW-WHS,internal,EKW-REC,Unit,ไม่นับ,2,1,18000.0,18000.0,INT/EKW-WHS-2610-0044
+2026-10,"Lumie House Co., Ltd.",internal,EKW-REC,internal,EKW-QAC,Unit,ไม่นับ,2,1,18000.0,18000.0,INT/EKW-REC-2610-0044
+2026-10,"Lumie House Co., Ltd.",internal,EKW-QAC,internal,EKW-LAB,Unit,ไม่นับ,2,1,18000.0,18000.0,INT/EKW-QAC-2610-0044
+2026-10,"Lumie House Co., Ltd.",internal,EKW-LAB,internal,EKW-LUM,Unit,ไม่นับ,2,1,18000.0,18000.0,INT/EKW-LAB-2610-0028
+2026-10,"Lumie House Co., Ltd.",internal,EKW-LUM,internal,EKW-CA04,Unit,ไม่นับ,4,2,5400.0,5400.0,INT/EKW-LUM-2610-0051
+2026-10,"Lumie House Co., Ltd.",internal,EKW-LUM,internal,EKW-CA02,Unit,ไม่นับ,3,2,5000.0,5000.0,INT/EKW-LUM-2610-0036
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA02,internal,EKW-CA02/CQ02,Unit,ไม่นับ,3,2,5000.0,5000.0,INT/EKW-CA02-2610-0021
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CNI,internal,EKW-CA02,Unit,ไม่นับ,13,5,4600.0,4600.0,INT/EKW-CNI-2610-0545
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02,internal,EKW-CA02/CQ02,Unit,ไม่นับ,13,5,4600.0,4600.0,INT/EKW-CA02-2610-0119
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA04,internal,EKW-CA04/CQ04,Unit,ไม่นับ,3,1,4400.0,4400.0,INT/EKW-CA04-2610-0022
+2026-10,"Lumie House Co., Ltd.",internal,EKW-LUM,internal,EKW-CA01,Unit,ไม่นับ,2,2,3400.0,3400.0,INT/EKW-LUM-2610-0070
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA01,internal,EKW-CA01/CQ01,Unit,ไม่นับ,2,2,3400.0,3400.0,INT/EKW-CA01-2610-0011
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA02/CQ02,internal,BKE-LUM,Unit,ไม่นับ,2,2,3000.0,3000.0,INT/EKW-CA02/CQ02-2610-0014
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA04/CQ04,internal,SS2-LUM,Unit,ไม่นับ,2,1,3000.0,3000.0,INT/EKW-CA04/CQ04-2610-0018
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CNI,internal,EKW-CA03,Unit,ไม่นับ,7,6,2800.0,2800.0,INT/EKW-CNI-2610-0521
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA03,internal,EKW-CA03/CQ03,Unit,ไม่นับ,7,6,2800.0,2800.0,INT/EKW-CA03-2610-0135
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA03,internal,EKW-CA03/CQ03,Unit,ไม่นับ,2,2,2200.0,2200.0,INT/EKW-CA03-2610-0022
+2026-10,"Lumie House Co., Ltd.",internal,BKP-LUM,customer,Partners/Customers,Unit,นับ,30,6,2200.0,2200.0,WID/BKP-LUM-2610-0314
+2026-10,"Lumie House Co., Ltd.",internal,BKE-LUM,customer,Partners/Customers,Unit,นับ,32,11,2150.0,2150.0,WID/BKE-LUM-2610-0385
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA02/CQ02,internal,CPK-LUM,Unit,ไม่นับ,1,1,2000.0,2000.0,INT/EKW-CA02/CQ02-2610-0016
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA01/CQ01,internal,BKP-LUM,Unit,ไม่นับ,1,1,2000.0,2000.0,INT/EKW-CA01/CQ01-2610-0007
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CNI,internal,EKW-CA04,Unit,ไม่นับ,5,3,1800.0,1800.0,INT/EKW-CNI-2610-0617
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA04,internal,EKW-CA04/CQ04,Unit,ไม่นับ,5,3,1800.0,1800.0,INT/EKW-CA04-2610-0022
+2026-10,"Lumie House Co., Ltd.",internal,SS2-LUM,customer,Partners/Customers,Unit,นับ,18,7,1600.0,1600.0,WID/SS2-LUM-2610-0212
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA04/CQ04,internal,SCS-LUM,Unit,ไม่นับ,1,1,1400.0,1400.0,INT/EKW-CA04/CQ04-2610-0019
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA01/CQ01,internal,SCS-LUM,Unit,ไม่นับ,1,1,1400.0,1400.0,INT/EKW-CA01/CQ01-2610-0005
+2026-10,"Lumie House Co., Ltd.",internal,EKW-LUM,internal,EKW-CA03,Unit,ไม่นับ,1,1,1200.0,1200.0,INT/EKW-LUM-2610-0052
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA03/CQ03,internal,BKP-LUM,Unit,ไม่นับ,1,1,1200.0,1200.0,INT/EKW-CA03/CQ03-2610-0012
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA04,internal,EKW-CA03,Unit,ไม่นับ,1,1,1000.0,1000.0,INT/EKW-CA04-2610-0028
+2026-10,"Lumie House Co., Ltd.",internal,EKW-CA03/CQ03,internal,BKE-LUM,Unit,ไม่นับ,1,1,1000.0,1000.0,INT/EKW-CA03/CQ03-2610-0015
+2026-10,"Lumie House Co., Ltd.",internal,CPK-LUM,customer,Partners/Customers,Unit,นับ,14,4,950.0,950.0,WID/CPK-LUM-2610-0377
+2026-10,"Lumie House Co., Ltd.",internal,SCS-LUM,customer,Partners/Customers,Unit,นับ,10,3,850.0,850.0,WID/SCS-LUM-2610-0339
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,SS2-CNI,Unit,ไม่นับ,2,2,800.0,800.0,INT/EKW-CA02/CQ02-2610-0084
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA03/CQ03,internal,CTW-CNI,Unit,ไม่นับ,1,1,600.0,600.0,INT/EKW-CA03/CQ03-2610-0078
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,CR3-CNI,Unit,ไม่นับ,2,2,600.0,600.0,INT/EKW-CA02/CQ02-2610-0069
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA03/CQ03,internal,CEV-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA03/CQ03-2610-0069
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,MBN-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA02/CQ02-2610-0058
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,S35-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA02/CQ02-2610-0067
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,1BK-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA02/CQ02-2610-0072
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,CHW-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA02/CQ02-2610-0074
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,CWG-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA02/CQ02-2610-0073
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA04/CQ04,internal,CR9-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA04/CQ04-2610-0013
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA04/CQ04,internal,PMN-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA04/CQ04-2610-0012
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,ICS-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA02/CQ02-2610-0075
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA04/CQ04,internal,CLP-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA04/CQ04-2610-0015
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,FPR-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA02/CQ02-2610-0079
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CNI,internal,EKW-CA01,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CNI-2610-0663
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA01,internal,EKW-CA01/CQ01,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA01-2610-0018
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA01/CQ01,internal,TLC-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA01/CQ01-2610-0010
+2026-10,"Lumie House Co., Ltd.",internal,BKE-LUM,internal,CPK-LUM,Unit,ไม่นับ,2,2,400.0,400.0,INT/BKE-LUM-2610-0014
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA04/CQ04,internal,CBN-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA04/CQ04-2610-0019
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA03/CQ03,internal,CPK-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA03/CQ03-2610-0086
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA03/CQ03,internal,CR2-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA03/CQ03-2610-0095
+2026-10,"Lumie House Co., Ltd.",internal,SCS-LUM,internal,BKP-LUM,Unit,ไม่นับ,1,1,400.0,400.0,INT/SCS-LUM-2610-0018
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA03/CQ03,internal,SSR-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA03/CQ03-2610-0103
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA03/CQ03,internal,CHW-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA03/CQ03-2610-0110
+2026-10,"Aesthetic Answer Co., Ltd.",internal,FPR-CNI,customer,Partners/Customers,Unit,นับ,5,4,300.0,300.0,WID/FPR-CNI-2610-0307
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CTW-CNI,customer,Partners/Customers,Unit,นับ,4,3,250.0,250.0,WID/CTW-CNI-2610-0139
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CR3-CNI,internal,CR2-CNI,Unit,ไม่นับ,1,1,200.0,200.0,INT/CR3-CNI-2610-0008
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,CCW-CNI,Unit,ไม่นับ,1,1,200.0,200.0,INT/EKW-CA02/CQ02-2610-0085
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,CWV-CNI,Unit,ไม่นับ,1,1,200.0,200.0,INT/EKW-CA02/CQ02-2610-0088
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CWG-CNI,customer,Partners/Customers,Unit,นับ,4,2,200.0,200.0,WID/CWG-CNI-2610-0150
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CA03/CQ03,internal,FPR-CNI,Unit,ไม่นับ,1,1,200.0,200.0,INT/EKW-CA03/CQ03-2610-0109
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CHW-CNI,customer,Partners/Customers,Unit,นับ,2,2,150.0,150.0,WID/CHW-CNI-2610-0065
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CR9-CNI,customer,Partners/Customers,Unit,นับ,2,2,150.0,150.0,WID/CR9-CNI-2610-0101
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CR2-CNI,internal,CWG-CNI,Unit,ไม่นับ,1,1,150.0,150.0,INT/CR2-CNI-2610-0022
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CHW-CNI,internal,CCW-CNI,Unit,ไม่นับ,1,1,150.0,150.0,INT/CHW-CNI-2610-0013
+2026-10,"Aesthetic Answer Co., Ltd.",internal,MBN-CNI,customer,Partners/Customers,Unit,นับ,2,2,100.0,100.0,WID/MBN-CNI-2610-0144
+2026-10,"Aesthetic Answer Co., Ltd.",internal,PMN-CNI,customer,Partners/Customers,Unit,นับ,2,2,100.0,100.0,WID/PMN-CNI-2610-0142
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CHW-CNI,internal,CWG-CNI,Unit,ไม่นับ,1,1,100.0,100.0,INT/CHW-CNI-2610-0010
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CCW-CNI,customer,Partners/Customers,Unit,นับ,2,2,100.0,100.0,WID/CCW-CNI-2610-0154
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CWV-CNI,customer,Partners/Customers,Unit,นับ,2,1,100.0,100.0,WID/CWV-CNI-2610-0082
+2026-10,"Aesthetic Answer Co., Ltd.",internal,SS2-CNI,customer,Partners/Customers,Unit,นับ,1,1,100.0,100.0,WID/SS2-CNI-2610-0266
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CR2-CNI,customer,Partners/Customers,Unit,นับ,1,1,50.0,50.0,WID/CR2-CNI-2610-0139
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CEV-CNI,customer,Partners/Customers,Unit,นับ,1,1,50.0,50.0,WID/CEV-CNI-2610-0174
+2026-10,"Lumie House Co., Ltd.",internal,EKW-LUM,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,2,1,0.0,0.0,Stock Count_EKW-LUM_20261017
+2026-10,"Aesthetic Answer Co., Ltd.",internal,EKW-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,2,2,0.0,0.0,Stock Count_EKW-CNI_20261020
+2026-10,"Aesthetic Answer Co., Ltd.",internal,SSR-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,S35-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CR3-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CR9-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CHW-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Lumie House Co., Ltd.",internal,SS2-LUM,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,2,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,PMN-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,1BK-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CTW-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CBN-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CLP-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,ICS-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CR2-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CPK-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,SS2-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CWG-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CEV-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CCW-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,FPR-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,CWV-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,TLC-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Aesthetic Answer Co., Ltd.",internal,MBN-CNI,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-10,"Lumie House Co., Ltd.",internal,SCS-LUM,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,2,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-11,"Lumie House Co., Ltd.",internal,EKW-LUM,internal,EKW-CA02,Unit,ไม่นับ,2,1,2000.0,2000.0,INT/EKW-LUM-2611-0015
+2026-11,"Lumie House Co., Ltd.",internal,EKW-CA02,internal,EKW-CA02/CQ02,Unit,ไม่นับ,2,1,2000.0,2000.0,INT/EKW-CA02-2611-0011
+2026-11,"Lumie House Co., Ltd.",internal,BKE-LUM,customer,Partners/Customers,Unit,นับ,15,3,1150.0,1150.0,WID/BKE-LUM-2611-0039
+2026-11,"Lumie House Co., Ltd.",internal,EKW-CA02/CQ02,internal,CPK-LUM,Unit,ไม่นับ,1,1,1000.0,1000.0,INT/EKW-CA02/CQ02-2611-0007
+2026-11,"Aesthetic Answer Co., Ltd.",internal,EKW-CNI,internal,EKW-CA03,Unit,ไม่นับ,2,2,800.0,800.0,INT/EKW-CNI-2611-0050
+2026-11,"Aesthetic Answer Co., Ltd.",internal,EKW-CA03,internal,EKW-CA03/CQ03,Unit,ไม่นับ,2,2,800.0,800.0,INT/EKW-CA03-2611-0014
+2026-11,"Lumie House Co., Ltd.",internal,CPK-LUM,customer,Partners/Customers,Unit,นับ,10,3,650.0,650.0,WID/CPK-LUM-2611-0013
+2026-11,"Lumie House Co., Ltd.",internal,BKP-LUM,customer,Partners/Customers,Unit,นับ,9,2,600.0,600.0,WID/BKP-LUM-2611-0031
+2026-11,"Lumie House Co., Ltd.",internal,SS2-LUM,customer,Partners/Customers,Unit,นับ,8,4,550.0,550.0,WID/SS2-LUM-2611-0005
+2026-11,"Lumie House Co., Ltd.",internal,SCS-LUM,customer,Partners/Customers,Unit,นับ,8,4,500.0,500.0,WID/SCS-LUM-2611-0033
+2026-11,"Aesthetic Answer Co., Ltd.",internal,EKW-CNI,internal,EKW-CA02,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CNI-2611-0031
+2026-11,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02,internal,EKW-CA02/CQ02,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA02-2611-0004
+2026-11,"Aesthetic Answer Co., Ltd.",internal,EKW-CA02/CQ02,internal,PMN-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA02/CQ02-2611-0006
+2026-11,"Aesthetic Answer Co., Ltd.",internal,EKW-CA03/CQ03,internal,CWG-CNI,Unit,ไม่นับ,1,1,400.0,400.0,INT/EKW-CA03/CQ03-2611-0007
+2026-11,"Lumie House Co., Ltd.",internal,CPK-LUM,internal,BKE-LUM,Unit,ไม่นับ,1,1,400.0,400.0,INT/CPK-LUM-2611-0003
+2026-11,"Aesthetic Answer Co., Ltd.",internal,PMN-CNI,customer,Partners/Customers,Unit,นับ,4,2,300.0,300.0,WID/PMN-CNI-2611-0016
+2026-11,"Aesthetic Answer Co., Ltd.",internal,CWG-CNI,customer,Partners/Customers,Unit,นับ,3,2,250.0,250.0,WID/CWG-CNI-2611-0001
+2026-11,"Aesthetic Answer Co., Ltd.",internal,EKW-CA04/CQ04,internal,SCS-CNI,Unit,ไม่นับ,1,1,200.0,200.0,INT/EKW-CA04/CQ04-2611-0002
+2026-11,"Aesthetic Answer Co., Ltd.",internal,MBN-CNI,customer,Partners/Customers,Unit,นับ,1,1,100.0,100.0,WID/MBN-CNI-2611-0005
+2026-11,"Aesthetic Answer Co., Ltd.",internal,FPR-CNI,customer,Partners/Customers,Unit,นับ,2,2,100.0,100.0,WID/FPR-CNI-2611-0030
+2026-11,"Aesthetic Answer Co., Ltd.",internal,CEV-CNI,customer,Partners/Customers,Unit,นับ,1,1,100.0,100.0,WID/CEV-CNI-2611-0025
+2026-11,"Aesthetic Answer Co., Ltd.",internal,CWV-CNI,internal,MBN-CNI,Unit,ไม่นับ,1,1,80.0,80.0,INT/CWV-CNI-2611-0002
+2026-11,"Aesthetic Answer Co., Ltd.",internal,SS2-CNI,customer,Partners/Customers,Unit,นับ,1,1,50.0,50.0,WID/SS2-CNI-2611-0007
+2026-11,"Aesthetic Answer Co., Ltd.",internal,CR2-CNI,customer,Partners/Customers,Unit,นับ,1,1,50.0,50.0,WID/CR2-CNI-2611-0003
+2026-11,"Aesthetic Answer Co., Ltd.",internal,CCW-CNI,customer,Partners/Customers,Unit,นับ,1,1,50.0,50.0,WID/CCW-CNI-2611-0014
+2026-11,"Aesthetic Answer Co., Ltd.",internal,CWV-CNI,customer,Partners/Customers,Unit,นับ,1,1,20.0,20.0,WID/CWV-CNI-2611-0002
+2026-11,"Lumie House Co., Ltd.",internal,CPK-LUM,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-11,"Lumie House Co., Ltd.",internal,BKP-LUM,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,2,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-11,"Lumie House Co., Ltd.",internal,BKE-LUM,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Quantity Updated/นับสต๊อกประจำเดือนตุลาคม
+2026-11,"Lumie House Co., Ltd.",internal,EKW-LUM,inventory,Virtual Locations/Inventory adjustment,Unit,ไม่นับ,1,1,0.0,0.0,Stock Count_EKW-LUM_20261105
