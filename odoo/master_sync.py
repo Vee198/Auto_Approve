@@ -728,3 +728,146 @@ def push_mtd(data: dict, cfg: dict, note: str = "Auto_Approve_Odoo") -> dict:
                                         "rows": rows[i:i + 1500], "replace": i == 0, "note": note}, timeout=120)
         out["companies"][name] = len(rows)
     return out
+
+
+# ============================================================
+#  ยอดเบิกรายวันต่อสินค้า (6 พ.ย. 2569) — กราฟรายสัปดาห์/รายวันใน dp (กดแท่งเดือนเพื่อเจาะลง)
+# ============================================================
+# เจ้าของ: "เพิ่มกราฟราย week and day แบบ interactive" · ตอบคำถาม: ย้อนหลัง 24 เดือน · นิยามเดียวกับรายเดือนเป๊ะ
+#   นิยาม = stock.move.line state=done · location_dest_id.usage=customer · company_id · วันที่ตาม **เวลาไทย** (UTC+7)
+#   → Σ รายวันของเดือนหนึ่ง = ยอดใช้รายเดือนของ dp (read_group ด้านบนตัดเดือนด้วย _utc_range ตามเวลาไทยเหมือนกัน)
+# ดึงด้วย search_read แบ่งหน้าด้วย id (keyset) แล้วรวมเป็นวันในฝั่ง Python — ไม่พึ่ง read_group `date:day`
+#   (ป้ายวันที่ของ Odoo ขึ้นกับภาษา/เวอร์ชัน แปลงผิดง่าย) · อ่านอย่างเดียว · ส่งเฉพาะวันที่มียอด (dp ถือว่าวันที่ไม่มี = 0)
+# รอบแรก (หรือครบ 30 วันจากรอบเต็มล่าสุด) = เต็ม DAILY_MONTHS เดือน · รอบอื่น = เฉพาะ DAILY_RECENT_DAYS วันล่าสุด (dp ลบช่วงนั้นแล้วใส่ใหม่)
+DAILY_MONTHS = 24
+DAILY_RECENT_DAYS = 60
+DAILY_FULL_EVERY_DAYS = 30
+DAILY_PAGE = 5000
+
+
+def _month_windows(start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
+    """ตัดช่วง [start, end) ตามต้นเดือนเวลาไทย — ให้แต่ละ query ไม่ใหญ่เกินไป"""
+    out, cur = [], start
+    while cur < end:
+        nxt = datetime(cur.year + (cur.month == 12), (cur.month % 12) + 1, 1, tzinfo=TH)
+        out.append((cur, min(nxt, end)))
+        cur = nxt
+    return out
+
+
+def _utc_str(d: datetime) -> str:
+    return d.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _th_day(utc_str: str) -> str:
+    """'2026-10-31 18:30:00' (UTC) → '2026-11-01' (วันที่ตามเวลาไทย)"""
+    d = datetime.strptime(utc_str[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).astimezone(TH)
+    return d.strftime("%Y-%m-%d")
+
+
+def daily_plan(state_file, months: int = DAILY_MONTHS, recent_days: int = DAILY_RECENT_DAYS,
+               full_every: int = DAILY_FULL_EVERY_DAYS, force_full: bool = False) -> dict:
+    """ตัดสินว่ารอบนี้ดึงเต็มหรือเฉพาะล่าสุด → {"full": bool, "months": n, "since": 'YYYY-MM-DD'|None}"""
+    import json
+    now = datetime.now(TH)
+    last = None
+    try:
+        last = datetime.strptime(json.loads(state_file.read_text(encoding="utf-8")).get("last_full", ""), "%Y-%m-%d").replace(tzinfo=TH)
+    except Exception:  # noqa: BLE001 — ไม่มีไฟล์/อ่านไม่ออก = ยังไม่เคยดึงเต็ม
+        last = None
+    full = force_full or last is None or (now - last).days >= full_every
+    return {"full": full, "months": months,
+            "since": None if full else (now - timedelta(days=recent_days)).strftime("%Y-%m-%d")}
+
+
+def daily_mark_full(state_file) -> None:
+    import json
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    state_file.write_text(json.dumps({"last_full": datetime.now(TH).strftime("%Y-%m-%d")}), encoding="utf-8")
+
+
+async def fetch_daily(rpc, company_ids: list[int] | None = None, months: int = DAILY_MONTHS, since: str | None = None,
+                      progress: Callable[[str], None] | None = None) -> dict:
+    """คืน {"from": 'YYYY-MM-DD', "asof": 'YYYY-MM-DD', "full": bool, "companies": {dp_name: [{code, inv_id, days:[[d, qty],…]}]}}
+    since=None → เต็ม `months` เดือน (ต้นเดือนที่ย้อนไป) · since='YYYY-MM-DD' → ตั้งแต่วันนั้น"""
+    say = progress or (lambda _m: None)
+    now = datetime.now(TH)
+    if since:
+        start = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=TH)
+    else:
+        y, m = now.year, now.month - months
+        while m <= 0:
+            m += 12
+            y -= 1
+        start = datetime(y, m, 1, tzinfo=TH)
+    comps = await rpc.search_read("res.company", [], ["name"], limit=100, order="id asc")
+    if company_ids:
+        comps = [c for c in comps if c["id"] in company_ids]
+    allowed = await allowed_company_ids(rpc)
+    if allowed:
+        comps = [c for c in comps if c["id"] in allowed]
+    out: dict = {"from": start.strftime("%Y-%m-%d"), "asof": now.strftime("%Y-%m-%d"), "full": since is None, "companies": {}}
+    for c in comps:
+        name = dp_company_name(c["id"], c.get("name"))
+        prev = list(getattr(rpc, "company_ids", None) or [])
+        rpc.company_ids = [c["id"]]
+        acc: dict[tuple[int, str], float] = {}
+        try:
+            for wa, wb in _month_windows(start, now):
+                last_id, n_lines = 0, 0
+                while True:
+                    rows = await rpc.search_read(
+                        "stock.move.line",
+                        [["state", "=", "done"], ["location_dest_id.usage", "=", "customer"],
+                         ["date", ">=", _utc_str(wa)], ["date", "<", _utc_str(wb)],
+                         ["company_id", "=", c["id"]], ["id", ">", last_id]],
+                        ["product_id", "date", "qty_done"], limit=DAILY_PAGE, order="id asc")
+                    if not rows:
+                        break
+                    for r in rows:
+                        pid = _gid(r.get("product_id"))
+                        if not pid or not r.get("date"):
+                            continue
+                        k = (pid, _th_day(r["date"]))
+                        acc[k] = acc.get(k, 0) + (r.get("qty_done") or 0)
+                    n_lines += len(rows)
+                    last_id = rows[-1]["id"]
+                    if len(rows) < DAILY_PAGE:
+                        break
+                say(f"[{name}] รายวัน {wa.strftime('%Y-%m')}: {n_lines:,} บรรทัด")
+            pids = sorted({p for p, _ in acc})
+            prods = await _read_chunked(rpc, "product.product", pids, ["ref_old_id", "default_code"]) if pids else []
+        except Exception as e:  # noqa: BLE001
+            say(f"[{name}] รายวัน: ข้าม — {str(e).splitlines()[0][:160]}")
+            continue
+        finally:
+            rpc.company_ids = prev
+        by_code: dict[str, dict] = {}
+        pinfo = {p["id"]: p for p in prods}
+        for (pid, day), q in acc.items():
+            p = pinfo.get(pid)
+            if not p:
+                continue
+            inv = (p.get("default_code") or "").strip()
+            code = (p.get("ref_old_id") or "").strip() or inv
+            q = round(q, 3)
+            if not code or not q:
+                continue
+            e = by_code.setdefault(code, {"code": code, "inv_id": inv, "_d": {}})
+            e["_d"][day] = round(e["_d"].get(day, 0) + q, 3)      # รหัสเดียวหลาย product → รวมกัน (เหมือน push_mtd)
+        rows_out = [{"code": e["code"], "inv_id": e["inv_id"], "days": sorted([d, q] for d, q in e["_d"].items())} for e in by_code.values()]
+        out["companies"].setdefault(name, []).extend(rows_out)
+        say(f"[{name}] ยอดเบิกรายวัน {out['from']} ถึง {out['asof']}: {len(rows_out):,} สินค้า · {sum(len(r['days']) for r in rows_out):,} วัน-สินค้า")
+    return out
+
+
+def push_daily(data: dict, cfg: dict, note: str = "Auto_Approve_Odoo", chunk: int = 500) -> dict:
+    """ส่งรายวันเข้า dp (POST /api/import/daily) — บริษัทละหลายก้อน · ก้อนแรก replace (ลบวัน ≥ from ของบริษัทนั้นแล้วใส่ใหม่)"""
+    cl = _client(cfg)
+    out = {"companies": {}, "from": data["from"], "asof": data["asof"], "full": data.get("full", False)}
+    for name, rows in data["companies"].items():
+        for i in range(0, max(len(rows), 1), chunk):
+            cl.post("/api/import/daily", {"company": name, "from": data["from"], "replace": i == 0,
+                                          "rows": rows[i:i + chunk], "note": note, "quiet": i > 0}, timeout=180)
+        out["companies"][name] = {"codes": len(rows), "days": sum(len(r["days"]) for r in rows)}
+    return out

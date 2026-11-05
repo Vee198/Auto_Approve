@@ -1105,3 +1105,33 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - แท็บ 📦 PO ค้างรับ: ปุ่ม `#pd-dash` → `POST /api/dashboard/generate` (`_combined_collect` + `build_combined_dashboard`) สร้าง Dashboard รวม (PO | หมดอายุ | FIFO) **โดยไม่ส่งเมล** ใช้ตัวกรองเดียวกับตาราง (ปี/บริษัท/หมวด/ค่าใช้จ่าย/ซ่อน "/"/ซ่อนขยะ) → เขียนทับ `exports\dashboard.html` แล้ว `os.startfile` เปิดในเบราว์เซอร์ (Windows) · ใช้เวลาเท่าตอนส่งเมล (ดึง Odoo + FIFO)
 - `odoo/po_dashboard.py::_save(..., fixed=True)`: Dashboard รวมใช้ชื่อคงที่ `dashboard.html` (ทั้งปุ่มนี้และตอนส่งเมล) — ไม่มีไฟล์ `dashboard_YYYYMMDD_HHMMSS.html` เป็นกองอีก · ไฟล์เก่าที่มีเวลาลบเองได้ · ชื่อไฟล์แนบอีเมลยังเป็น `dashboard_YYYYMMDD.html` · Dashboard เดี่ยวรุ่นเก่า (po_/expiry_dashboard) ยังตั้งชื่อมีเวลา (ใช้แค่ในเทสต์)
 - ถ้าไม่มี Node.js → แจ้งผิดพลาดพร้อมเหตุผล · ไม่ต้อง deploy (restart RUN.bat + Ctrl+F5)
+
+
+## 📧 5 พ.ย. 2569 — AURA เลิก Auto run (Manual) + บอทตัวที่ 5 ส่งเมล `exports\dashboard.html` ให้ 4 ทีม
+
+เจ้าของ: *"เพิ่ม dashboard.html (อยู่ใน Session 5 = dp Stock Sync) รันเสร็จให้ส่งเมลไปทีม · dashboard อัปเดตทุกบ่าย ที่ส่งเป็นข้อมูล yesterday ใช้ได้เลย · ปิด Auto run 08:00 ให้กดรันเอง"*
+- **ส่งเมล** (`_FinanceDailyBots\Finance_Daily\RunAllBots.ps1` → `Send-DpDashboardMail`, เรียกใน loop เมื่อ `dp Stock Sync` exit 0 ก่อนไปบอทตัวที่ 6):
+  แนบ `exports\dashboard.html` (ไฟล์คงที่ที่ปุ่ม "📊 สร้าง Dashboard"/ส่งเมลปุ่มเดียวเขียนทับ — รอบ 17) · ส่งผ่าน Outlook COM
+  · **To** hongte.jb · reen.ns · nan.aa · **CC** louis.ns · katai.su · jum.ps · king.ap · fern.tt · yai.pa · vee.vs · por.kh · non.at (@slc-group.com)
+  · ผู้รับ = 4 ทีม **DPM · Purchasing · Operation · Warehouse** · body ให้แจ้งข้อสงสัย/ข้อแนะนำกลับ `vee.vs@slc-group.com`
+  · **ไม่เช็กว่าไฟล์อัปเดตวันนี้** (dashboard.html อัปเดตทุกบ่าย → เมลตอนเช้าเป็นข้อมูลเมื่อวาน — เจ้าของยืนยัน) · เมลบอกเวลาไฟล์อัปเดตล่าสุด · ไม่พบไฟล์/บอทตัวที่ 5 ล้ม = ไม่ส่ง · ผลลงบรรทัด "ส่ง Dashboard" ในเมลสรุป AURA
+  · ผู้รับเมลนี้ **ไม่ได้มาจาก `config.yaml` (mail.summary)** — แก้ที่ `$DashMailTo`/`$DashMailCc` ใน `RunAllBots.ps1` ที่เดียว
+- **เลิก Auto run**: `Setup.ps1` ไม่ตั้ง Task แล้ว · ลบ task `AURA_FinanceDailyBots` · เหลือ shortcut "AURA - Run Finance Bots" · **หัวข้อ/บรรทัดข้างบนที่ว่า "ส่งให้เองทุกเช้า / Task Scheduler" ล้าสมัยแล้ว** — ตอนนี้ dp Stock Sync รันเมื่อ**กด shortcut เอง**เท่านั้น (ถ้าไม่กด SOH บน dp ก็ไม่อัปเดต + ไม่มีเมล Dashboard)
+  → ต้องรัน `Setup.ps1` 1 ครั้ง หรือ `Unregister-ScheduledTask -TaskName AURA_FinanceDailyBots -Confirm:$false` task เดิมถึงจะหยุด
+- ⚠ **`.ps1` ที่ commit ผ่าน device bridge ต้อง `Unblock-File` ก่อนใช้** (กับดักข้อ 10 / MOTW) — session นี้เขียน `RunAllBots.ps1` + `Setup.ps1` ผ่าน bridge → สั่งเจ้าของรัน `Get-ChildItem "…\_FinanceDailyBots\Finance_Daily\*.ps1" | Unblock-File`
+- ยังไม่เคยรันจริง · ไฟล์แนบ ~4.7 MB (ตู้เมลผู้รับอาจตีกลับ) · dp Forecast Monthly ยังใช้ `Exe="python"` (stub Microsoft Store บนเครื่องนี้ — ดูหัวข้อ 30/09) — ยังไม่ได้แก้
+
+
+---
+## 6 พ.ย. 2569 — ยอดเบิกรายวันต่อสินค้า → dp (กราฟรายสัปดาห์/รายวัน)
+
+เจ้าของขอกราฟ week/day ใน dp (กดแท่งเดือนเพื่อเจาะลง) · ตอบคำถาม: ย้อน 24 เดือน · นิยามเดียวกับรายเดือน
+- `odoo/master_sync.py`: `fetch_daily` / `push_daily` / `daily_plan` / `daily_mark_full` · อ่านอย่างเดียว
+  - นิยาม = stock.move.line done → location_dest_id.usage=customer → ต่อ company · **วันที่ตามเวลาไทย** (UTC+7) (`_th_day`) → Σ รายวันของเดือน = usage รายเดือน (ทดสอบแล้ว รวมเคส UTC 31 ต.ค. 18:30 = ไทย 1 พ.ย.)
+  - ดึงด้วย **search_read แบ่งหน้าด้วย id (keyset, 5,000/หน้า) ทีละเดือน** แล้วรวมวันใน Python — **ไม่ใช้ read_group `date:day`** เพราะป้ายวันที่ Odoo ขึ้นกับภาษา/เวอร์ชัน
+  - 2 product_id ที่ code เดียวกัน (ref_old_id) รวมเป็นแถวเดียว (เหมือน push_mtd) · ส่งเฉพาะวันที่มียอด
+  - **โหมด**: รอบเต็ม = `months` (ค่าเริ่ม 24) เดือน เมื่อยังไม่มี `logs/daily_sync.json` หรือรอบเต็มล่าสุดเกิน 30 วัน หรือ `DP_DAILY_FULL=1` · รอบปกติ = 60 วันล่าสุด (dp `replace` ช่วงนั้นแล้วใส่ใหม่ → แก้ย้อนหลังได้)
+- `ui/server.py _dp_run_all`: เพิ่มขั้น "ยอดเบิกรายวัน" ต่อจาก MTD (try/except — ล้มแล้วไม่กระทบขั้นอื่น · `st["daily_error"]`) · config เสริม `master_sync.daily: {enabled: true, months: 24, recent_days: 60}` (ไม่ใส่ก็ใช้ค่าเริ่ม)
+- push: dp `/api/import/daily` ก้อนละ 500 สินค้า · ก้อนแรก `replace` (ไม่มีแถวเลยก็ส่งก้อนว่างเพื่อล้างช่วงนั้น)
+- ทดสอบ `test_daily.py` (RPC จำลอง): keyset หลายหน้า · วันเวลาไทย · รวมรหัสซ้ำ · Σ วัน = Σ เดือน · daily_plan 4 กรณี · push chunk/replace ✓ — **ยังไม่ได้ทดสอบกับ Odoo จริง** (รอบแรกดู log `[dp/daily]` ว่ากี่บรรทัด/เดือน และใช้เวลาเท่าไร)
+- ⚠ รอบแรกย้อน 24 เดือนอาจนาน (25 หน้าต่างเดือน × หลายหน้า) — ปล่อยให้รันจนจบ · ถ้าอยากข้าม ตั้ง `master_sync.daily.enabled: false`

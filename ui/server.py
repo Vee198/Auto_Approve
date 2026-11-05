@@ -1081,6 +1081,29 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             except Exception as e:                    # noqa: BLE001 — ไม่กระทบขั้นอื่น (กราฟแค่ไม่มีแท่ง Actual ของเดือนนี้)
                 st["mtd_error"] = str(e)
                 _dplog(f"[dp] ! ส่งยอดเบิกเดือนปัจจุบันไม่สำเร็จ: {e}")
+            # --- ยอดเบิกรายวัน (6/11/2026) ให้กราฟรายสัปดาห์/รายวันใน dp · ย้อน 24 เดือน (รอบเต็ม) หรือ 60 วันล่าสุด (รอบปกติ) ---
+            _dcfg = (state["config"].get("master_sync") or {}).get("daily") or {}
+            if _dcfg.get("enabled", True):
+                try:
+                    import os as _os
+                    from odoo.master_sync import fetch_daily, push_daily, daily_plan, daily_mark_full
+                    _dstate = HERE.parent / "logs" / "daily_sync.json"
+                    _plan = daily_plan(_dstate, months=int(_dcfg.get("months", 24)), recent_days=int(_dcfg.get("recent_days", 60)),
+                                       force_full=_os.environ.get("DP_DAILY_FULL") == "1")
+                    _dmode = ("รอบเต็ม ย้อน %d เดือน (ครั้งแรกนานกว่าปกติ)" % _plan["months"]) if _plan["full"] else ("เฉพาะตั้งแต่ " + _plan["since"])
+                    _dplog("[dp] ยอดเบิกรายวัน: " + _dmode)
+                    async with lock:
+                        _daily = await fetch_daily(state["session"].rpc, (state["config"].get("master_sync") or {}).get("companies") or None,
+                                                   months=_plan["months"], since=_plan["since"], progress=lambda m: _dplog(f"[dp/daily] {m}"))
+                    async with dp_lock:
+                        st["daily"] = await asyncio.to_thread(push_daily, _daily, state["config"], note)
+                    if _plan["full"]:
+                        daily_mark_full(_dstate)
+                    _dsum = " · ".join("%s %s สินค้า/%s วัน" % (k, format(x["codes"], ","), format(x["days"], ",")) for k, x in st["daily"]["companies"].items())
+                    _dplog("[dp] ส่งยอดเบิกรายวัน %s ถึง %s ขึ้น dp แล้ว (%s)" % (st["daily"]["from"], st["daily"]["asof"], _dsum))
+                except Exception as e:                # noqa: BLE001 — ไม่กระทบขั้นอื่น (กราฟรายสัปดาห์/วันแค่ไม่ขึ้น)
+                    st["daily_error"] = str(e)
+                    _dplog(f"[dp] ! ส่งยอดเบิกรายวันไม่สำเร็จ: {e}")
             # --- สำรวจข้อมูลที่รู้ล่วงหน้า (อ่านอย่างเดียว ไม่ส่งขึ้น dp) → logs/forward_probe.json (22/10/2026) ---
             if (state["config"].get("forward_probe") or {}).get("enabled", True):
                 try:
