@@ -67,7 +67,12 @@ def run():
     s2 = Mailer.build_po_dates_summary(ROWS, 2026)
     assert "Remark:" in s2["html"] and "cancelled but not removed" in s2["html"] and "DPM Team" in s2["html"]; ok += 1
     assert "Remark:" not in Mailer.build_po_dates_summary([], 2026)["html"]; ok += 1      # ไม่มีรายการ = ไม่ต้องมี remark
-    print(f"test_po_email_aging: ผ่าน {ok}/15")
+    # 14/11/2026: ตัวเลข PO เกินกำหนด > 90 วัน ใน remark (ROWS: PO1 ค้าง 200 วัน มูลค่า 120,000 จากทั้งหมด 191,000)
+    assert "More than 90 days past the promised delivery date: 1 POs" in s2["html"] and "120,000 ฿" in s2["html"] and "62.8% of the outstanding" in s2["html"]; ok += 1
+    assert s2["stats"]["stale"]["pos"] == 1 and s2["stats"]["stale"]["value"] == 120000, s2["stats"]["stale"]; ok += 1
+    s3 = Mailer.build_po_dates_summary(ROWS, 2026, stale_days=300)
+    assert "past the promised delivery date" not in s3["html"] and "Remark:" in s3["html"]; ok += 1    # ไม่มีรายการเกินเกณฑ์ = ไม่โชว์ตัวเลข แต่ remark ยังอยู่
+    print(f"test_po_email_aging: ผ่าน {ok}/18")
 
 
 if __name__ == "__main__":

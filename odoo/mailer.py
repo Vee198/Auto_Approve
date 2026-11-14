@@ -227,7 +227,7 @@ class Mailer:
 
     # ------------------------------------------------------------ po dates (PO ค้างรับ)
     @staticmethod
-    def build_po_dates_summary(rows: list[dict], year: int | None = None) -> dict:
+    def build_po_dates_summary(rows: list[dict], year: int | None = None, stale_days: int = 90) -> dict:
         """
         สรุปอีเมล "PO ค้างรับ" จาก po_dates.fetch_outstanding_po_lines() (state=purchase, ใบรับยังไม่ Done ครบ — แก้ 15/10/2026)
         4/11/2026 รอบ 4: เนื้ออีเมลมีแต่ "สรุปภาพรวม" (การ์ด + กราฟแท่งแนวตั้ง 2 อัน: มูลค่า / จำนวน PO แยกช่วงอายุ)
@@ -244,6 +244,8 @@ class Mailer:
         gt3_pos = len({r.get("po") for r in gt3_rows})
         value = round(sum(float(r.get("value") or 0) for r in rows), 2)
         scope = f"POs of year {year}" if year else "POs of all years"
+        from .po_dates import stale_stats
+        stale = stale_stats(rows, stale_days)
 
         parts = [f"<p>Status of outstanding POs (goods not yet received) — <b>{scope}</b> · data as of {now:%d/%m/%Y %H:%M}"
                  f" — {pos} POs in total"
@@ -253,7 +255,7 @@ class Mailer:
             parts.append("<p>— No outstanding POs right now —</p>")
         else:
             parts.append(Mailer.po_aging_html(rows))
-            parts.append(Mailer.PO_STALE_NOTE)   # 14/11/2026: remark ให้ผู้บริหารเห็นปัญหา PO ยกเลิกแล้วแต่ไม่ลบในระบบ
+            parts.append(Mailer.stale_note_html(stale, stale_days))   # 14/11/2026: remark + ตัวเลข PO เกิน N วัน ให้ผู้บริหารเห็นปัญหา PO ยกเลิกแล้วแต่ไม่ลบ
         parts.append("<p style='color:#6b7280;font-size:12px'>This email was generated automatically by the Auto Approve Odoo system — reply to the sender.</p>")
 
         subject = (f"[Outstanding POs{f' {year}' if year else ''}] {pos} POs"
@@ -262,17 +264,25 @@ class Mailer:
                    + f" — {now:%d/%m/%Y}")
         return {"subject": subject, "html": "".join(parts),
                 "stats": {"lines": len(rows), "late": len(late_rows), "late_gt3": n_late_gt3, "value": value,
-                          "pos": pos, "late_pos": late_pos, "late_gt3_pos": gt3_pos}}
+                          "pos": pos, "late_pos": late_pos, "late_gt3_pos": gt3_pos, "stale": stale}}
 
     # Remark ท้ายสรุป PO ค้างรับ (เจ้าของสั่ง 14/11/2026: สั้น สุภาพ ไม่จิก แต่ให้ผู้บริหารรู้ปัญหา) — แก้ข้อความที่นี่ที่เดียว
-    PO_STALE_NOTE = (
-        "<table cellpadding='0' cellspacing='0' width='100%' style='margin:14px 0 4px'><tr>"
-        "<td bgcolor='#fef3c7' style='background:#fef3c7;border:1px solid #fde68a;padding:10px 12px;font-size:13px;color:#78350f'>"
-        "<b>Remark:</b> Some POs that have been outstanding for a long time may actually have been cancelled but not removed "
-        "(cancelled / deleted) in the system. These stale records inflate the outstanding figures above and may lead to "
-        "inaccurate planning decisions. We kindly ask the teams concerned to review and clear them in the system. "
-        "If you have any questions, please contact <b>DPM Team &ndash; Veerachai</b>."
-        "</td></tr></table>")
+    @staticmethod
+    def stale_note_html(stale: dict | None = None, days: int = 90) -> str:
+        """กล่อง Remark ท้ายสรุป PO ค้างรับ + (ถ้ามี) ตัวเลข PO ที่เกินกำหนด > days วัน — table+bgcolor (Outlook-safe)"""
+        fig = ""
+        if stale and stale.get("pos"):
+            fig = (f"<br><b>More than {days} days past the promised delivery date: {stale['pos']:,} POs · {stale['value']:,.0f} ฿ "
+                   f"({stale['pct']:g}% of the outstanding value above)</b> — the most likely candidates. "
+                   "The attached Excel lists them by buyer (sheet &ldquo;Stale candidates&rdquo;).")
+        return (
+            "<table cellpadding='0' cellspacing='0' width='100%' style='margin:14px 0 4px'><tr>"
+            "<td bgcolor='#fef3c7' style='background:#fef3c7;border:1px solid #fde68a;padding:10px 12px;font-size:13px;color:#78350f'>"
+            "<b>Remark:</b> Some POs that have been outstanding for a long time may actually have been cancelled but not removed "
+            "(cancelled / deleted) in the system. These stale records inflate the outstanding figures above and may lead to "
+            "inaccurate planning decisions. We kindly ask the teams concerned to review and clear them in the system. "
+            "If you have any questions, please contact <b>DPM Team &ndash; Veerachai</b>."
+            + fig + "</td></tr></table>")
 
     # ช่วงอายุสำหรับอีเมล (4/11/2026 — เจ้าของ: "ส่งสรุปว่า PO ค้างเท่าไร เป็น Bar chart แยก Aging 0-30, 31-60, 60+")
     # นับจากวันนัดส่ง (eta) เทียบวันนี้ · หยาบกว่ากล่องในแท็บ (7 ช่วง) ตั้งใจให้อ่านในอีเมลง่าย

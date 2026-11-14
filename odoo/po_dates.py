@@ -246,6 +246,13 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
         except Exception as e:  # noqa: BLE001
             print(f"[po_dates] อ่าน {cf} ไม่ได้: {(str(e).splitlines() or [repr(e)])[0][:120]}")
 
+    try:   # 14/11/2026: ผู้ซื้อ (Buyer = user_id ของ PO) ไว้จัดกลุ่มชีต "Stale candidates" — อ่านไม่ได้ = ว่าง ไม่กระทบส่วนอื่น
+        for o in await rpc.read("purchase.order", order_ids, ["user_id"]):
+            if o.get("user_id") and o["id"] in order_by_id:
+                order_by_id[o["id"]]["_buyer"] = o["user_id"][1]
+    except Exception as e:  # noqa: BLE001
+        print(f"[po_dates] อ่าน Buyer (user_id) ไม่ได้: {(str(e).splitlines() or [repr(e)])[0][:120]}")
+
     product_ids = sorted({l["product_id"][0] for l in lines if l.get("product_id")})
     products = await rpc.read("product.product", product_ids, ["ref_old_id", "default_code", "name"])
     product_by_id = {p["id"]: p for p in products}
@@ -271,6 +278,7 @@ async def fetch_outstanding_po_lines(rpc, year: int | None = None) -> list[dict]
             "company": order["company_id"][1] if order.get("company_id") else "",
             "company_id": order["company_id"][0] if order.get("company_id") else None,
             "partner": order["partner_id"][1] if order.get("partner_id") else "",
+            "buyer": order.get("_buyer") or "",
             "code": code,
             "inv_id": (prod.get("default_code") or "").strip(),   # 20/10/2026: dp จับคู่ SKU ที่ไม่มี ref_old_id ด้วย default_code
             "product": prod.get("name") or (l["product_id"][1] if l.get("product_id") else ""),
@@ -441,7 +449,30 @@ def report_row(r: dict) -> dict:
             "overdue": None if days is None else (-days if days < 0 else 0)}
 
 
-def build_po_report(rows: list[dict], out_dir: Path, scope: str = "") -> dict:
+STALE_COLS = [("buyer", "Buyer (ผู้ซื้อ)"), ("po", "เลขที่ PO"), ("company", "บริษัท"), ("partner", "Vendor"), ("product", "สินค้า"),
+              ("inv_id", "รหัส Odoo"), ("qty", "ค้างรับ"), ("value", "มูลค่าค้างรับ (บาท)"), ("order_date", "วันที่สั่ง"),
+              ("eta", "คาดว่าของเข้า"), ("overdue", "เกินกำหนด (วัน)"), ("note_status_label", "สถานะ (ทีม)"), ("note", "Comment")]
+
+
+def stale_candidates(rows: list[dict], days: int = 90) -> list[dict]:
+    """บรรทัดที่เกินวันนัดส่งมาแล้ว > days วัน = ผู้สมัครเป็น "PO ที่ยกเลิกไปแล้วแต่ไม่ได้ลบในระบบ" (14/11/2026)
+    คืนแถวแบบ report_row (มี overdue) เรียงตาม Buyer (ว่างไปท้าย) แล้วเกินกำหนดมาก→น้อย"""
+    out = [report_row(r) for r in rows]
+    out = [r for r in out if (r["overdue"] or 0) > days]
+    out.sort(key=lambda r: ((r.get("buyer") or "~").lower(), -(r["overdue"] or 0), r.get("po") or ""))
+    return out
+
+
+def stale_stats(rows: list[dict], days: int = 90) -> dict:
+    """{pos, lines, value, total_value, pct} ของ PO ที่เกินกำหนด > days วัน (ใช้ทั้งอีเมลและ Excel — ตัวเลขเดียวกัน)"""
+    st = stale_candidates(rows, days)
+    total = sum(float(r.get("value") or 0) for r in rows)
+    v = sum(float(r.get("value") or 0) for r in st)
+    return {"pos": len({r.get("po") for r in st}), "lines": len(st), "value": round(v, 2),
+            "total_value": round(total, 2), "pct": round(v / total * 100, 1) if total else 0.0, "days": days}
+
+
+def build_po_report(rows: list[dict], out_dir: Path, scope: str = "", stale_days: int = 90) -> dict:
     """
     เขียน exports\\po_outstanding_YYYYMMDD_HHMMSS.xlsx — คอลัมน์/ลำดับ/การเน้นสีเหมือนตารางในแอป
     rows = แถวที่ผ่านตัวกรองบริษัท/ปี/EX แล้ว (ชุดเดียวกับที่ตารางโชว์) · ไม่มี openpyxl → .csv
@@ -450,7 +481,7 @@ def build_po_report(rows: list[dict], out_dir: Path, scope: str = "") -> dict:
     out = [report_row(r) for r in rows]
     late = sum(1 for r in out if (r["overdue"] or 0) > 0)
     gt3 = sum(1 for r in out if (r["overdue"] or 0) > 3)
-    res = {"path": None, "rows": len(out), "late": late, "late_gt3": gt3, "format": None}
+    res = {"path": None, "rows": len(out), "late": late, "late_gt3": gt3, "format": None, "stale": stale_stats(rows, stale_days)}
     if not out:
         return res
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -501,6 +532,42 @@ def build_po_report(rows: list[dict], out_dir: Path, scope: str = "") -> dict:
         ws.column_dimensions[col].width = w
     ws.freeze_panes = "A3"
     ws.auto_filter.ref = f"A2:P{ws.max_row}"
+    # ── 14/11/2026: ชีต "Stale candidates" — เกินกำหนด > stale_days วัน เรียงตาม Buyer ให้ทีมไล่ตรวจ/ลบ PO ที่ยกเลิกแล้วแต่ค้างในระบบ
+    st = stale_candidates(rows, stale_days)
+    ss = wb.create_sheet("Stale candidates")
+    ss.append([f"PO ค้างรับเกินกำหนด > {stale_days} วัน — ผู้สมัครเป็น PO ที่ยกเลิกแล้วแต่ไม่ได้ลบ/ยกเลิกในระบบ (เรียงตาม Buyer)",
+               f"{res['stale']['pos']} PO · {len(st)} บรรทัด · {res['stale']['value']:,.0f} ฿ ({res['stale']['pct']:g}% ของมูลค่าค้างรับ) · "
+               "ทีมที่เกี่ยวข้องโปรดตรวจและลบ/ยกเลิกในระบบหากไม่มีการรับของแล้ว · สอบถาม DPM Team - Veerachai"])
+    ss["A1"].font = Font(bold=True, size=13)
+    ss.append([h for _, h in STALE_COLS])
+    for cell in ss[2]:
+        cell.font, cell.fill = head_font, head_fill
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+    for r in st:
+        ss.append([("(ไม่ระบุ)" if k == "buyer" and not r.get(k) else val(r, k)) for k, _ in STALE_COLS])
+        row = ss[ss.max_row]
+        for i, (k, _) in enumerate(STALE_COLS):
+            if k in ("qty", "value"):
+                row[i].number_format = "#,##0.00"
+        ss.cell(row=ss.max_row, column=[k for k, _ in STALE_COLS].index("overdue") + 1).font = red
+    for col, w in zip("ABCDEFGHIJKLM", [22, 14, 18, 34, 46, 18, 11, 16, 12, 13, 12, 16, 40]):
+        ss.column_dimensions[col].width = w
+    ss.freeze_panes = "A3"
+    ss.auto_filter.ref = f"A2:M{max(ss.max_row, 2)}"
+    # สรุปต่อ Buyer
+    by: dict[str, dict] = {}
+    for r in st:
+        b = by.setdefault(r.get("buyer") or "(ไม่ระบุ)", {"pos": set(), "lines": 0, "value": 0.0})
+        b["pos"].add(r.get("po")); b["lines"] += 1; b["value"] += float(r.get("value") or 0)
+    sb = wb.create_sheet("Stale by buyer")
+    sb.append(["Buyer (ผู้ซื้อ)", "จำนวน PO", "จำนวนบรรทัด", "มูลค่าค้างรับ (บาท)"])
+    for cell in sb[1]:
+        cell.font, cell.fill = head_font, head_fill
+    for name, b in sorted(by.items(), key=lambda kv: -kv[1]["value"]):
+        sb.append([name, len(b["pos"]), b["lines"], round(b["value"], 2)])
+        sb.cell(row=sb.max_row, column=4).number_format = "#,##0.00"
+    for col, w in zip("ABCD", [28, 12, 14, 20]):
+        sb.column_dimensions[col].width = w
     wb.save(path)
     res.update(path=str(path), format="xlsx")
     return res

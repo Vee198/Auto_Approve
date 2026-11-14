@@ -411,6 +411,13 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 out.append(a)
         return out
 
+    def _stale_days() -> int:
+        """PO ค้างรับเกินกำหนด (จากวันนัดส่ง) กี่วันถึงนับเป็น "ผู้สมัคร PO ที่ยกเลิกแล้วแต่ไม่ลบ" — config po_dates.stale_days (default 90)"""
+        try:
+            return max(1, int((state["config"].get("po_dates") or {}).get("stale_days", 90)))
+        except (TypeError, ValueError):
+            return 90
+
     def _po_cc(mcfg: dict) -> list[str]:
         return _mail_cc("po", mcfg)
 
@@ -423,7 +430,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             return [], ""
         scope = "PO ปี " + str(year) if year else "PO ทุกปี"
         atts: list[tuple[str, bytes, str]] = []
-        res = build_po_report(rows, HERE.parent / "exports", "ปี " + str(year) if year else "ทุกปี")
+        res = build_po_report(rows, HERE.parent / "exports", "ปี " + str(year) if year else "ทุกปี", _stale_days())
         if res.get("path"):
             p = Path(res["path"])
             ext = p.suffix.lower()
@@ -469,7 +476,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 rows, _hg = filter_ghost(rows, _ghost(body.get("hide_ghost")))
                 from odoo.po_notes import filter_marked
                 rows, _hm = filter_marked(rows, _ghost(body.get("hide_marked")))
-                res = build_po_report(rows, HERE.parent / "exports", str(body.get("scope") or ""))
+                res = build_po_report(rows, HERE.parent / "exports", str(body.get("scope") or ""), _stale_days())
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
         return {**res, "year": year}
@@ -493,7 +500,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         po_rows, _hg = filter_ghost(po_rows, hide_ghost)
         from odoo.po_notes import filter_marked
         po_rows, _hm = filter_marked(po_rows, hide_marked)
-        po_summ = state["mailer"].build_po_dates_summary(po_rows, year)
+        po_summ = state["mailer"].build_po_dates_summary(po_rows, year, _stale_days())
         xfilters = {"horizon": "soon", "location": None, "q": None, "company": company_ids, "category": cat or None}
         # 4/11/2026 รอบ 15: ดึงทุกล็อตของบริษัท/หมวดนี้ — อีเมล+Excel ใช้เฉพาะ ≤warn_days (ex_rows) · Dashboard ได้ทุกล็อต (ex_all)
         from odoo.expiry import filter_rows as _fr
@@ -531,7 +538,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         atts: list[tuple[str, bytes, str]] = []
         day = f"{datetime.now():%Y%m%d}"
         if c["po_rows"]:
-            res = build_po_report(c["po_rows"], HERE.parent / "exports", c["po_scope"])
+            res = build_po_report(c["po_rows"], HERE.parent / "exports", c["po_scope"], _stale_days())
             if res.get("path"):
                 p = Path(res["path"])
                 atts.append((f"po_outstanding_{day}{p.suffix.lower()}", p.read_bytes(), xlsx if p.suffix.lower() == ".xlsx" else "text/csv"))

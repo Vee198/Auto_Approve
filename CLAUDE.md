@@ -1203,3 +1203,28 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 ### เทสต์
 อัปเดต assert ข้อความอีเมลใน `test_combined_mail` (10) · `test_expiry_mail` (13) · `test_fefo` (10) · `test_po_email_aging` (13) · `test_category` (35) · `test_mock.py` (ส่วน mailer/daily/po_dates mailer ผ่าน) · **รู้อยู่แล้วว่าล้มก่อนแก้นี้:** `test_mock.test_expiry` ตรง assert ชื่อชีต Excel (`wb.sheetnames`) และ `test_aesgcm_pure` (ต้องมีโมดูล `dashboard`) — ไม่เกี่ยวกับงานนี้
 - **ยังไม่ได้ทดสอบกับ Odoo / Outlook จริง** — ให้เจ้าของเปิด RUN.bat แล้วกดพรีวิวอีเมลแต่ละชนิดดู To/CC/ภาษา (ส่งหาตัวเองก่อน) · AURA ลองรันมือ 1 รอบแล้วเช็คเมลที่ผู้บริหารได้รับ
+
+
+## 📧 14 พ.ย. 2569 (รอบ 2) — Remark ท้ายสรุป PO ค้างรับ: PO ยกเลิกแล้วแต่ไม่ลบในระบบ
+- **เจ้าของสั่ง:** ใส่ Note/Remark สั้นๆ ในสรุป PO ค้างรับ ว่า PO ที่ค้างนานบางรายการอาจเป็น PO ที่ยกเลิกไปแล้วแต่ไม่ได้ลบ/ยกเลิกในระบบ ทำให้ข้อมูลที่ใช้วางแผนผิดได้ ขอให้ทีมที่เกี่ยวข้องจัดการ และมีคำถามติดต่อ DPM Team – Veerachai · น้ำเสียง **ไม่จิก** แต่ให้ผู้บริหารเห็นปัญหา
+- **โค้ด:** `Mailer.PO_STALE_NOTE` (กล่องเหลืองอำพัน `<table>` + `bgcolor` — Outlook-safe) ต่อท้ายส่วนกราฟใน `build_po_dates_summary` (ก่อน footer) · **แก้ข้อความที่ค่าคงที่นี้ที่เดียว** · แสดงเฉพาะตอนมีรายการค้างรับ (ไม่มีแถว = ไม่มี remark) · เมลรวม PO ค้างรับ+หมดอายุ (`combined_mail.build`) ได้ remark นี้อัตโนมัติผ่านส่วนที่ 1 (ปรากฏครั้งเดียว) · Excel/Dashboard ไม่เกี่ยว
+- เทสต์: `test_po_email_aging` 15/15 (มี remark เมื่อมีแถว · ไม่มีเมื่อว่าง) · `test_combined_mail` 10 · `test_expiry_mail` 13
+
+
+## 📧 14 พ.ย. 2569 (รอบ 3) — ตัวเลข "PO ค้างเกิน N วัน" ในเมล + ชีต Excel "Stale candidates" (เรียงตาม Buyer)
+- **เจ้าของสั่ง:** ทำตามข้อเสนอ 2 ข้อ — (1) เพิ่มบรรทัดตัวเลขในเมลว่ามี PO เกินกำหนดเกิน 90 วันกี่ใบ/กี่บาท (2) เพิ่มชีตใน Excel แนบรวม PO กลุ่มนั้นเรียงตามผู้ซื้อ ให้ทีมไล่ตรวจ/ลบ PO ที่ยกเลิกแล้วแต่ค้างในระบบ
+- **นิยาม "Stale":** บรรทัดที่ **เกินวันนัดส่ง (ETA) มาแล้ว > `po_dates.stale_days` วัน** (config.yaml, default 90) — ไม่ใช่นับจากวันที่สั่ง · แถวไม่มี ETA ไม่นับ · เป็นแค่ "ผู้สมัคร" ไม่ได้ยืนยันว่ายกเลิกแล้ว (ข้อความในเมลเขียนแบบนี้)
+- **Buyer:** `po_dates.fetch_outstanding_po_lines` อ่าน `purchase.order.user_id` เพิ่ม (แยก `try` — อ่านไม่ได้ = ว่าง แสดง "(ไม่ระบุ)" ไม่กระทบส่วนอื่น) เก็บในแถวเป็น `buyer` · **ยังไม่ได้ตรวจกับ Odoo จริง** ว่า field `user_id` ของ PO ที่ SLC ใช้คือผู้ซื้อ (Purchase Representative) จริงหรือไม่
+- **โค้ด:** `po_dates.stale_candidates(rows, days)` (เรียง Buyer ว่างไปท้าย → เกินกำหนดมาก→น้อย) · `po_dates.stale_stats(rows, days)` → `{pos, lines, value, total_value, pct, days}` (ใช้ทั้งเมลและ Excel = ตัวเลขเดียวกัน) · `build_po_report(rows, out_dir, scope, stale_days=90)` เพิ่มชีต **"Stale candidates"** (คอลัมน์ Buyer, PO, บริษัท, Vendor, สินค้า, รหัส, ค้างรับ, มูลค่า, วันที่สั่ง, ETA, เกินกำหนด, สถานะ, Comment) + **"Stale by buyer"** (จำนวน PO / บรรทัด / มูลค่า เรียงมูลค่ามาก→น้อย) · ผลคืนมี `res["stale"]` · ชีตหลัก "PO ค้างรับ" **ไม่เปลี่ยน** (16 คอลัมน์เดิม ไม่มี Buyer)
+- **เมล:** `Mailer.PO_STALE_NOTE` ถูกแทนด้วย `Mailer.stale_note_html(stale, days)` — Remark เดิม + (ถ้ามี PO เกินเกณฑ์) บรรทัดหนา "More than 90 days past the promised delivery date: N POs · X ฿ (Y% of the outstanding value above)" + ชี้ไปชีต "Stale candidates" · `build_po_dates_summary(rows, year, stale_days=90)` · `stats["stale"]` · ไม่มีรายการเกินเกณฑ์ = ไม่แสดงบรรทัดตัวเลข แต่ Remark ยังอยู่ · `ui/server.py` ฟังก์ชัน `_stale_days()` ส่งค่าให้ทุกจุดที่เรียก `build_po_report` (3 จุด) และ `build_po_dates_summary` (1 จุด)
+- Excel ชีตใหม่ยังเป็นหัวข้อภาษาไทย (กติกา: Excel/Dashboard คงไทย) · ชื่อชีตเป็นอังกฤษตามที่เจ้าของเรียก
+- เทสต์: `test_po_report` 13/13 (ชีต stale, เรียง Buyer, ไม่ระบุไปท้าย, เกณฑ์ 500 วัน = ไม่มี) · `test_po_email_aging` 18/18 · combined 10 · expiry 13 · po_view/moves/received/cancelled/ghost/notes/dashboard ผ่าน · ส่วน mailer/po_dates ใน `test_mock` ผ่าน
+
+## 🎨 14 พ.ย. 2569 (รอบ 18) — Dashboard: ธีม SLC + โลโก้ + สวิตช์ภาษา ไทย/English + บรรทัดแหล่งข้อมูล
+- ไฟล์: `dashboard_combined/build_dashboard.js` (เขียนใหม่ทั้งธีม) + `dashboard_combined/slc_logo.png` (**ต้องอยู่ข้างสคริปต์** — ฝังเป็น data URI ผ่าน `/*__LOGO__*/`; ไม่มีไฟล์ = ภาพ 1px ยังรันได้) · ยังเป็น HTML ไฟล์เดียว ไม่เรียกอะไรออกเน็ต
+- ธีม: เขียวฟ้า SLC (#2CAAC9) + ทองแชมเปญ, header กระจกฝ้า sticky + เส้นทอง, h1 ตัวอักษรไล่สี, การ์ด/ไทล์เงาหลายชั้น + shimmer, แท่งกราฟมี gradient, ลายน้ำผีเสื้อ, dark mode, animation เฉพาะ `prefers-reduced-motion:no-preference` · **ห้ามเปลี่ยนชื่อ class** ที่ JS ใช้ (.tile .col .bar .gb .grp .hm .chip ฯลฯ)
+- ภาษา: ปุ่ม ไทย/English มุมขวาบน · เก็บใน localStorage `slc_dash_lang` (try/catch) · ค่าเริ่มต้น: browser เป็น th → ไทย, อื่นๆ → English · `setLang()` render ทั้ง 3 แท็บใหม่
+- **กติกา i18n:** ข้อความไทยใหม่ใน JS ต้องห่อ `TT('…')` และเพิ่มคู่ไทย→อังกฤษใน dict `EN` (ต้องตรงตัวอักษรทุกตัว) · ใช้ชื่อ `TT` ไม่ใช่ `t` (ชนกับ `const t` ในฟังก์ชัน render) · label object คงที่ใช้ getter · ข้อความ static ใน HTML แปลโดย `applyStatic()` · **ห้ามแปลข้อมูล** (ชื่อ vendor/สินค้า/Comment) · regex ในเทมเพลต (template literal) ต้องใช้ `\\s` สองขีด
+- มุมขวาบน: "ข้อมูล ณ <เวลา>" + บรรทัดเล็ก "ดึงจาก Odoo ด้วย Python Scraping" / "Data as of … · Pulled from Odoo via Python scraping" (ตามที่เจ้าของขอ — จริงๆ คือ Playwright login + Odoo JSON-RPC)
+- เมล: ข้อความแนบ Dashboard ใน `combined_mail.py` และ `RunAllBots.ps1` ($dashBody) บอกว่าสลับ Thai/English ที่มุมขวาบน
+- เทสต์: เรนเดอร์ Playwright ไทย/EN (light/dark) ไม่มี console error · สแกนข้อความไทยตกค้างในโหมด EN เหลือแต่ข้อมูลจริง · combined 10, po_report 13, aging 18, fefo 10, category 35 ผ่าน · ยังไม่ได้ทดสอบกับข้อมูล Odoo จริง/Outlook

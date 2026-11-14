@@ -443,3 +443,15 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 - **ภาษา:** เนื้อ + หัวเรื่องอีเมลสรุปทุกชนิด (รวม AURA) เป็นอังกฤษ · **Excel / `dashboard.html` / หน้า UI / chatter ask-reject ยังเป็นไทย**
 - **กฎเวลาแก้ต่อ:** (1) ข้อความอังกฤษของเมลวันหมดอายุใช้ค่าคงที่ชุด `*_EN` ใน `expiry_report.py` — ห้ามแก้ชุดไทยที่ Dashboard ใช้ (2) footer ใน `combined_mail.FOOTERS` ต้องตรงกับ footer ใน `mailer.py` / `expiry_report.py` เป๊ะ (3) `_expiry_scope(..., en=True)` เฉพาะเนื้อ/หัวเรื่องอีเมล (4) `RunAllBots.ps1` ต้องคง UTF-8 มี BOM + CRLF แล้ว `Unblock-File`
 - **ยังไม่ได้ทดสอบกับ Odoo/Outlook จริง** — ให้ลองพรีวิว/ส่งหาตัวเองก่อน
+
+
+## 📧 14 พ.ย. 2569 (รอบ 2) — Remark ท้ายสรุป PO ค้างรับ (PO ยกเลิกแล้วแต่ไม่ลบในระบบ)
+- `Mailer.PO_STALE_NOTE` ต่อท้ายส่วนกราฟของ `build_po_dates_summary` (ไม่มีแถว = ไม่แสดง) · เมลรวมได้ผ่านส่วนที่ 1 อัตโนมัติ · แก้ข้อความที่ค่าคงที่เดียวนี้ · น้ำเสียงสุภาพ ไม่จิก ลงท้ายให้ติดต่อ DPM Team – Veerachai (รายละเอียดใน CLAUDE.md)
+
+
+## 📧 14 พ.ย. 2569 (รอบ 3) — ตัวเลข PO ค้างเกิน N วันในเมล + ชีต "Stale candidates" (รายละเอียดใน CLAUDE.md)
+- Stale = เกิน ETA มาแล้ว > `po_dates.stale_days` (config, default 90) วัน · เป็น "ผู้สมัคร" ไม่ใช่ข้อเท็จจริงว่ายกเลิกแล้ว
+- เมล: `Mailer.stale_note_html(stale, days)` (Remark + บรรทัดตัวเลข PO/฿/% ถ้ามี) · Excel: `build_po_report(..., stale_days)` เพิ่มชีต "Stale candidates" (เรียง Buyer) + "Stale by buyer" · Buyer = `purchase.order.user_id` (อ่านไม่ได้ = "(ไม่ระบุ)") · ตัวเลขเมล/Excel มาจาก `po_dates.stale_stats` ที่เดียว
+
+## Dashboard SLC theme + Thai/English (รอบ 18 · 14/11/2026)
+`dashboard_combined/build_dashboard.js` + `slc_logo.png` (ข้างสคริปต์) · ปุ่ม ไทย/English (localStorage `slc_dash_lang`, default ตาม browser) · ข้อความไทยใหม่ใน JS ต้อง `TT('…')` + เพิ่มใน dict `EN` · ห้ามแปลข้อมูลจริง · regex ในเทมเพลตใช้ `\\s` · มุมขวาบนมีบรรทัด "ดึงจาก Odoo ด้วย Python Scraping" · ห้ามเปลี่ยนชื่อ class ที่ JS ใช้

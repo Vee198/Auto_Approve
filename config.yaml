@@ -17,6 +17,7 @@ po_dates:              # แท็บ "📦 PO ค้างรับ" + ปุ�
   companies: [1]       # แสดงเฉพาะบริษัทนี้ — 1 = Aesthetic Answer (Lumie House id 9 ไม่เกี่ยวกับทีม Demand Planning)
                        # ใส่ [1, 9] = ดูทั้ง 2 บริษัท | ลบบรรทัดนี้ / ใส่ [] = ทุกบริษัท
                        # เปลี่ยนชั่วคราวได้ที่ dropdown "บริษัท" ในหน้าจอโดยไม่ต้องแก้ไฟล์นี้
+  stale_days: 90       # PO ที่เกินวันนัดส่งมาแล้วเกินกี่วัน = "ผู้สมัคร PO ที่ยกเลิกแล้วแต่ไม่ลบในระบบ" → ตัวเลขในเมล + ชีต "Stale candidates" ใน Excel (14/11/2026)
 
 dp:                    # เว็บ Demand Planning Dashboard (รันในเครื่องนี้ ตั้งแต่ 30/09/2026 — ไม่ใช้ Cloudflare แล้ว) — ส่ง lot + วันที่ PO ขึ้นไปให้เอง
   url: http://localhost:8787   # URL ของเว็บ dp (เปิด Start-Dashboard.bat ก่อนเปิด RUN.bat) · เดิม https://demand-planning.vee-vs.workers.dev

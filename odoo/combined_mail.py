@@ -57,7 +57,7 @@ def build(po: dict, ex: dict, year: int | None = None, ff: dict | None = None) -
     html = (SECTION.format(top=0, title="📦 Part 1 — Outstanding POs") + _strip_footer(po.get("html", ""))
             + SECTION.format(top=22, title="⏳ Part 2 — Stock expiry") + _strip_footer(ex.get("html", ""))
             + (SECTION.format(top=22, title="🔄 Part 3 — FIFO Analysis (first expired, first out)") + fefo_html(ff) if ff else "")
-            + "<p style='color:#6b7280;font-size:12px;margin-top:16px'>📎 Attachments: Excel (outstanding POs) · Excel (expiry) · Dashboard (.html, open in a browser; content is in Thai)"
+            + "<p style='color:#6b7280;font-size:12px;margin-top:16px'>📎 Attachments: Excel (outstanding POs) · Excel (expiry) · Dashboard (.html, open in a browser; use the Thai / English switch at the top right)"
               "<br>This email was generated automatically by the Auto Approve Odoo system (read-only) — reply to the sender.</p>")
     subject = (f"[Outstanding POs + Expiry summary{f' {year}' if year else ''}] "
                f"Outstanding {ps.get('pos', 0):,} POs · {float(ps.get('value') or 0):,.0f} ฿"
