@@ -80,13 +80,13 @@ class Mailer:
         so_grand = sum(v["so_total"] for v in by_co.values())
         fmt = lambda x: f"{x:,.2f}"  # noqa: E731
 
-        parts = [f"<p>สรุปรายการที่ approve ผ่าน Auto Approve Odoo เมื่อ {now:%d/%m/%Y %H:%M}</p>"]
+        parts = [f"<p>Summary of documents approved via Auto Approve Odoo on {now:%d/%m/%Y %H:%M}</p>"]
         for co, v in by_co.items():
             parts.append(f"<h3 style='margin:14px 0 4px'>{html.escape(co)}</h3>")
             if v["po"]:
                 parts.append("<b>Purchase Order</b> (Confirm)<table border='1' cellpadding='4' cellspacing='0' "
-                             "style='border-collapse:collapse;font-size:13px'><tr><th>เลขที่</th><th>Vendor</th>"
-                             "<th>Buyer</th><th>รายการ</th><th style='text-align:right'>ยอดรวม (฿)</th></tr>")
+                             "style='border-collapse:collapse;font-size:13px'><tr><th>No.</th><th>Vendor</th>"
+                             "<th>Buyer</th><th>Items</th><th style='text-align:right'>Total (฿)</th></tr>")
                 for d in v["po"]:
                     items = "; ".join(f"{l['product']} ×{l['qty']:g}" for l in (d.get("lines") or [])[:3])
                     if len(d.get("lines") or []) > 3:
@@ -94,21 +94,21 @@ class Mailer:
                     parts.append(f"<tr><td>{html.escape(d['name'])}</td><td>{html.escape(d.get('partner', ''))}</td>"
                                  f"<td>{html.escape(d.get('owner', ''))}</td><td>{html.escape(items)}</td>"
                                  f"<td style='text-align:right'>{fmt(float(d.get('amount') or 0))}</td></tr>")
-                parts.append(f"<tr><td colspan='4' style='text-align:right'><b>รวม PO {len(v['po'])} ใบ</b></td>"
+                parts.append(f"<tr><td colspan='4' style='text-align:right'><b>PO total: {len(v['po'])}</b></td>"
                              f"<td style='text-align:right'><b>{fmt(v['po_total'])}</b></td></tr></table>")
             if v["pr"]:
                 parts.append("<b>Purchase Request</b> (Approved Dept + Head)<table border='1' cellpadding='4' cellspacing='0' "
-                             "style='border-collapse:collapse;font-size:13px'><tr><th>เลขที่</th><th>ผู้ขอ</th><th>แผนก</th><th>รายการ</th></tr>")
+                             "style='border-collapse:collapse;font-size:13px'><tr><th>No.</th><th>Requester</th><th>Department</th><th>Items</th></tr>")
                 for d in v["pr"]:
                     items = "; ".join(f"{l['product']} ×{l['qty']:g}" for l in (d.get("lines") or [])[:3])
                     dept = (d.get("department") or "").split(" / ")[-1]
                     parts.append(f"<tr><td>{html.escape(d['name'])}</td><td>{html.escape(d.get('partner', ''))}</td>"
                                  f"<td>{html.escape(dept)}</td><td>{html.escape(items)}</td></tr>")
-                parts.append(f"<tr><td colspan='4'><b>รวม PR {len(v['pr'])} ใบ</b></td></tr></table>")
+                parts.append(f"<tr><td colspan='4'><b>PR total: {len(v['pr'])}</b></td></tr></table>")
             if v["so"]:
                 parts.append("<b>Sale Order</b> (Confirm)<table border='1' cellpadding='4' cellspacing='0' "
-                             "style='border-collapse:collapse;font-size:13px'><tr><th>เลขที่</th><th>ลูกค้า</th>"
-                             "<th>พนักงานขาย</th><th>รายการ</th><th style='text-align:right'>ยอดรวม (฿)</th></tr>")
+                             "style='border-collapse:collapse;font-size:13px'><tr><th>No.</th><th>Customer</th>"
+                             "<th>Salesperson</th><th>Items</th><th style='text-align:right'>Total (฿)</th></tr>")
                 for d in v["so"]:
                     items = "; ".join(f"{l['product']} ×{l['qty']:g}" for l in (d.get("lines") or [])[:3])
                     if len(d.get("lines") or []) > 3:
@@ -116,20 +116,20 @@ class Mailer:
                     parts.append(f"<tr><td>{html.escape(d['name'])}</td><td>{html.escape(d.get('partner', ''))}</td>"
                                  f"<td>{html.escape(d.get('owner', ''))}</td><td>{html.escape(items)}</td>"
                                  f"<td style='text-align:right'>{fmt(float(d.get('amount') or 0))}</td></tr>")
-                parts.append(f"<tr><td colspan='4' style='text-align:right'><b>รวม SO {len(v['so'])} ใบ</b></td>"
+                parts.append(f"<tr><td colspan='4' style='text-align:right'><b>SO total: {len(v['so'])}</b></td>"
                              f"<td style='text-align:right'><b>{fmt(v['so_total'])}</b></td></tr></table>")
         if len(by_co) > 1:
-            parts.append(f"<p><b>รวมทุกบริษัท: PO {n_po} ใบ = {fmt(grand)} ฿, PR {n_pr} ใบ"
-                         + (f", SO {n_so} ใบ = {fmt(so_grand)} ฿" if n_so else "") + "</b></p>")
+            parts.append(f"<p><b>All companies: PO {n_po} = {fmt(grand)} ฿, PR {n_pr}"
+                         + (f", SO {n_so} = {fmt(so_grand)} ฿" if n_so else "") + "</b></p>")
         if failed:
-            parts.append("<p style='color:#b45309'><b>ไม่สำเร็จ / ข้าม:</b> " +
+            parts.append("<p style='color:#b45309'><b>Failed / skipped:</b> " +
                          ", ".join(f"{html.escape(r['name'])} ({r['steps'][-1]['result'] if r.get('steps') else '-'})" for r in failed) + "</p>")
-        parts.append("<p style='color:#6b7280;font-size:12px'>อีเมลนี้สร้างอัตโนมัติจากระบบ Auto Approve Odoo — ตอบกลับได้ที่ผู้ส่ง</p>")
+        parts.append("<p style='color:#6b7280;font-size:12px'>This email was generated automatically by the Auto Approve Odoo system — reply to the sender.</p>")
 
         co_short = ", ".join(f"{_short_co(co)} PO {len(v['po'])}/PR {len(v['pr'])}"
                              + (f"/SO {len(v['so'])}" if v["so"] else "") for co, v in by_co.items())
-        subject = (f"[Approved] PO {n_po} ใบ ({fmt(grand)} ฿) / PR {n_pr} ใบ"
-                   + (f" / SO {n_so} ใบ ({fmt(so_grand)} ฿)" if n_so else "")
+        subject = (f"[Approved] PO {n_po} ({fmt(grand)} ฿) / PR {n_pr}"
+                   + (f" / SO {n_so} ({fmt(so_grand)} ฿)" if n_so else "")
                    + f" — {now:%d/%m/%Y %H:%M} — {co_short}")
         return {"subject": subject, "html": "".join(parts),
                 "stats": {"po": n_po, "pr": n_pr, "so": n_so, "total": round(grand, 2),
@@ -166,22 +166,22 @@ class Mailer:
         fmt = lambda x: f"{x:,.2f}"  # noqa: E731
         d_th = datetime.strptime(day, "%Y-%m-%d").strftime("%d/%m/%Y")
 
-        parts = [f"<p>สรุปการ approve ประจำวันที่ <b>{d_th}</b> (ผ่าน Auto Approve Odoo โดย {html.escape(user_name)})</p>",
+        parts = [f"<p>Daily approval summary for <b>{d_th}</b> (via Auto Approve Odoo, by {html.escape(user_name)})</p>",
                  "<table border='1' cellpadding='5' cellspacing='0' style='border-collapse:collapse;font-size:13px'>"
-                 "<tr><th>บริษัท</th><th>PO (ใบ)</th><th style='text-align:right'>ยอด PO (฿)</th><th>PR (ใบ)</th>"
-                 "<th>SO (ใบ)</th><th style='text-align:right'>ยอด SO (฿)</th></tr>"]
+                 "<tr><th>Company</th><th>PO (docs)</th><th style='text-align:right'>PO total (฿)</th><th>PR (docs)</th>"
+                 "<th>SO (docs)</th><th style='text-align:right'>SO total (฿)</th></tr>"]
         for co, v in by_co.items():
             parts.append(f"<tr><td>{html.escape(co)}</td><td style='text-align:center'>{len(v['po'])}</td>"
                          f"<td style='text-align:right'>{fmt(v['po_total'])}</td><td style='text-align:center'>{len(v['pr'])}</td>"
                          f"<td style='text-align:center'>{len(v['so'])}</td><td style='text-align:right'>{fmt(v['so_total'])}</td></tr>")
-        parts.append(f"<tr><td><b>รวม</b></td><td style='text-align:center'><b>{n_po}</b></td>"
+        parts.append(f"<tr><td><b>Total</b></td><td style='text-align:center'><b>{n_po}</b></td>"
                      f"<td style='text-align:right'><b>{fmt(grand)}</b></td><td style='text-align:center'><b>{n_pr}</b></td>"
                      f"<td style='text-align:center'><b>{n_so}</b></td><td style='text-align:right'><b>{fmt(so_grand)}</b></td></tr></table>")
         for co, v in by_co.items():
             parts.append(f"<h3 style='margin:14px 0 4px'>{html.escape(co)}</h3>")
             if v["po"]:
                 parts.append("<b>Purchase Order</b><table border='1' cellpadding='4' cellspacing='0' style='border-collapse:collapse;font-size:12px'>"
-                             "<tr><th>เวลา</th><th>เลขที่</th><th>Vendor</th><th>Buyer</th><th style='text-align:right'>ยอดรวม (฿)</th></tr>")
+                             "<tr><th>Time</th><th>No.</th><th>Vendor</th><th>Buyer</th><th style='text-align:right'>Total (฿)</th></tr>")
                 for r in sorted(v["po"], key=lambda x: x.get("ts", "")):
                     parts.append(f"<tr><td>{r.get('ts', '')[11:16]}</td><td>{html.escape(r.get('name', ''))}</td>"
                                  f"<td>{html.escape(r.get('partner') or '')}</td><td>{html.escape(r.get('owner') or '')}</td>"
@@ -189,7 +189,7 @@ class Mailer:
                 parts.append("</table>")
             if v["pr"]:
                 parts.append("<b>Purchase Request</b><table border='1' cellpadding='4' cellspacing='0' style='border-collapse:collapse;font-size:12px'>"
-                             "<tr><th>เวลา</th><th>เลขที่</th><th>ผู้ขอ</th><th>แผนก</th><th>รายการ</th></tr>")
+                             "<tr><th>Time</th><th>No.</th><th>Requester</th><th>Department</th><th>Items</th></tr>")
                 for r in sorted(v["pr"], key=lambda x: x.get("ts", "")):
                     items = "; ".join(f"{l.get('product')} ×{l.get('qty'):g}" for l in (r.get("lines") or [])[:3] if l.get("qty") is not None)
                     parts.append(f"<tr><td>{r.get('ts', '')[11:16]}</td><td>{html.escape(r.get('name', ''))}</td>"
@@ -197,30 +197,30 @@ class Mailer:
                 parts.append("</table>")
             if v["so"]:
                 parts.append("<b>Sale Order</b><table border='1' cellpadding='4' cellspacing='0' style='border-collapse:collapse;font-size:12px'>"
-                             "<tr><th>เวลา</th><th>เลขที่</th><th>ลูกค้า</th><th>พนักงานขาย</th><th style='text-align:right'>ยอดรวม (฿)</th></tr>")
+                             "<tr><th>Time</th><th>No.</th><th>Customer</th><th>Salesperson</th><th style='text-align:right'>Total (฿)</th></tr>")
                 for r in sorted(v["so"], key=lambda x: x.get("ts", "")):
                     parts.append(f"<tr><td>{r.get('ts', '')[11:16]}</td><td>{html.escape(r.get('name', ''))}</td>"
                                  f"<td>{html.escape(r.get('partner') or '')}</td><td>{html.escape(r.get('owner') or '')}</td>"
                                  f"<td style='text-align:right'>{fmt(float(r.get('amount') or 0))}</td></tr>")
                 parts.append("</table>")
             if v["rej"]:
-                parts.append("<b>ตีกลับ (ไม่อนุมัติ)</b><table border='1' cellpadding='4' cellspacing='0' style='border-collapse:collapse;font-size:12px'>"
-                             "<tr><th>เวลา</th><th>ประเภท</th><th>เลขที่</th><th>Vendor / ผู้ขอ</th><th>เหตุผล</th></tr>")
+                parts.append("<b>Returned (not approved)</b><table border='1' cellpadding='4' cellspacing='0' style='border-collapse:collapse;font-size:12px'>"
+                             "<tr><th>Time</th><th>Type</th><th>No.</th><th>Vendor / Requester</th><th>Reason</th></tr>")
                 for r in sorted(v["rej"], key=lambda x: x.get("ts", "")):
                     parts.append(f"<tr><td>{r.get('ts', '')[11:16]}</td><td>{html.escape(r.get('kind') or '')}</td>"
                                  f"<td>{html.escape(r.get('name', ''))}</td><td>{html.escape(r.get('partner') or '')}</td>"
                                  f"<td>{html.escape(str(r.get('reason') or ''))}</td></tr>")
                 parts.append("</table>")
         if failed:
-            parts.append("<p style='color:#b45309'><b>ไม่สำเร็จ / ข้าม:</b> " +
+            parts.append("<p style='color:#b45309'><b>Failed / skipped:</b> " +
                          ", ".join(f"{html.escape(r.get('name', ''))} ({r.get('result')})" for r in failed) + "</p>")
         if not records:
-            parts.append("<p>— วันนี้ยังไม่มีรายการที่ approve ผ่านระบบ —</p>")
-        parts.append("<p style='color:#6b7280;font-size:12px'>อีเมลนี้สร้างอัตโนมัติจากระบบ Auto Approve Odoo — ตอบกลับได้ที่ผู้ส่ง</p>")
-        co_short = ", ".join(f"{_short_co(co)} PO {len(v['po'])}/PR {len(v['pr'])}" for co, v in by_co.items()) or "ไม่มีรายการ"
-        subject = (f"[Daily Approve] {d_th} — PO {n_po} ใบ ({fmt(grand)} ฿) / PR {n_pr} ใบ"
-                   + (f" · ตีกลับ {n_rej} ใบ" if n_rej else "")
-                   + (f" / SO {n_so} ใบ ({fmt(so_grand)} ฿)" if n_so else "") + f" — {co_short}")
+            parts.append("<p>— No documents approved through the system today —</p>")
+        parts.append("<p style='color:#6b7280;font-size:12px'>This email was generated automatically by the Auto Approve Odoo system — reply to the sender.</p>")
+        co_short = ", ".join(f"{_short_co(co)} PO {len(v['po'])}/PR {len(v['pr'])}" for co, v in by_co.items()) or "no documents"
+        subject = (f"[Daily Approve] {d_th} — PO {n_po} ({fmt(grand)} ฿) / PR {n_pr}"
+                   + (f" · Returned {n_rej}" if n_rej else "")
+                   + (f" / SO {n_so} ({fmt(so_grand)} ฿)" if n_so else "") + f" — {co_short}")
         return {"subject": subject, "html": "".join(parts),
                 "stats": {"po": n_po, "pr": n_pr, "so": n_so, "rejected": n_rej, "total": round(grand, 2),
                           "so_total": round(so_grand, 2), "failed": len(failed), "companies": list(by_co)}}
@@ -243,21 +243,21 @@ class Mailer:
         late_pos = len({r.get("po") for r in late_rows})
         gt3_pos = len({r.get("po") for r in gt3_rows})
         value = round(sum(float(r.get("value") or 0) for r in rows), 2)
-        scope = f"PO ปี {year}" if year else "PO ทุกปี"
+        scope = f"POs of year {year}" if year else "POs of all years"
 
-        parts = [f"<p>สรุปสถานะ PO ที่ยังค้างรับ (ยังไม่ได้รับของ) — <b>{scope}</b> · ข้อมูล ณ {now:%d/%m/%Y %H:%M}"
-                 f" — ทั้งหมด {pos} PO"
-                 + (f", เกินกำหนดแล้ว {late_pos} PO" if late_rows else "")
-                 + "<br><span style='color:#6b7280'>รายละเอียดรายบรรทัดอยู่ในไฟล์ Excel ที่แนบมากับอีเมลนี้</span></p>"]
+        parts = [f"<p>Status of outstanding POs (goods not yet received) — <b>{scope}</b> · data as of {now:%d/%m/%Y %H:%M}"
+                 f" — {pos} POs in total"
+                 + (f", {late_pos} POs overdue" if late_rows else "")
+                 + "<br><span style='color:#6b7280'>Line-level details are in the Excel file attached to this email</span></p>"]
         if not rows:
-            parts.append("<p>— ไม่มี PO ที่ยังค้างรับตอนนี้ —</p>")
+            parts.append("<p>— No outstanding POs right now —</p>")
         else:
             parts.append(Mailer.po_aging_html(rows))
-        parts.append("<p style='color:#6b7280;font-size:12px'>อีเมลนี้สร้างอัตโนมัติจากระบบ Auto Approve Odoo — ตอบกลับได้ที่ผู้ส่ง</p>")
+        parts.append("<p style='color:#6b7280;font-size:12px'>This email was generated automatically by the Auto Approve Odoo system — reply to the sender.</p>")
 
-        subject = (f"[PO ค้างรับ{f' ปี {year}' if year else ''}] {pos} PO"
+        subject = (f"[Outstanding POs{f' {year}' if year else ''}] {pos} POs"
                    + (f" · {value:,.0f} ฿" if rows else "")
-                   + (f" — เกินกำหนด {late_pos} PO ({gt3_pos} เกิน 3 วัน)" if late_rows else " — ไม่มีเกินกำหนด")
+                   + (f" — {late_pos} overdue ({gt3_pos} over 3 days)" if late_rows else " — none overdue")
                    + f" — {now:%d/%m/%Y}")
         return {"subject": subject, "html": "".join(parts),
                 "stats": {"lines": len(rows), "late": len(late_rows), "late_gt3": n_late_gt3, "value": value,
@@ -266,11 +266,11 @@ class Mailer:
     # ช่วงอายุสำหรับอีเมล (4/11/2026 — เจ้าของ: "ส่งสรุปว่า PO ค้างเท่าไร เป็น Bar chart แยก Aging 0-30, 31-60, 60+")
     # นับจากวันนัดส่ง (eta) เทียบวันนี้ · หยาบกว่ากล่องในแท็บ (7 ช่วง) ตั้งใจให้อ่านในอีเมลง่าย
     PO_EMAIL_BUCKETS = [
-        ("ยังไม่ถึงกำหนด", "#16a34a", lambda d: d is not None and d >= 0),
-        ("เกิน 0–30 วัน", "#f59e0b", lambda d: d is not None and 0 < -d <= 30),
-        ("เกิน 31–60 วัน", "#ea580c", lambda d: d is not None and 30 < -d <= 60),
-        ("เกิน 60 วันขึ้นไป", "#dc2626", lambda d: d is not None and -d > 60),
-        ("ไม่มีวันนัด", "#9ca3af", lambda d: d is None),
+        ("Not yet due", "#16a34a", lambda d: d is not None and d >= 0),
+        ("Overdue 0–30 days", "#f59e0b", lambda d: d is not None and 0 < -d <= 30),
+        ("Overdue 31–60 days", "#ea580c", lambda d: d is not None and 30 < -d <= 60),
+        ("Overdue 60+ days", "#dc2626", lambda d: d is not None and -d > 60),
+        ("No due date", "#9ca3af", lambda d: d is None),
     ]
 
     @staticmethod
@@ -315,15 +315,15 @@ class Mailer:
                 f"<div style='font-size:20px;font-weight:700;color:{col}'>{v:,.0f} ฿</div>"
                 f"<div style='font-size:12px;color:#6b7280'>{n}</div></td><td width='10'></td>"
                 for t, col, v, n in [
-                    ("มูลค่า PO ค้างรับทั้งหมด", "#1d4ed8", total_v, f"{len({r.get('po') for r in rows})} PO"),
-                    ("เกินกำหนดแล้ว", "#dc2626", late_v, f"{len({r.get('po') for r in late})} PO"),
+                    ("Total outstanding PO value", "#1d4ed8", total_v, f"{len({r.get('po') for r in rows})} PO"),
+                    ("Overdue", "#dc2626", late_v, f"{len({r.get('po') for r in late})} PO"),
                 ])
             + "</tr></table>")
-        chart_v = Mailer._vbar_chart("มูลค่า PO ค้างรับ (฿) แยกตามช่วงอายุ", [(l, c, v) for l, c, _n, v in bk], lambda v: f"{v:,.0f}")
-        chart_n = Mailer._vbar_chart("จำนวน PO ค้างรับ แยกตามช่วงอายุ", [(l, c, n) for l, c, n, _v in bk], lambda v: f"{int(v):,}")
-        note = ("<p style='color:#6b7280;font-size:12px;margin:8px 0 0'>ช่วงอายุนับจากวันนัดส่งเทียบวันนี้ · มูลค่า = ราคาซื้อต่อหน่วยใน PO (ไม่รวม VAT, แปลงเป็นบาท) × จำนวนที่ยังค้างรับ"
-                " · PO ที่มีหลายสินค้าอยู่คนละช่วงจะนับในทุกช่วงที่มี · ไม่นับค่าใช้จ่าย/ค่าบริการ (EX/OSX), รายการไม่มีรหัส และ backorder ที่รับไปบางส่วนแล้ว (ตามตัวกรองในแท็บ)</p>")
-        return "<p style='margin:12px 0 4px'><b>สรุปภาพรวม</b></p>" + cards + chart_v + chart_n + note
+        chart_v = Mailer._vbar_chart("Outstanding PO value (฿) by aging", [(l, c, v) for l, c, _n, v in bk], lambda v: f"{v:,.0f}")
+        chart_n = Mailer._vbar_chart("Outstanding PO count by aging", [(l, c, n) for l, c, n, _v in bk], lambda v: f"{int(v):,}")
+        note = ("<p style='color:#6b7280;font-size:12px;margin:8px 0 0'>Aging is counted from the promised delivery date versus today · value = unit purchase price on the PO (excl. VAT, converted to THB) × quantity still outstanding"
+                " · A PO whose products fall in different buckets is counted in every bucket it has · expenses/services (EX/OSX), lines without a product code and partially received backorders are excluded (per the tab filters)</p>")
+        return "<p style='margin:12px 0 4px'><b>Overview</b></p>" + cards + chart_v + chart_n + note
 
     # ------------------------------------------------------------ expiry (⏳ วันหมดอายุ)
     @staticmethod
@@ -347,9 +347,9 @@ class Mailer:
                 agg[r.get("uom") or "?"] = agg.get(r.get("uom") or "?", 0.0) + float(r.get("qty") or 0)
             items = sorted(agg.items(), key=lambda kv: -kv[1])
             txt = " · ".join(f"{v:g} {html.escape(u)}" for u, v in items[:top])
-            return txt + (f" · อีก {len(items) - top} หน่วย" if len(items) > top else "")
+            return txt + (f" · {len(items) - top} more units" if len(items) > top else "")
 
-        kinds = {"warehouse": "คลังกลาง", "branch": "สาขา/ห้องทรีตเมนต์", "quarantine": "ที่พักของรอคืน/ทำลาย"}
+        kinds = {"warehouse": "Central warehouse", "branch": "Branches / treatment rooms", "quarantine": "Return / destroy holding area"}
         bk: dict[str, int] = {}
         for r in rows:
             bk[r.get("loc_kind") or "branch"] = bk.get(r.get("loc_kind") or "branch", 0) + 1
@@ -358,10 +358,10 @@ class Mailer:
         warn = ""
         if bk.get("quarantine") or bk.get("branch"):
             warn = ("<p style='background:#fef3c7;border:1px solid #fde68a;padding:8px;border-radius:6px;font-size:13px'>"
-                    "⚠️ รายการนี้ไม่ได้อยู่ที่คลังกลางทั้งหมด — "
+                    "⚠️ Not all of these items are in the central warehouse — "
                     + html.escape(kind_line)
-                    + "<br>ของที่ <b>พักรอคืน/ทำลาย</b> และของที่ <b>สาขา</b> ถืออยู่ ไม่ใช่งานจัดซื้อ "
-                      "ถ้าจะส่งหาจัดซื้อ ให้กรอง \"ที่เก็บ = คลังกลาง\" ในแท็บ ⏳ วันหมดอายุ ก่อนส่ง</p>")
+                    + "<br>Items in the <b>return/destroy holding area</b> and items held by <b>branches</b> are not a purchasing task. "
+                      "To send this to purchasing, filter \"Location type = central warehouse\" in the ⏳ Expiry tab first</p>")
 
         # แยกตามหมวด (Prefix รหัส Odoo) เฉพาะแถวที่หมดอายุ/ใกล้หมด + จำนวนแถว Warranty Expire (สินค้า TIP)
         cat_n: dict[str, int] = {}
@@ -369,25 +369,25 @@ class Mailer:
             cat_n[r.get("category") or "OTHER"] = cat_n.get(r.get("category") or "OTHER", 0) + 1
         cat_line = " · ".join(f"{k} {v}" for k, v in sorted(cat_n.items(), key=lambda kv: -kv[1]))
         n_war = sum(1 for r in expired + soon if r.get("warranty"))
-        parts = [f"<p>สรุปสต็อกคงเหลือรายล็อตตามวันหมดอายุ{(' — <b>' + html.escape(scope) + '</b>') if scope else ''}"
-                 f" · ข้อมูล ณ {now:%d/%m/%Y %H:%M} (จาก Odoo Inventory › Stock on hand)<br>"
-                 f"<b style='color:#dc2626'>หมดอายุแล้ว {len(expired)} รายการ ({_uom_brief(expired)})</b> · "
-                 f"<b style='color:#d97706'>ใกล้หมดอายุ (≤{warn_days} วัน) {len(soon)} รายการ ({_uom_brief(soon)})</b> · "
-                 f"เฝ้าระวัง (≤{watch_days} วัน) {n_watch} รายการ" + (f" · ปกติ {n_ok} รายการ" if n_ok else "")
-                 + (f"<br>ที่เก็บ: {html.escape(kind_line)}" if kind_line else "")
-                 + (f"<br>แยกตามหมวด (หมดอายุ + ใกล้หมด): {html.escape(cat_line)}" if cat_line else "")
-                 + (f"<br><span style='color:#7c3aed'>มี {n_war} แถวเป็นสินค้า TIP — วันที่คือ Warranty Expire (วันหมดประกัน) ไม่ใช่วันหมดอายุ</span>" if n_war else "")
+        parts = [f"<p>Stock on hand by lot and expiry date{(' — <b>' + html.escape(scope) + '</b>') if scope else ''}"
+                 f" · data as of {now:%d/%m/%Y %H:%M} (Odoo Inventory › Stock on hand)<br>"
+                 f"<b style='color:#dc2626'>Expired: {len(expired)} items ({_uom_brief(expired)})</b> · "
+                 f"<b style='color:#d97706'>Expiring soon (≤{warn_days} days): {len(soon)} items ({_uom_brief(soon)})</b> · "
+                 f"Watch (≤{watch_days} days): {n_watch} items" + (f" · OK: {n_ok} items" if n_ok else "")
+                 + (f"<br>Location type: {html.escape(kind_line)}" if kind_line else "")
+                 + (f"<br>By category (expired + expiring soon): {html.escape(cat_line)}" if cat_line else "")
+                 + (f"<br><span style='color:#7c3aed'>{n_war} rows are TIP products — their date is the Warranty Expire date, not a product expiry date</span>" if n_war else "")
                  + "</p>", warn]
 
         def _table(title: str, rs: list[dict], color: str, budget: int) -> int:
             if not rs:
-                parts.append(f"<p><b>{title}</b>: ไม่มี 🎉</p>")
+                parts.append(f"<p><b>{title}</b>: none 🎉</p>")
                 return 0
             shown = rs[:budget]
-            parts.append(f"<p><b style='color:{color}'>{title} — {len(rs)} รายการ</b></p>"
+            parts.append(f"<p><b style='color:{color}'>{title} — {len(rs)} items</b></p>"
                          "<table border='1' cellpadding='4' cellspacing='0' style='border-collapse:collapse;font-size:13px'>"
-                         "<tr><th>สินค้า</th><th>รหัส</th><th>หมวด</th><th>Lot</th><th>Location</th><th>บริษัท</th>"
-                         "<th style='text-align:right'>จำนวน</th><th>หน่วย</th><th>วันหมดอายุ</th><th>เหลือ (วัน)</th></tr>")
+                         "<tr><th>Product</th><th>Code</th><th>Category</th><th>Lot</th><th>Location</th><th>Company</th>"
+                         "<th style='text-align:right'>Qty</th><th>UoM</th><th>Expiry date</th><th>Days left</th></tr>")
             for r in shown:
                 d = r.get("days")
                 cell = "" if d is None else (f"<b style='color:#dc2626'>-{-d}</b>" if d < 0 else (f"<b style='color:#d97706'>{d}</b>" if d <= warn_days else str(d)))
@@ -403,13 +403,13 @@ class Mailer:
                              f"<td>{html.escape(r.get('exp') or '-')}</td><td style='text-align:center'>{cell}</td></tr>")
             parts.append("</table>")
             if len(rs) > budget:
-                parts.append(f"<p style='color:#6b7280;font-size:12px'>… แสดง {budget} จาก {len(rs)} รายการ (ที่เหลือดูในไฟล์ Excel จากแท็บ ⏳ วันหมดอายุ)</p>")
+                parts.append(f"<p style='color:#6b7280;font-size:12px'>… showing {budget} of {len(rs)} items (see the rest in the Excel export from the ⏳ Expiry tab)</p>")
             return len(shown)
 
-        shown = _table("หมดอายุแล้ว", expired, "#dc2626", max_rows)
-        shown += _table(f"ใกล้หมดอายุ (≤{warn_days} วัน)", soon, "#d97706", max(0, max_rows - shown))
-        parts.append("<p style='color:#6b7280;font-size:12px'>อีเมลนี้สร้างอัตโนมัติจากระบบ Auto Approve Odoo (อ่านข้อมูลอย่างเดียว) — ตอบกลับได้ที่ผู้ส่ง</p>")
-        subject = (f"[วันหมดอายุ{(' ' + scope) if scope else ''}] หมดอายุแล้ว {len(expired)} · ใกล้หมดอายุ ≤{warn_days} วัน {len(soon)}"
+        shown = _table("Expired", expired, "#dc2626", max_rows)
+        shown += _table(f"Expiring soon (≤{warn_days} days)", soon, "#d97706", max(0, max_rows - shown))
+        parts.append("<p style='color:#6b7280;font-size:12px'>This email was generated automatically by the Auto Approve Odoo system (read-only) — reply to the sender.</p>")
+        subject = (f"[Expiry{(' ' + scope) if scope else ''}] Expired {len(expired)} · Expiring ≤{warn_days} days {len(soon)}"
                    f" — {now:%d/%m/%Y}")
         return {"subject": subject, "html": "".join(parts),
                 "stats": {"rows": len(rows), "expired": len(expired), "soon": len(soon), "watch": n_watch, "ok": n_ok,

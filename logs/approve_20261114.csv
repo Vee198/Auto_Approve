@@ -1,0 +1,5 @@
+﻿ts,user,company,model,id,name,method,state_before,state_after,result,detail,dry_run
+2026-11-14T10:50:47,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13655,PR2611-0107,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-11-14T10:50:48,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13655,PR2611-0107,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-11-14T10:50:50,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13653,PR2611-0058,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-11-14T10:50:50,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13653,PR2611-0058,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False

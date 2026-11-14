@@ -1,5 +1,5 @@
 {
-  "asof": "2026-11-05 17:01",
+  "asof": "2026-11-14 10:52",
   "companies": {
     "SLC": {
       "known_in_advance": [
@@ -35,17 +35,17 @@
         },
         {
           "month": "2026-10",
-          "done_qty": 1327569.1,
+          "done_qty": 1327532.1,
           "created_before_month_qty": 1524,
           "share": 0.001
         }
       ],
       "backlog_now": {
-        "products": 251,
-        "qty": 94260.4
+        "products": 221,
+        "qty": 114864.0
       },
       "so_open": {
-        "products": 67,
+        "products": 71,
         "qty": 0
       }
     },
@@ -89,8 +89,8 @@
         }
       ],
       "backlog_now": {
-        "products": 11,
-        "qty": 4205
+        "products": 12,
+        "qty": 7744
       },
       "so_open": {
         "products": 0,
@@ -179,14 +179,14 @@
         },
         {
           "month": "2026-10",
-          "done_qty": 448679.6,
+          "done_qty": 448681.6,
           "created_before_month_qty": 15861,
           "share": 0.035
         }
       ],
       "backlog_now": {
         "products": 205,
-        "qty": 211149.2
+        "qty": 217986.2
       },
       "so_open": {
         "products": 193,
@@ -233,8 +233,8 @@
         }
       ],
       "backlog_now": {
-        "products": 34,
-        "qty": 11379.3
+        "products": 35,
+        "qty": 11587.0
       },
       "so_open": {
         "products": 3,

@@ -210,7 +210,7 @@ async def main():
     assert daily["stats"] == {"po": 2, "pr": 1, "so": 0, "rejected": 0, "total": 3000.5, "so_total": 0, "failed": 1,
                               "companies": ["Aesthetic Answer Co., Ltd.", "Lumie House Co., Ltd."]}, daily["stats"]
     assert "27/08/2026" in daily["subject"] and "3,000.50" in daily["subject"] and "PO-3 (skipped)" in daily["html"]
-    assert "ยังไม่มีรายการ" in Mailer.build_daily([], "2026-08-27")["html"]
+    assert "No documents approved" in Mailer.build_daily([], "2026-08-27")["html"]
     print("daily OK:", daily["subject"])
     print("mailer OK:", sm["subject"])
     # ---------------- SO (Sale Order) — เพิ่ม 15/09/2026 ----------------
@@ -460,9 +460,9 @@ async def test_po_dates():
     assert summ["stats"]["late_pos"] == 1 and summ["stats"]["late_gt3_pos"] == 1
     assert "EX000000082" not in summ["html"]   # อีเมลสรุปก็ต้องไม่มีรายการค่าใช้จ่าย
     # 4/11/2026: รายละเอียดรายบรรทัดย้ายไปไฟล์แนบ Excel — body มีแต่สรุป + กราฟ
-    assert "PO2609-0003" not in summ["html"] and "สรุปภาพรวม" in summ["html"] and "ไฟล์ Excel ที่แนบ" in summ["html"]
-    assert "เกิน 3 วัน" in summ["subject"] and "ปี 2026" in summ["subject"] and "PO ปี 2026" in summ["html"]
-    assert "PO ทุกปี" in Mailer.build_po_dates_summary(rows)["html"]   # ไม่ระบุปี = ทุกปี
+    assert "PO2609-0003" not in summ["html"] and "Overview" in summ["html"] and "Excel file attached" in summ["html"]
+    assert "over 3 days" in summ["subject"] and "2026" in summ["subject"] and "POs of year 2026" in summ["html"]
+    assert "POs of all years" in Mailer.build_po_dates_summary(rows)["html"]   # ไม่ระบุปี = ทุกปี
     # ขอบเขต: เกินกำหนดแล้วแต่ยังไม่ถึง 3 วัน -> เลขธรรมดา ไม่ตัวหนา/แดง
     boundary_rows = [
         {"po": "PO-B1", "company": "A", "partner": "V", "code": "C1", "product": "P1", "qty": 1, "order_date": "2026-09-01", "eta": "2026-09-01", "days": -2, "late": True},
@@ -471,7 +471,7 @@ async def test_po_dates():
     b = Mailer.build_po_dates_summary(boundary_rows)
     assert {k: b["stats"][k] for k in ("lines", "late", "late_gt3")} == {"lines": 2, "late": 1, "late_gt3": 0}, b["stats"]
     assert b["stats"]["late_pos"] == 1 and b["stats"]["late_gt3_pos"] == 0
-    assert "ไม่มี PO ที่ยังค้างรับตอนนี้" in Mailer.build_po_dates_summary([])["html"]
+    assert "No outstanding POs right now" in Mailer.build_po_dates_summary([])["html"]
     print("po_dates mailer OK:", summ["subject"])
 
 
@@ -766,11 +766,11 @@ async def test_expiry():
     assert summ["stats"] == {"rows": 3, "expired": 1, "soon": 1, "watch": 1, "ok": 0, "shown": 2, "truncated": 0}, summ["stats"]
     assert "<b style='color:#dc2626'>-10</b>" in summ["html"] and "<b style='color:#d97706'>30</b>" in summ["html"]
     assert "L-UT-1" not in summ["html"]   # แถวเฝ้าระวังไม่ลงตาราง (แค่นับ)
-    assert "หมดอายุแล้ว 1" in summ["subject"] and "≤90 วัน 1" in summ["subject"] and "ทดสอบ" in summ["subject"]
+    assert "Expired 1" in summ["subject"] and "≤90 days 1" in summ["subject"] and "ทดสอบ" in summ["subject"]
     trunc = Mailer.build_expiry_summary(filter_rows(only_aa, "soon"), 90, 180, max_rows=1)
-    assert trunc["stats"]["shown"] == 1 and trunc["stats"]["truncated"] == 1 and "แสดง 1 จาก 1" not in trunc["html"] and "1003020894" not in trunc["html"]
+    assert trunc["stats"]["shown"] == 1 and trunc["stats"]["truncated"] == 1 and "showing 1 of 1" not in trunc["html"] and "1003020894" not in trunc["html"]
     none = Mailer.build_expiry_summary([], 90, 180)
-    assert none["stats"]["expired"] == 0 and "ไม่มี 🎉" in none["html"]
+    assert none["stats"]["expired"] == 0 and "none 🎉" in none["html"]
     print("expiry mailer OK:", summ["subject"])
 
     # ---- ส่งขึ้น dp โดยตรง (odoo/dp_sync.py) — จำลอง HTTP ไม่ยิงเน็ตจริง ----

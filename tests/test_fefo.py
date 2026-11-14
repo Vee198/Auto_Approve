@@ -50,12 +50,12 @@ def run():
     assert loc["SKV/Stock"]["picks"] == 4 and loc["SKV/Stock"]["wrong"] == 2 and loc["EKW-CNI"]["rate"] == 100.0 and loc["EKW-CNI"]["kind"] == "warehouse"; ok += 1
     assert f["locs"][0]["location"] == "SKV/Stock"; ok += 1
     h = fefo_html(f)
-    assert "หยิบถูกตาม FEFO 60.0%" in h and "SKV/Stock" in h and "EKW-CNI" not in h; ok += 1
-    assert "อ่านข้อมูลการหยิบจาก Odoo ไม่ได้" in fefo_html({"error": "x", "days": 90}); ok += 1
+    assert "picked correctly per FEFO: 60.0%" in h and "SKV/Stock" in h and "EKW-CNI" not in h; ok += 1
+    assert "Could not read pick data from Odoo" in fefo_html({"error": "x", "days": 90}); ok += 1
     assert analyze([], [], {}, {}, 90)["rate"] is None; ok += 1
     # Virtual Location: ค่าเริ่มต้นไม่นับ · *_all รวม (Dashboard checkbox)
     assert f["n_all"] == 6 and f["wrong_all"] == 3 and f["rate_all"] == 50.0 and loc["SKV/Stock"]["picks_v"] == 1 and loc["SKV/Stock"]["wrong_v"] == 1; ok += 1
-    assert sum(1 for x in f["violations"] if x["virtual"]) == 1 and "ไม่นับการเคลื่อนไหวไป Virtual Location" in h; ok += 1
+    assert sum(1 for x in f["violations"] if x["virtual"]) == 1 and "Moves to Virtual Locations" in h; ok += 1
     if len(sys.argv) > 1:
         import json
         Path(sys.argv[1]).write_text(json.dumps(f, default=str, ensure_ascii=False), encoding="utf-8")

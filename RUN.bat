@@ -1,5 +1,6 @@
 @echo off
 cd /d "%~dp0"
+set "PLAYWRIGHT_NODEJS_PATH=C:\Program Files\nodejs\node.exe"
 title Auto Approve Odoo
 
 if not exist ".venv\Scripts\python.exe" (

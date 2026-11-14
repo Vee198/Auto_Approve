@@ -85,7 +85,7 @@ async def main() -> None:
         part = await rpc.search_read("stock.move.line",
                                      [["product_id", "in", pids], ["state", "=", "done"], ["date", ">=", start], ["id", ">", last]],
                                      ["id", "date", "qty_done", "product_uom_id", "product_id", "company_id",
-                                      "location_id", "location_dest_id", "reference"],
+                                      "location_id", "location_dest_id", "reference", "picking_id", "move_id"],
                                      limit=PAGE, order="id asc")
         lines += part
         if len(part) < PAGE:
@@ -102,6 +102,42 @@ async def main() -> None:
     uom_ids = sorted({_m2o(l["product_uom_id"])[0] for l in lines} | set(puom.values()) - {None})
     uoms = {r["id"]: r for r in await rpc.read("uom.uom", uom_ids, ["name", "factor"])} if uom_ids else {}
 
+    # ---- 3b) ซื้อขายระหว่างกัน (6 พ.ย. 2569): SO แนบ / คู่ค้าในเครือ → บอทไม่นับ (ดู master_sync.usage_exclusion) ----
+    from odoo.master_sync import USAGE_EXCL_CFG
+    pick_ids = sorted({_m2o(l.get("picking_id"))[0] for l in lines} - {None})
+    move_ids = sorted({_m2o(l.get("move_id"))[0] for l in lines} - {None})
+    picks, sale_line = {}, {}
+    for i in range(0, len(pick_ids), 200):
+        try:
+            for r in await rpc.read("stock.picking", pick_ids[i:i + 200], ["partner_id", "origin", "sale_id"]):
+                picks[r["id"]] = r
+        except Exception:  # noqa: BLE001
+            for r in await rpc.read("stock.picking", pick_ids[i:i + 200], ["partner_id", "origin"]):
+                picks[r["id"]] = r
+    for i in range(0, len(move_ids), 200):
+        try:
+            for r in await rpc.read("stock.move", move_ids[i:i + 200], ["sale_line_id"]):
+                sale_line[r["id"]] = r.get("sale_line_id")
+        except Exception:  # noqa: BLE001
+            break
+    ic_ids: set[int] = set()
+    for c in await rpc.search_read("res.company", [], ["partner_id"], limit=100):
+        if _m2o(c.get("partner_id"))[0]:
+            ic_ids.add(_m2o(c["partner_id"])[0])
+    nm = USAGE_EXCL_CFG.get("name") or "lumie"
+    dom = [["id", "child_of", sorted(ic_ids)]] if ic_ids else []
+    dom = (["|"] + dom + [["name", "ilike", nm]]) if dom else [["name", "ilike", nm]]
+    for r in await rpc.search_read("res.partner", dom, ["id"], limit=2000):
+        ic_ids.add(r["id"])
+
+    def excl_reason(l):
+        pk = picks.get(_m2o(l.get("picking_id"))[0]) or {}
+        if sale_line.get(_m2o(l.get("move_id"))[0]) or _m2o(pk.get("sale_id"))[0]:
+            return "SO แนบ"
+        if _m2o(pk.get("partner_id"))[0] in ic_ids:
+            return "คู่ค้าในเครือ"
+        return ""
+
     def to_base(q, line_uom, pid):
         a, b = uoms.get(line_uom), uoms.get(puom.get(pid))
         if not a or not b or not a.get("factor") or not b.get("factor"):
@@ -116,9 +152,10 @@ async def main() -> None:
         sid, did = _m2o(l["location_id"])[0], _m2o(l["location_dest_id"])[0]
         s, t = locs.get(sid, {}), locs.get(did, {})
         uid_, uname = _m2o(l["product_uom_id"])
-        counted = (t.get("usage") == "customer") and (cid in DP_COMPANY)
+        why = excl_reason(l) if t.get("usage") == "customer" else ""
+        counted = (t.get("usage") == "customer") and (cid in DP_COMPANY) and not why
         k = (d.strftime("%Y-%m"), cname, s.get("usage", "?"), s.get("complete_name", "?"),
-             t.get("usage", "?"), t.get("complete_name", "?"), uname, "นับ" if counted else "ไม่นับ")
+             t.get("usage", "?"), t.get("complete_name", "?"), uname, "นับ" if counted else ("ตัด:" + why if why else "ไม่นับ"))
         g = groups.setdefault(k, {"n": 0, "qty": 0.0, "base": 0.0, "ref": l.get("reference") or "", "days": set()})
         g["n"] += 1
         g["qty"] += l.get("qty_done") or 0
@@ -136,21 +173,24 @@ async def main() -> None:
             x["dp_raw"] += g["qty"]
         if du == "customer":
             x["out_cust"] += g["base"]
+            if str(k[7]).startswith("ตัด:"):
+                x["interco"] = x.get("interco", 0.0) + g["base"]
         elif su == "internal" and du not in ("internal", "transit"):
             x["consume"] += g["base"]
         elif su == "internal" and du in ("internal", "transit"):
             x["internal"] += g["base"]
         elif du == "internal":
             x["in"] += g["base"]
-    print(f"  {'เดือน':8s} {'dp นับ(ดิบ)':>12s} {'dp นับ(แปลงหน่วย)':>18s} {'→ลูกค้าทุกบ.':>13s} {'ตัด/ใช้ภายใน':>13s} {'โอนภายใน':>12s} {'รับเข้า':>10s}")
+    print("  (คอลัมน์ 'ตัดซื้อขายกัน' = ออกไปลูกค้าแต่มี SO แนบ / คู่ค้าในเครือ → บอทไม่นับ)")
+    print(f"  {'เดือน':8s} {'dp นับ(ดิบ)':>12s} {'dp นับ(แปลงหน่วย)':>18s} {'→ลูกค้าทุกบ.':>13s} {'ตัด/ใช้ภายใน':>13s} {'โอนภายใน':>12s} {'รับเข้า':>10s} {'ตัดซื้อขายกัน':>14s}")
     for ym in sorted(by_m):
         x = by_m[ym]
-        print(f"  {ym:8s} {x['dp_raw']:>12,.0f} {x['dp']:>18,.0f} {x['out_cust']:>13,.0f} {x['consume']:>13,.0f} {x['internal']:>12,.0f} {x['in']:>10,.0f}")
+        print(f"  {ym:8s} {x['dp_raw']:>12,.0f} {x['dp']:>18,.0f} {x['out_cust']:>13,.0f} {x['consume']:>13,.0f} {x['internal']:>12,.0f} {x['in']:>10,.0f} {x.get('interco', 0):>14,.0f}")
 
     print("\n[diag] รายละเอียด (เรียงตามเดือน แล้วจำนวนมาก→น้อย) — 'ไม่นับ' ที่ตัวเลขใหญ่คือจุดที่ต้องดู")
     rows = sorted(groups.items(), key=lambda kv: (kv[0][0], -kv[1]["base"]))
     for k, g in rows[:80]:
-        print(f"  {k[0]} {k[7]:6s} {k[1][:18]:18s} {k[2]:>9s}:{k[3][:28]:28s} → {k[4]:>9s}:{k[5][:28]:28s} "
+        print(f"  {k[0]} {k[7]:14s} {k[1][:18]:18s} {k[2]:>9s}:{k[3][:28]:28s} → {k[4]:>9s}:{k[5][:28]:28s} "
               f"{k[6]:>8s} {g['qty']:>9,.0f} = {g['base']:>9,.0f} หน่วยหลัก ({g['n']} บรรทัด · เช่น {g['ref']})")
 
     out = ROOT / "exports" / f"diag_usage_{code}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"

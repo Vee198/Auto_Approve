@@ -24,13 +24,27 @@ CAT_COLORS = {"CSA": "#0ea5e9", "FGC": "#ec4899", "FGP": "#8b5cf6", "FGS": "#22c
 CAT_ORDER = list(CATEGORIES) + [OTHER]
 # ช่วงอายุ = หมดอายุมาแล้วกี่วัน (days ติดลบ → -days)
 EXP_BUCKETS = [("หมดมา 0–30 วัน", 0, 30), ("หมดมา 31–60 วัน", 31, 60), ("หมดมา 61 วันขึ้นไป", 61, None)]
-KIND_LABEL = {"warehouse": "คลังกลาง", "branch": "สาขา/ห้องทรีตเมนต์", "quarantine": "พักรอคืน/ทำลาย"}
+KIND_LABEL = {"warehouse": "คลังกลาง", "branch": "สาขา/ห้องทรีตเมนต์", "quarantine": "Return / destroy holding"}
 KIND_ACTION = {
     "branch": "ส่งคืนคลังกลาง เพื่อรวบรวมทำลาย/เคลม (สาขาไม่ควรเก็บของหมดอายุไว้)",
     "warehouse": "ย้ายเข้าที่พักรอทำลาย แล้วบดทำลาย หรือเคลม/คืน vendor",
     "quarantine": "อยู่ที่พักรอคืน/ทำลายแล้ว — เร่งปิดงานทำลาย/คืน vendor และตัดสต็อกใน Odoo",
 }
 KIND_ORDER = ["branch", "warehouse", "quarantine"]
+
+# ข้อความภาษาอังกฤษสำหรับ "เนื้ออีเมล" เท่านั้น (14/11/2026 — Excel/Dashboard ยังเป็นไทย ใช้ค่าไทยข้างบน)
+EXP_LABELS_EN = ["Expired 0–30 days ago", "Expired 31–60 days ago", "Expired 61+ days ago"]
+KIND_LABEL_EN = {"warehouse": "Central warehouse", "branch": "Branches / treatment rooms", "quarantine": "Return / destroy holding area"}
+KIND_ACTION_EN = {
+    "branch": "Return to the central warehouse to be collected for destruction / claim (branches should not keep expired stock)",
+    "warehouse": "Move to the destroy-holding area, then destroy, or claim / return to the vendor",
+    "quarantine": "Already in the return/destroy holding area — close out the destruction / vendor return and write off the stock in Odoo",
+}
+
+
+def category_label_en(c: str) -> str:
+    """ป้ายหมวดสำหรับอีเมล — OTHER ใช้อังกฤษ ที่เหลือใช้ป้ายเดิม (ชื่ออังกฤษอยู่แล้ว เช่น "FGP · FG – Pharmaceutical")"""
+    return "Other / no category code" if c == OTHER else category_label(c)
 
 
 def bucket_of(days) -> int | None:
@@ -99,7 +113,7 @@ def _stacked(title: str, cats: list[str], series: dict, fmt, height: int = 150) 
         bar = f"<table align='center' cellpadding='0' cellspacing='0'>{''.join(segs)}</table>" if segs else ""
         cols.append(f"<td width='120' align='center' valign='bottom' height='{height + 22}' style='padding:0 8px'>"
                     f"<div style='font-size:12px;font-weight:700;color:#111827;padding-bottom:3px'>{fmt(tot[i])}</div>{bar}</td>")
-        labs.append(f"<td width='120' align='center' style='padding:5px 4px;font-size:11px;color:#374151'>{label}</td>")
+        labs.append(f"<td width='120' align='center' style='padding:5px 4px;font-size:11px;color:#374151'>{EXP_LABELS_EN[i]}</td>")
     legend = " ".join(f"<span style='white-space:nowrap;margin-right:10px'><span style='display:inline-block;width:10px;height:10px;"
                       f"background:{CAT_COLORS[c]}'>&nbsp;</span> {c}</span>" for c in cats)
     return (f"<p style='margin:14px 0 4px'><b>{title}</b></p>"
@@ -119,57 +133,57 @@ def build_mail(rows: list[dict], warn_days: int = 90, watch_days: int = 180, sco
     th = "style='padding:5px 8px;border:1px solid #e5e7eb;background:#f3f4f6;text-align:left'"
     td = "style='padding:5px 8px;border:1px solid #e5e7eb'"
     tdn = "style='padding:5px 8px;border:1px solid #e5e7eb;text-align:right;white-space:nowrap'"
-    parts = [f"<p>สรุปของหมดอายุในสต็อก{(' — <b>' + html.escape(scope) + '</b>') if scope else ''} · ข้อมูล ณ {now:%d/%m/%Y %H:%M} (Odoo Stock on hand)"
-             "<br><span style='color:#6b7280'>รายการเต็มรายล็อตอยู่ในไฟล์ Excel และ Dashboard (.html) ที่แนบมา</span></p>"]
+    parts = [f"<p>Summary of expired stock{(' — <b>' + html.escape(scope) + '</b>') if scope else ''} · data as of {now:%d/%m/%Y %H:%M} (Odoo Stock on hand)"
+             "<br><span style='color:#6b7280'>Full lot-level details are in the attached Excel file and Dashboard (.html)</span></p>"]
     if not a["n"]:
-        parts.append("<p>— ไม่มีของหมดอายุในช่วงที่เลือก —</p>")
+        parts.append("<p>— No expired stock in the selected range —</p>")
     else:
-        cards = [("ของหมดอายุ (ไม่รวมสินค้า TIP)", "#dc2626", f"{a['n']:,} lot", (money(a["v"]) + " ฿") if a["has_cost"] else "ไม่มีข้อมูลต้นทุน"),
-                 ("อยู่สาขา/ห้องทรีตเมนต์", "#ea580c", f"{a['kinds']['branch']['n']:,} lot", money(a["kinds"]["branch"]["v"]) + " ฿"),
-                 ("อยู่คลังกลาง", "#1d4ed8", f"{a['kinds']['warehouse']['n']:,} lot", money(a["kinds"]["warehouse"]["v"]) + " ฿"),
-                 ("พักรอคืน/ทำลาย", "#6b7280", f"{a['kinds']['quarantine']['n']:,} lot", money(a["kinds"]["quarantine"]["v"]) + " ฿")]
+        cards = [("Expired stock (excl. TIP products)", "#dc2626", f"{a['n']:,} lot", (money(a["v"]) + " ฿") if a["has_cost"] else "No cost data"),
+                 ("At branches / treatment rooms", "#ea580c", f"{a['kinds']['branch']['n']:,} lot", money(a["kinds"]["branch"]["v"]) + " ฿"),
+                 ("In central warehouse", "#1d4ed8", f"{a['kinds']['warehouse']['n']:,} lot", money(a["kinds"]["warehouse"]["v"]) + " ฿"),
+                 ("Return / destroy holding", "#6b7280", f"{a['kinds']['quarantine']['n']:,} lot", money(a["kinds"]["quarantine"]["v"]) + " ฿")]
         parts.append("<table cellpadding='0' cellspacing='0' style='margin:8px 0 4px'><tr>" + "".join(
             f"<td style='padding:10px 14px;border:1px solid #e5e7eb;background:#f9fafb'><div style='font-size:12px;color:#6b7280'>{t}</div>"
             f"<div style='font-size:20px;font-weight:700;color:{c}'>{n}</div><div style='font-size:12px;color:#6b7280'>{v}</div></td><td width='8'></td>"
             for t, c, n, v in cards) + "</tr></table>")
         cats = a["cats"]
-        parts.append(_stacked("จำนวน lot ที่หมดอายุ แยกตามหมวด × ช่วงที่หมดมาแล้ว", cats, {c: a["mat"][c]["n"] for c in cats}, cnt))
-        parts.append(_stacked("มูลค่าของหมดอายุ (฿) แยกตามหมวด × ช่วงที่หมดมาแล้ว", cats, {c: a["mat"][c]["v"] for c in cats}, money))
+        parts.append(_stacked("Expired lots by category × time since expiry", cats, {c: a["mat"][c]["n"] for c in cats}, cnt))
+        parts.append(_stacked("Expired stock value (฿) by category × time since expiry", cats, {c: a["mat"][c]["v"] for c in cats}, money))
         # ตารางตัวเลข
-        hdr = "".join(f"<th {th}>{html.escape(l)}</th>" for l, _x, _y in EXP_BUCKETS)
+        hdr = "".join(f"<th {th}>{html.escape(l)}</th>" for l in EXP_LABELS_EN)
         trs = []
         for c in cats:
             m = a["mat"][c]
             cells = "".join(f"<td {tdn}>{m['n'][i]:,} lot<br><span style='color:#6b7280'>{money(m['v'][i])} ฿</span></td>" for i in range(len(EXP_BUCKETS)))
-            trs.append(f"<tr><td {td}><span style='color:{CAT_COLORS[c]}'>■</span> {html.escape(category_label(c))}</td>{cells}"
+            trs.append(f"<tr><td {td}><span style='color:{CAT_COLORS[c]}'>■</span> {html.escape(category_label_en(c))}</td>{cells}"
                        f"<td {tdn}><b>{sum(m['n']):,} lot</b><br><b>{money(sum(m['v']))} ฿</b></td></tr>")
         parts.append("<table cellpadding='0' cellspacing='0' style='border-collapse:collapse;font-size:12px;margin-top:8px'>"
-                     f"<tr><th {th}>หมวด</th>{hdr}<th {th}>รวม</th></tr>{''.join(trs)}</table>")
+                     f"<tr><th {th}>Category</th>{hdr}<th {th}>Total</th></tr>{''.join(trs)}</table>")
         # อยู่ที่ไหน → ทำอะไร
-        parts.append("<p style='margin:16px 0 4px'><b>ของหมดอายุอยู่ที่ไหน → ควรทำอะไร</b></p>")
-        krows = "".join(f"<tr><td {td}><b>{KIND_LABEL[k]}</b></td><td {tdn}>{a['kinds'][k]['n']:,}</td><td {tdn}>{money(a['kinds'][k]['v'])}</td>"
-                        f"<td {td}>{KIND_ACTION[k]}</td></tr>" for k in KIND_ORDER if a["kinds"][k]["n"])
+        parts.append("<p style='margin:16px 0 4px'><b>Where the expired stock is → what to do</b></p>")
+        krows = "".join(f"<tr><td {td}><b>{KIND_LABEL_EN[k]}</b></td><td {tdn}>{a['kinds'][k]['n']:,}</td><td {tdn}>{money(a['kinds'][k]['v'])}</td>"
+                        f"<td {td}>{KIND_ACTION_EN[k]}</td></tr>" for k in KIND_ORDER if a["kinds"][k]["n"])
         parts.append("<table cellpadding='0' cellspacing='0' style='border-collapse:collapse;font-size:12px'>"
-                     f"<tr><th {th}>ที่เก็บ</th><th {th}>lot</th><th {th}>มูลค่า (฿)</th><th {th}>Action ที่แนะนำ</th></tr>{krows}</table>")
+                     f"<tr><th {th}>Location type</th><th {th}>Lots</th><th {th}>Value (฿)</th><th {th}>Recommended action</th></tr>{krows}</table>")
         top = a["locs"][:15]
-        lrows = "".join(f"<tr><td {td}>{html.escape(d['location'])}</td><td {td}>{KIND_LABEL.get(d['kind'], d['kind'])}</td>"
+        lrows = "".join(f"<tr><td {td}>{html.escape(d['location'])}</td><td {td}>{KIND_LABEL_EN.get(d['kind'], d['kind'])}</td>"
                         f"<td {tdn}>{d['n']:,}</td><td {tdn}>{money(d['v'])}</td></tr>" for d in top)
-        parts.append(f"<p style='margin:12px 0 4px;font-size:12px'><b>Location ที่มีของหมดอายุมากสุด</b> (เรียงตามมูลค่า · {len(top)} จาก {len(a['locs'])} ที่)</p>"
+        parts.append(f"<p style='margin:12px 0 4px;font-size:12px'><b>Locations with the most expired stock</b> (sorted by value · {len(top)} of {len(a['locs'])})</p>"
                      "<table cellpadding='0' cellspacing='0' style='border-collapse:collapse;font-size:12px'>"
-                     f"<tr><th {th}>Location</th><th {th}>ประเภท</th><th {th}>lot</th><th {th}>มูลค่า (฿)</th></tr>{lrows}</table>")
-    notes = ["นับ 1 lot = สินค้า × lot × ที่เก็บ (หน่วยนับปนกัน Shot/Unit/ml/Pack จึงไม่บวกจำนวนชิ้น)",
-             "มูลค่า = จำนวนคงเหลือ × ต้นทุน/หน่วย (Cost ในสินค้า → ต้นทุนเฉลี่ย → PO ล่าสุด)"]
+                     f"<tr><th {th}>Location</th><th {th}>Type</th><th {th}>Lots</th><th {th}>Value (฿)</th></tr>{lrows}</table>")
+    notes = ["1 lot = product × lot × location (units of measure differ — Shot/Unit/ml/Pack — so piece counts are not summed)",
+             "Value = quantity on hand × unit cost (product Cost → average cost → latest PO)"]
     if a["no_cost"]:
-        notes.append(f"{a['no_cost']:,} lot ไม่มีต้นทุนในระบบ (นับ lot แต่ไม่นับมูลค่า)")
+        notes.append(f"{a['no_cost']:,} lots have no cost in the system (counted as lots but not in value)")
     if a["warranty"]:
-        notes.append(f"สินค้า TIP ที่หมดประกัน (Warranty Expire) {len(a['warranty']):,} lot แยกไว้ ไม่นับเป็นของหมดอายุ")
+        notes.append(f"{len(a['warranty']):,} TIP-product lots past Warranty Expire are listed separately and not counted as expired stock")
     if a["soon"]:
-        notes.append(f"ใกล้หมดอายุ (≤{warn_days} วัน) อีก {len(a['soon']):,} lot — ดูในไฟล์แนบ")
+        notes.append(f"A further {len(a['soon']):,} lots expire soon (≤{warn_days} days) — see the attachments")
     parts.append("<p style='color:#6b7280;font-size:12px;margin-top:10px'>" + " · ".join(html.escape(n) for n in notes) + "</p>")
-    parts.append("<p style='color:#6b7280;font-size:12px'>อีเมลนี้สร้างอัตโนมัติจากระบบ Auto Approve Odoo (อ่านข้อมูลอย่างเดียว) — ตอบกลับได้ที่ผู้ส่ง</p>")
-    subject = (f"[วันหมดอายุ{(' ' + scope) if scope else ''}] หมดอายุ {a['n']:,} lot"
+    parts.append("<p style='color:#6b7280;font-size:12px'>This email was generated automatically by the Auto Approve Odoo system (read-only) — reply to the sender.</p>")
+    subject = (f"[Expiry{(' ' + scope) if scope else ''}] {a['n']:,} lots expired"
                + (f" · {a['v']:,.0f} ฿" if a["has_cost"] and a["n"] else "")
-               + f" (สาขา {a['kinds']['branch']['n']:,} · คลัง {a['kinds']['warehouse']['n']:,} · รอทำลาย {a['kinds']['quarantine']['n']:,})"
+               + f" (branches {a['kinds']['branch']['n']:,} · warehouse {a['kinds']['warehouse']['n']:,} · awaiting destruction {a['kinds']['quarantine']['n']:,})"
                + f" — {now:%d/%m/%Y}")
     return {"subject": subject, "html": "".join(parts),
             "stats": {"expired": a["n"], "value": a["v"], "warranty": len(a["warranty"]), "soon": len(a["soon"]),

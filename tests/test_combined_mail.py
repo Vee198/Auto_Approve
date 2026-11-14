@@ -32,16 +32,16 @@ def run():
     ok = 0
     s = build(Mailer.build_po_dates_summary(PO, 2026), build_mail(EX, 90, 180, "ทดสอบ"), 2026)
     h = s["html"]
-    assert "ส่วนที่ 1 — PO ค้างรับ" in h and "ส่วนที่ 2 — วันหมดอายุ" in h; ok += 1
-    assert h.count("อีเมลนี้สร้างอัตโนมัติ") == 1, "footer ต้องเหลืออันเดียว"; ok += 1
-    assert "PO ค้าง 2 PO · 125,000 ฿ (เกินกำหนด 1 PO)" in s["subject"] and "หมดอายุ 2 lot · 37,000 ฿" in s["subject"], s["subject"]; ok += 1
+    assert "Part 1 — Outstanding POs" in h and "Part 2 — Stock expiry" in h; ok += 1
+    assert h.count("generated automatically") == 1, "footer ต้องเหลืออันเดียว"; ok += 1
+    assert "Outstanding 2 POs · 125,000 ฿ (1 overdue)" in s["subject"] and "Expired 2 lots · 37,000 ฿" in s["subject"], s["subject"]; ok += 1
     assert s["stats"]["po"]["pos"] == 2 and s["stats"]["ex"]["expired"] == 2; ok += 1
     assert "<script" not in h and "<svg" not in h; ok += 1
     assert pd.build_combined_dashboard([], [], "a", "b")[0] is None; ok += 1
     s3 = build(Mailer.build_po_dates_summary(PO, 2026), build_mail(EX, 90, 180), 2026,
                {"days": 90, "n": 10, "wrong": 1, "rate": 90.0, "expired_due": 0,
                 "locs": [{"location": "SKV/Stock", "kind": "branch", "picks": 10, "wrong": 1, "rate": 90.0}], "violations": []})
-    assert "ส่วนที่ 3 — FIFO Analysis" in s3["html"] and "หยิบถูกตาม FEFO 90.0%" in s3["html"] and s3["stats"]["ff"]["rate"] == 90.0; ok += 1
+    assert "Part 3 — FIFO Analysis" in s3["html"] and "picked correctly per FEFO: 90.0%" in s3["html"] and s3["stats"]["ff"]["rate"] == 90.0; ok += 1
     assert pd.fefo_payload({"error": "x"}) == {"error": "x"} and pd.fefo_payload(None) is None; ok += 1
     if pd.find_node():
         out, why = pd.build_combined_dashboard(PO, EX, "PO ปี 2026", "ทดสอบ", 90)

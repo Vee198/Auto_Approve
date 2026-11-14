@@ -94,6 +94,81 @@ def closed_months(n: int = DEFAULT_MONTHS) -> list[str]:
     return list(reversed(out))
 
 
+# ---------------------------------------------------------------------------------------------
+#  ตัดการซื้อขายระหว่างกัน (6 พ.ย. 2569) — เจ้าของ: "ใน Product Move ไม่นับรายการที่ซื้อขายระหว่างกัน ดูว่ามี SO แนบไหม
+#  หรือซื้อจาก Lumie ไหม ถ้าใช่ไม่ต้องนับ เพราะซื้อระหว่างกันเป็นหมื่น ทำให้ตัดสินใจผิดพลาด"
+#  (ภาพ: DLO/EKW-CNI → Partners/Customers 11,000 หน่วย มี SO11953 แนบ · เทียบกับ WID/… ที่สาขาเบิกใช้จริง 50–100)
+#  ใช้กับ "ยอดใช้" ทุกที่ที่ query stock.move.line ไปลูกค้า: รายเดือน (fetch_master) · MTD (fetch_mtd) · รายวัน (fetch_daily) → ต้องใช้ชุดเดียวกันเสมอ
+#  ไม่งั้น Σ รายวัน ≠ รายเดือน
+#    ข้อ 1 SO แนบ  : move.sale_line_id ว่าง และ picking.sale_id ว่าง (บรรทัดที่มาจากใบสั่งขาย = ขายให้ใคร ไม่ใช่การใช้ของคลินิก)
+#    ข้อ 2 คู่ค้าในเครือ: partner ของใบ picking ไม่ใช่บริษัทในเครือ (res.company.partner_id ทุกบริษัท + ผู้ติดต่อลูก + ชื่อมี "Lumie")
+#  ใช้ไม่ได้ (ฟิลด์ไม่มี/สิทธิ์) → ข้ามข้อนั้นพร้อม log ดัง ๆ ไม่ให้ทั้งรอบล้ม · ปิดได้ที่ config.yaml → master_sync.exclude_so / exclude_intercompany
+USAGE_EXCL_CFG = {"so": True, "interco": True, "name": "lumie"}
+_EXCL_CACHE: dict = {"t": 0.0, "key": None, "terms": []}
+
+
+def configure_usage_exclusion(master_cfg: dict | None) -> None:
+    c = master_cfg or {}
+    USAGE_EXCL_CFG["so"] = c.get("exclude_so", True) is not False
+    USAGE_EXCL_CFG["interco"] = c.get("exclude_intercompany", True) is not False
+    USAGE_EXCL_CFG["name"] = str(c.get("intercompany_name", "lumie") or "").strip().lower()
+    _EXCL_CACHE["key"] = None
+
+
+def usage_rule_sig() -> str:
+    return f"v1|so={int(USAGE_EXCL_CFG['so'])}|ic={int(USAGE_EXCL_CFG['interco'])}|nm={USAGE_EXCL_CFG['name']}"
+
+
+async def usage_exclusion(rpc, say: Callable[[str], None] | None = None) -> list:
+    """เงื่อนไขเพิ่ม (AND) ให้ query ยอดใช้ → ตัดบรรทัดที่เป็นซื้อขายระหว่างกัน · cache 10 นาที"""
+    import time
+    say = say or (lambda _m: None)
+    key = (USAGE_EXCL_CFG["so"], USAGE_EXCL_CFG["interco"], USAGE_EXCL_CFG["name"])
+    if _EXCL_CACHE["key"] == key and time.time() - _EXCL_CACHE["t"] < 600:
+        return list(_EXCL_CACHE["terms"])
+    base = [["state", "=", "done"], ["location_dest_id.usage", "=", "customer"]]
+    terms: list = []
+
+    async def _ok(extra: list) -> bool:
+        try:
+            await rpc.search_read("stock.move.line", base + extra, ["id"], limit=1)
+            return True
+        except Exception as e:  # noqa: BLE001
+            say(f"[ตัดซื้อขายระหว่างกัน] ใช้เงื่อนไขนี้ไม่ได้ ({(str(e).splitlines() or [repr(e)])[0][:100]}) — ข้ามข้อนี้")
+            return False
+
+    if USAGE_EXCL_CFG["so"]:
+        so = [["move_id.sale_line_id", "=", False], ["picking_id.sale_id", "=", False]]
+        if await _ok(so):
+            terms += so
+        elif await _ok([["move_id.sale_line_id", "=", False]]):
+            terms += [["move_id.sale_line_id", "=", False]]
+    if USAGE_EXCL_CFG["interco"]:
+        try:
+            ids: set[int] = set()
+            for c in await rpc.search_read("res.company", [], ["partner_id"], limit=100):
+                p = c.get("partner_id")
+                if isinstance(p, (list, tuple)) and p:
+                    ids.add(int(p[0]))
+            nm = USAGE_EXCL_CFG["name"]
+            dom: list = [["id", "child_of", sorted(ids)]] if ids else []
+            if nm:
+                dom = (["|"] + dom + [["name", "ilike", nm]]) if dom else [["name", "ilike", nm]]
+            if dom:
+                for r in await rpc.search_read("res.partner", dom, ["id"], limit=2000):
+                    ids.add(int(r["id"]))
+            if ids:
+                ic = [["picking_id.partner_id", "not in", sorted(ids)]]
+                if await _ok(ic):
+                    terms += ic
+                    say(f"[ตัดซื้อขายระหว่างกัน] คู่ค้าในเครือ {len(ids):,} ราย")
+        except Exception as e:  # noqa: BLE001
+            say(f"[ตัดซื้อขายระหว่างกัน] หาคู่ค้าในเครือไม่ได้ ({(str(e).splitlines() or [repr(e)])[0][:100]}) — ข้ามข้อนี้")
+    say("[ตัดซื้อขายระหว่างกัน] ใช้เงื่อนไข: " + (("ไม่มี SO แนบ" if any("sale" in t[0] for t in terms) else "") + (" + " if any("sale" in t[0] for t in terms) and any("partner" in t[0] for t in terms) else "") + ("ไม่ใช่คู่ค้าในเครือ" if any("partner" in t[0] for t in terms) else "") or "— (ไม่ตัดอะไร)"))
+    _EXCL_CACHE.update(t=time.time(), key=key, terms=list(terms))
+    return list(terms)
+
+
 def _utc_range(ym: str) -> tuple[str, str]:
     """'2026-01' → ช่วง UTC ที่ตรงกับเดือนนั้นตามเวลาไทย (Odoo เก็บ datetime เป็น UTC)"""
     y, m = int(ym[:4]), int(ym[5:7])
@@ -300,11 +375,12 @@ async def _fetch_company_master(rpc, company_id: int, months: list[str],
     loc_name = {l["id"]: (l.get("complete_name") or f"LOC-{l['id']}") for l in locs}
     usage: dict[int, dict[str, float]] = {}
     by_loc: dict[int, dict[str, dict[str, float]]] = {}     # pid → loc_name → {ym: qty}
+    excl = await usage_exclusion(rpc, say)                  # 6/11/2026: ตัดซื้อขายระหว่างกัน (SO แนบ / คู่ค้าในเครือ)
     for ym in months:
         a, b = _utc_range(ym)
         g = await rpc.read_group("stock.move.line",
                                  [["state", "=", "done"], ["location_dest_id.usage", "=", "customer"],
-                                  ["date", ">=", a], ["date", "<", b], ["company_id", "=", company_id]],
+                                  ["date", ">=", a], ["date", "<", b], ["company_id", "=", company_id]] + excl,
                                  ["qty_done"], ["product_id", "location_id"])
         n_pid = set()
         for row in g:
@@ -679,6 +755,7 @@ async def fetch_mtd(rpc, company_ids: list[int] | None = None,
     if allowed:
         comps = [c for c in comps if c["id"] in allowed]
     out: dict = {"month": ym, "asof": now.strftime("%Y-%m-%d"), "companies": {}}
+    excl = await usage_exclusion(rpc, say)                  # 6/11/2026: ตัดซื้อขายระหว่างกัน — ชุดเดียวกับรายเดือน/รายวัน
     for c in comps:
         name = dp_company_name(c["id"], c.get("name"))
         prev = list(getattr(rpc, "company_ids", None) or [])
@@ -686,7 +763,7 @@ async def fetch_mtd(rpc, company_ids: list[int] | None = None,
         try:
             g = await rpc.read_group("stock.move.line",
                                      [["state", "=", "done"], ["location_dest_id.usage", "=", "customer"],
-                                      ["date", ">=", a], ["date", "<", b], ["company_id", "=", c["id"]]],
+                                      ["date", ">=", a], ["date", "<", b], ["company_id", "=", c["id"]]] + excl,
                                      ["qty_done"], ["product_id"])
             qty: dict[int, float] = {}
             for row in g:
@@ -771,11 +848,14 @@ def daily_plan(state_file, months: int = DAILY_MONTHS, recent_days: int = DAILY_
     import json
     now = datetime.now(TH)
     last = None
+    rule_ok = False
     try:
-        last = datetime.strptime(json.loads(state_file.read_text(encoding="utf-8")).get("last_full", ""), "%Y-%m-%d").replace(tzinfo=TH)
+        _st = json.loads(state_file.read_text(encoding="utf-8"))
+        last = datetime.strptime(_st.get("last_full", ""), "%Y-%m-%d").replace(tzinfo=TH)
+        rule_ok = _st.get("rule") == usage_rule_sig()      # กติกาตัดซื้อขายระหว่างกันเปลี่ยน → ยอดย้อนหลังใน dp ต้องดึงใหม่ทั้งหมด
     except Exception:  # noqa: BLE001 — ไม่มีไฟล์/อ่านไม่ออก = ยังไม่เคยดึงเต็ม
         last = None
-    full = force_full or last is None or (now - last).days >= full_every
+    full = force_full or last is None or not rule_ok or (now - last).days >= full_every
     return {"full": full, "months": months,
             "since": None if full else (now - timedelta(days=recent_days)).strftime("%Y-%m-%d")}
 
@@ -783,7 +863,7 @@ def daily_plan(state_file, months: int = DAILY_MONTHS, recent_days: int = DAILY_
 def daily_mark_full(state_file) -> None:
     import json
     state_file.parent.mkdir(parents=True, exist_ok=True)
-    state_file.write_text(json.dumps({"last_full": datetime.now(TH).strftime("%Y-%m-%d")}), encoding="utf-8")
+    state_file.write_text(json.dumps({"last_full": datetime.now(TH).strftime("%Y-%m-%d"), "rule": usage_rule_sig()}), encoding="utf-8")
 
 
 async def fetch_daily(rpc, company_ids: list[int] | None = None, months: int = DAILY_MONTHS, since: str | None = None,
@@ -807,6 +887,7 @@ async def fetch_daily(rpc, company_ids: list[int] | None = None, months: int = D
     if allowed:
         comps = [c for c in comps if c["id"] in allowed]
     out: dict = {"from": start.strftime("%Y-%m-%d"), "asof": now.strftime("%Y-%m-%d"), "full": since is None, "companies": {}}
+    excl = await usage_exclusion(rpc, say)                  # 6/11/2026: ตัดซื้อขายระหว่างกัน — ชุดเดียวกับรายเดือน/MTD
     for c in comps:
         name = dp_company_name(c["id"], c.get("name"))
         prev = list(getattr(rpc, "company_ids", None) or [])
@@ -820,7 +901,7 @@ async def fetch_daily(rpc, company_ids: list[int] | None = None, months: int = D
                         "stock.move.line",
                         [["state", "=", "done"], ["location_dest_id.usage", "=", "customer"],
                          ["date", ">=", _utc_str(wa)], ["date", "<", _utc_str(wb)],
-                         ["company_id", "=", c["id"]], ["id", ">", last_id]],
+                         ["company_id", "=", c["id"]], ["id", ">", last_id]] + excl,
                         ["product_id", "date", "qty_done"], limit=DAILY_PAGE, order="id asc")
                     if not rows:
                         break

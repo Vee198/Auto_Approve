@@ -49,7 +49,7 @@ def run():
         assert by["Botox"][heads.index("ชนิดวันที่")] == "Expiry" and by["Botox"][heads.index("หมวด (Category)")] == "FGP · FG – Pharmaceutical"; ok += 1
         assert all("status_text" not in r for r in rows); ok += 1           # คีย์ชั่วคราวไม่หลุดไปกับแถว
     s = Mailer.build_expiry_summary(rows)
-    assert "[Warranty Expire]" in s["html"] and "แยกตามหมวด" in s["html"] and "FGP 1" in s["html"] and "สินค้า TIP" in s["html"]; ok += 1
+    assert "[Warranty Expire]" in s["html"] and "By category" in s["html"] and "FGP 1" in s["html"] and "TIP products" in s["html"]; ok += 1
     print(f"test_category: ผ่าน {ok}")
 
 

@@ -1143,3 +1143,63 @@ move จะค้างเป็น assigned ตลอดไป → ถูกน
 - จุดที่น่าจะทำให้ต่ำ (ยังไม่ยืนยัน): (1) คลินิก Lumie ตัดของใช้ไปที่ location ที่ไม่ใช่ customer (Consumption / Production / Inventory adjustment) · (2) บางบรรทัดใช้หน่วย "ขวด" แต่บอทรวมเป็น Unit โดยไม่แปลง · (3) ยอดอยู่ในบริษัทอื่น (Lumie Lab id 15) · (4) Product Moves ที่เจ้าของดูรวมการโอนภายใน (คลัง→สาขา) ด้วย
 - **เครื่องมือ:** `diag_usage.py [รหัส] [เดือน]` (read-only) → ตารางต่อเดือน: dp นับ (ดิบ/แปลงหน่วย) · ออกไปลูกค้าทุกบริษัท · ตัด/ใช้ภายใน · โอนภายใน · รับเข้า + รายละเอียด ต้นทาง→ปลายทาง×หน่วย · CSV ที่ exports\diag_usage_*.csv
 - **ห้ามเปลี่ยนนิยามยอดใช้ทั้งระบบจนกว่าจะเห็นผล diag** — นิยามเดิมพิสูจน์ไว้กับ Master SLC 92.6% แต่ยังไม่เคยพิสูจน์กับ Lumie
+
+
+### 6 พ.ย. 2569 — ผล diag_usage.py: บอทนับยอดใช้ถูกต้อง (ปัญหาอยู่ที่ calc.js ของ dp)
+FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกับที่ dp นับ · ไม่มีตัดใช้ภายใน/ปรับสต็อก · หน่วยเดียวกัน · การโอนภายใน (EKW→สาขา) 148,000 ไม่ใช่การใช้ จึงถูกที่ไม่นับ → **ห้ามแก้นิยามยอดใช้ใน master_sync/fetch_daily** · ต้นเหตุ AVG ต่ำ = dp หารเดือนว่างก่อนเริ่มขาย (แก้ใน dp calc.js แล้ว) · `diag_usage.py` เก็บไว้ใช้ตรวจ SKU อื่นได้
+
+
+## 6 พ.ย. 2569 (รอบ 13) — ตัด PO ค้างเก่า (>3 เดือน + ใบรับ "/" + ไม่ Done) ออกจากข้อมูลที่ส่ง dp
+เจ้าของ (การ์ด "PO ค้าง" ใน drawer dp ยังโชว์ PO2607-0052 / PO2608-0030 / PO2608-0029 ที่ "รับของแล้ว (ยังไม่กดใน Odoo)"): *"PO ที่ค้างนานเกิน 3 เดือน, Reference = "/", Status ไม่ใช่ Done เอาออกให้หมด"*
+- **ใหม่ `po_dates.drop_stale_slash(rows, months=3)`** — ตัดบรรทัดที่ครบทั้ง 3 ข้อ: (1) สั่งเกิน N เดือน (1 เดือน = 30 วัน → 3 เดือน = 90 วัน นับจาก `order_date`) (2) มีใบรับค้าง (`open_picks`) และ **ทุกใบ = "/"** (3) ใบเหล่านั้นไม่ Done (ใบที่ค้างอยู่ไม่ Done โดยนิยามอยู่แล้ว) · ถ้ามีใบเลขจริง (REC/…) ค้างสักใบ = ไม่ตัด · ไม่มี order_date / ไม่มี open_picks = ไม่ตัด
+- **ต่างจาก ghost เดิม (รอบ 11)**: ghost ต้อง Done+Bill ครบ และตัดเฉพาะหน้าจอบอท · ข้อนี้ **ไม่ดู Bill** และตัดจาก **ข้อมูลที่ส่ง dp** (วันที่ PO + PO ค้างรายบรรทัด → ตัวเลข "PO ค้าง" / แผนซื้อ / การ์ด PO / แท็บตาม PO ของ dp) · แท็บ PO ค้างรับของบอทยังมี checkbox ghost เหมือนเดิม
+- ใช้ใน `ui/server.py`: `_drop_stale()` ครอบ 3 จุด — `/api/dp/push_po_dates`, `_dp_run_all` ตอนส่ง `po_rows` และ `_open_rows` · log `[dp] ตัด PO ค้างเก่า … ออก N บรรทัด` ทุกรอบ (ถ้าเลขโตเรื่อย ๆ = คลังไม่ Validate/Cancel ใบรับ → คุยกับคลัง ไม่ใช่แก้โค้ด)
+- ตั้งค่า: `config.yaml → dp.open_po_drop_slash_months` (ไม่ใส่ = 3 · 0 = ปิด)
+- ทดสอบ: สั่ง 14/7, 6/8, 5/8 + ใบ "/" → ตัด · สั่ง 21/10 → อยู่ · ใบ "/"+REC/ → อยู่ · ใบ REC/ ล้วน → อยู่ · ไม่มีวันสั่ง/ไม่มีใบ → อยู่ · months=0 → ไม่ตัด
+- **วิธีให้ dp เห็นผล:** เปิด RUN.bat ใหม่ → หน้า Export กด 🔄 ส่งข้อมูลทั้งหมดขึ้น dp (แต่ละบริษัทแทนที่ทั้งชุด PO ค้างเก่าจึงหายเอง) · ยังไม่ได้ตรวจกับ Odoo จริง
+
+
+## 🔁 9 พ.ย. 2569 — ตัด "ซื้อขายระหว่างกัน" (SO แนบ / คู่ค้าในเครือ) ออกจากยอดใช้
+เจ้าของ (ภาพ Product Move: `DLO/EKW-CNI-…` → Partners/Customers **11,000 หน่วย มี SO11953** เทียบกับ `WID/…` สาขาเบิกใช้จริง 50–100): *"ไม่นับรายการที่ซื้อขายระหว่างกัน ดูว่ามี SO แนบไหม หรือซื้อจาก Lumie ไหม ถ้าใช่ไม่ต้องนับ เพราะซื้อระหว่างกันเป็นหมื่น ทำให้ตัดสินใจผิดพลาด"*
+- **ที่มาของปัญหา:** นิยามยอดใช้ = `stock.move.line` done → `location_dest_id.usage = customer` — การขายให้บริษัทในเครือผ่าน SO ก็ไปที่ Customers เหมือนกัน จึงถูกนับเป็น "ใช้" (เป็นหมื่นหน่วย/ครั้ง) → AVG/ROP/แนะนำสั่งพุ่ง (ตรงข้ามกับเคส Nabota ที่ต่ำเกิน)
+- **`master_sync.usage_exclusion(rpc, say)`** คืนเงื่อนไขเพิ่ม (AND) ใช้กับ **ทั้ง 3 จุด**: รายเดือน `_fetch_company_master` · ยอดสะสมเดือนนี้ `fetch_mtd` · รายวัน `fetch_daily` → **ต้องใช้ชุดเดียวกันเสมอ** ไม่งั้น Σ รายวัน ≠ รายเดือน (การ์ดตรวจใน dp จะขึ้น ⚠) · ถ้าเพิ่มที่ query ยอดใช้ใหม่ต้องใส่ `+ excl` ด้วย
+  - ข้อ 1 **SO แนบ**: `move_id.sale_line_id = False` และ `picking_id.sale_id = False`
+  - ข้อ 2 **คู่ค้าในเครือ**: `picking_id.partner_id not in {res.company.partner_id ทุกบริษัท + ผู้ติดต่อลูก (child_of) + res.partner ที่ชื่อมี "lumie"}` (Odoo `not in` รวมแถวที่ไม่มี picking/partner ไว้ด้วย → ใบเบิก WID ที่ไม่มีคู่ค้าไม่หลุด)
+  - ก่อนใช้ทดสอบเงื่อนไขกับ Odoo ด้วย query `limit=1` — ฟิลด์ไม่มี/สิทธิ์ไม่พอ = ข้ามข้อนั้นและ log `[ตัดซื้อขายระหว่างกัน] ใช้เงื่อนไขนี้ไม่ได้ …` (ไม่ให้ทั้งรอบล้ม) · log ทุกรอบบอกว่าใช้ข้อไหนอยู่ + จำนวนคู่ค้าในเครือ · cache 10 นาที
+  - **ตั้งค่า** `config.yaml → master_sync`: `exclude_so: true|false` · `exclude_intercompany: true|false` · `intercompany_name: "lumie"` (ไม่ใส่ = เปิดทั้งคู่) · `configure_usage_exclusion()` ถูกเรียกต้น `_dp_run_all`
+- **บังคับดึงรายวันใหม่ทั้งหมดอัตโนมัติ:** `daily_sync.json` เก็บ `rule` (`usage_rule_sig()`: v1|so|ic|ชื่อ) — กติกาเปลี่ยน (หรือไฟล์เดิมไม่มี rule) → `daily_plan` เป็น full 24 เดือนอีกรอบ (ไม่งั้นรายวันเก่ากว่า 60 วันใน dp ยังมียอดซื้อขายกันค้าง) · รอบแรกหลังอัปเดตจึงนานกว่าปกติ
+- **เครื่องมือตรวจ:** `diag_usage.py [รหัส] [เดือน]` แยกเป็น `นับ` / `ตัด:SO แนบ` / `ตัด:คู่ค้าในเครือ` / `ไม่นับ` + คอลัมน์ "ตัดซื้อขายกัน" ต่อเดือน
+- **ข้อควรระวัง (ถามเจ้าของแล้ว):** ข้อ 1 ตัด **ทุก SO** — ถ้า SLC/Lumie มีขายลูกค้าภายนอกผ่าน SO ด้วยก็ถูกตัดไปด้วย (ยอดใช้ที่ dp ใช้วางแผนคือการเบิก WID ของสาขา/คลินิก) · ถ้าต้องการตัดเฉพาะ SO ที่ขายให้บริษัทในเครือ ให้ตั้ง `exclude_so: false` แล้วพึ่งข้อ 2 (คู่ค้าในเครือ) อย่างเดียว
+- **ยังไม่ได้ตรวจกับ Odoo จริง** — ทดสอบด้วย FakeRPC (SO แนบ 11,000 · Lumie 7,000 ถูกตัด · คู่ค้าภายนอก/ไม่มีคู่ค้านับ · ปิดกติกา = นับทุกอย่าง · ฟิลด์ sale_id ไม่มี = ถอยไปใช้ sale_line) → ให้เจ้าของรัน `diag_usage.py` เทียบ ก่อน/หลัง แล้วเปิด RUN.bat + 🔄 ส่งทั้งหมดขึ้น dp
+- **ผลต่อ dp:** AVG/สถานะของ SKU ที่เคยถูกซื้อขายกันดันยอดจะ**ลดลง** (ถูกต้องขึ้น) · master push แทนที่ `usage_json` เองทั้งชุด
+
+
+## 📧 14 พ.ย. 2569 — อีเมลสรุปทุกฉบับเป็นภาษาอังกฤษ + CC ผู้บริหาร + CC nan.aa ในเมล Approve
+
+**คำสั่งเจ้าของ:** (1) ตอนส่งเมลผล Approve ให้ CC `nan.aa@slc-group.com` เพิ่ม (2) เมล สรุปวันนี้ / PO ค้างรับ / วันหมดอายุ ให้ CC `nisa@` `drsteven@` `fern.tt@slc-group.com` เพิ่ม (3) อีเมลสรุปทุกชนิดเป็นภาษาอังกฤษ (4) ทุกเมลสรุปยกเว้น Approve รายครั้งต้อง CC ผู้บริหารทั้ง 3 คน (เมลผู้บริหารจะได้ไม่รก — เมล Approve รายครั้งมีเยอะ จึงไม่ส่งให้ผู้บริหาร)
+
+**คำตอบที่ถามเจ้าของแล้ว:** ขอบเขต "ภาษาอังกฤษ" = **หัวเรื่อง + เนื้ออีเมลเท่านั้น** (ไฟล์แนบ Excel และ `dashboard.html` ยังเป็นไทย — Dashboard ใช้ค่าคงที่ไทยชุดเดียวกับหน้าจอ) · **รวมอีเมล AURA** (`RunAllBots.ps1`) ด้วย
+
+### เมทริกซ์ CC (ผู้รับ To เดิมทุกฉบับ — ไม่เปลี่ยน)
+| อีเมล | CC |
+|---|---|
+| `[Approved]` รายครั้งหลัง Approve (`/api/mail/summary`) | `mail.summary.cc` + `mail.summary.cc_approve_extra` (nan.aa) — **ไม่ CC ผู้บริหาร** |
+| `[Daily Approve]` สรุปวันนี้ (`/api/mail/daily`) | `mail.summary.cc` + `mail.summary.cc_exec` |
+| `[Expiry …]` เมลวันหมดอายุเดี่ยว (`/api/mail/expiry`) | `mail.summary.cc` + `mail.summary.cc_exec` |
+| `[Outstanding POs + Expiry summary …]` เมลรวม (`/api/mail/po_dates`) | `mail.summary.cc` + `mail.po_dates.cc_extra` (nan.aa) + `mail.summary.cc_exec` |
+| AURA สรุปผลรันบอท (`RunAllBots.ps1` `$MailCc`) | เดิม + nisa, drsteven, fern.tt |
+| AURA Dashboard (`$DashMailCc`) | เดิม (มี fern.tt อยู่แล้ว) + nisa, drsteven |
+ปุ่ม "ส่งหาตัวเอง" (`to_self`) ยัง CC = ว่างเสมอ · ทุกชุด dedupe ไม่สนตัวพิมพ์เล็ก/ใหญ่
+
+### โค้ด
+- `config.yaml` → `mail.summary.cc_approve_extra: [nan.aa@…]` และ `mail.summary.cc_exec: [nisa@…, drsteven@…, fern.tt@…]` (แก้รายชื่อตรงนี้ที่เดียว ไม่ต้องแก้โค้ด) · `mail.po_dates.cc_extra` เดิมยังอยู่
+- `ui/server.py` → ฟังก์ชัน `_mail_cc(kind, mcfg)` (`kind` = `approve` / `exec` / `po`) ใช้ทั้งหน้าพรีวิว (ช่อง CC ในกล่องพรีวิว) และตอนส่งจริงทุกจุด — `_po_cc()` เหลือเป็น wrapper เรียก `_mail_cc("po", …)` · `/api/meta` เพิ่ม `summary_cc_approve` / `summary_cc_exec` · `_expiry_scope(filters, meta, en=False)` เพิ่มพารามิเตอร์ `en` — ใช้ `en=True` เฉพาะตอนสร้างเนื้อ/หัวเรื่องอีเมล (Excel/Dashboard ยังเรียกแบบไทย)
+- `odoo/mailer.py` → `build_summary` / `build_daily` / `build_po_dates_summary` / `po_aging_html` (+ `PO_EMAIL_BUCKETS`) / `build_expiry_summary` เป็นอังกฤษหมด · footer = "This email was generated automatically by the Auto Approve Odoo system …"
+- `odoo/expiry_report.py` → `build_mail` เป็นอังกฤษ · เพิ่มค่าคงที่ **ชุดอังกฤษแยก** `EXP_LABELS_EN`, `KIND_LABEL_EN`, `KIND_ACTION_EN`, `category_label_en()` — **อย่าแก้ `EXP_BUCKETS` / `KIND_LABEL` / `KIND_ACTION` เดิมเป็นอังกฤษ** เพราะ Dashboard/Excel ใช้ค่าไทยชุดนั้น
+- `odoo/combined_mail.py` → `FOOTERS` เปลี่ยนเป็นข้อความอังกฤษ (**ต้องตรงกับ footer ใน mailer.py / expiry_report.py ตัวอักษรต่อตัวอักษร** ไม่งั้น `_strip_footer` ลบไม่ออก footer จะซ้ำ) · หัวข้อส่วน "Part 1 — Outstanding POs / Part 2 — Stock expiry / Part 3 — FIFO Analysis" · `fefo_html` อังกฤษ · หมายเหตุไฟล์แนบบอกว่า Dashboard เป็นภาษาไทย
+- `RunAllBots.ps1` → `$MailCc` / `$DashMailCc` เพิ่ม CC ผู้บริหาร · หัวเรื่อง `[AURA] Daily bot run summary …` / `[AURA] Daily Dashboard …` · เนื้อหา, สถานะบอท (`Success` / `Failed (exit code N)`), Hints, บรรทัด dp Stock Sync / dp Forecast เป็นอังกฤษ · `Write-Log` (ล็อกไฟล์) ยังเป็นไทย · ไฟล์ยังเป็น UTF-8 **มี BOM** + CRLF (ห้ามบันทึกแบบไม่มี BOM) · เขียนผ่านบริดจ์แล้วต้อง `Get-ChildItem "...\_FinanceDailyBots\Finance_Daily\*.ps1" | Unblock-File`
+- **ไม่แปล (ตั้งใจ):** โพสต์ chatter `ask` / `post_reject` (ไม่ใช่เมลสรุป), ข้อความบนหน้า UI, Excel, Dashboard
+
+### เทสต์
+อัปเดต assert ข้อความอีเมลใน `test_combined_mail` (10) · `test_expiry_mail` (13) · `test_fefo` (10) · `test_po_email_aging` (13) · `test_category` (35) · `test_mock.py` (ส่วน mailer/daily/po_dates mailer ผ่าน) · **รู้อยู่แล้วว่าล้มก่อนแก้นี้:** `test_mock.test_expiry` ตรง assert ชื่อชีต Excel (`wb.sheetnames`) และ `test_aesgcm_pure` (ต้องมีโมดูล `dashboard`) — ไม่เกี่ยวกับงานนี้
+- **ยังไม่ได้ทดสอบกับ Odoo / Outlook จริง** — ให้เจ้าของเปิด RUN.bat แล้วกดพรีวิวอีเมลแต่ละชนิดดู To/CC/ภาษา (ส่งหาตัวเองก่อน) · AURA ลองรันมือ 1 รอบแล้วเช็คเมลที่ผู้บริหารได้รับ

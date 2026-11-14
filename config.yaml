@@ -92,7 +92,9 @@ mail:                  # ส่งผ่าน mail server ของ Odoo (ไ�
     enabled: true
     to: [reen.ns@slc-group.com, hongte.jb@slc-group.com, jum.ps@slc-group.com]
     cc: [louis.ns@slc-group.com, katai.su@slc-group.com, king.ap@slc-group.com, vee.vs@slc-group.com]
-  po_dates:            # อีเมล "PO ค้างรับ" เท่านั้น — CC = summary.cc + รายชื่อนี้ (ไม่ซ้ำ) · เพิ่ม nan.aa 4/11/2026
+    cc_approve_extra: [nan.aa@slc-group.com]   # CC เพิ่มเฉพาะอีเมล [Approved] รายครั้ง (14/11/2026)
+    cc_exec: [nisa@slc-group.com, drsteven@slc-group.com, fern.tt@slc-group.com]   # CC เพิ่มในอีเมลสรุปทุกชนิดยกเว้น [Approved] รายครั้ง: สรุปวันนี้ · PO ค้างรับ · วันหมดอายุ (14/11/2026)
+  po_dates:            # อีเมล "PO ค้างรับ" — CC = summary.cc + รายชื่อนี้ + summary.cc_exec (ไม่ซ้ำ) · เพิ่ม nan.aa 4/11/2026
     cc_extra: [nan.aa@slc-group.com]
   ask:                 # ปุ่ม ❓ ถาม — โพสต์ลง chatter ของใบนั้น + tag คนเหล่านี้ (Odoo ส่งอีเมลแจ้งให้)
     to: [reen.ns@slc-group.com, hongte.jb@slc-group.com]

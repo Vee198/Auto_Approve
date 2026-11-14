@@ -346,6 +346,26 @@ def filter_ghost(rows: list[dict], hide: bool = True) -> tuple[list[dict], int]:
     return kept, len(rows) - len(kept)
 
 
+def drop_stale_slash(rows: list[dict], months: int = 3, today: str | None = None) -> tuple[list[dict], int]:
+    """6/11/2026 — ตัด "PO ผีเก่า" ออกจากข้อมูลที่ส่ง dp: บรรทัดที่ **สั่งมานานเกิน N เดือน** และ **ใบรับที่ค้างทุกใบ Reference = "/"**
+    (ยังไม่เคย Validate = ไม่ใช่ Done) — เจ้าของ: "PO ที่ค้างนานเกิน 3 เดือน, Reference = "/", Status ไม่ใช่ Done เอาออกให้หมด"
+    · ต้องครบทั้ง 3 เงื่อนไข: มีใบรับค้างและทุกใบเป็น "/" (ถ้ามีใบ REC/… ที่ค้างจริงสักใบ = ไม่ตัด) · อายุนับจากวันสั่ง (order_date) · 1 เดือน = 30 วัน
+    · ไม่มี order_date/ไม่มี open_picks = ไม่ตัด (ไม่มีหลักฐานว่าเป็นขยะ) · months<=0 = ปิด
+    ใช้เฉพาะข้อมูลที่ส่ง dp (วันที่ PO + PO ค้างรายบรรทัด) · แท็บ PO ค้างรับของบอทยังมี checkbox ghost เดิม"""
+    if not months or int(months) <= 0:
+        return list(rows), 0
+    t = datetime.strptime(today or _today_str(), "%Y-%m-%d")
+    cutoff = (t - timedelta(days=30 * int(months))).strftime("%Y-%m-%d")   # 1 เดือน = 30 วัน (3 เดือน = 90 วัน) · สั่งก่อนวันนี้ = เก่าเกินเกณฑ์
+    kept = []
+    for r in rows:
+        od = str(r.get("order_date") or "")[:10]
+        picks = r.get("open_picks") or []
+        if od and od < cutoff and picks and all(p in ("/", "", None) for p in picks):
+            continue
+        kept.append(r)
+    return kept, len(rows) - len(kept)
+
+
 async def build_po_dates_export(rpc, out_dir: Path, year: int | None = None, include_ex: bool = False,
                                 company_ids: list[int] | None = None) -> dict:
     """

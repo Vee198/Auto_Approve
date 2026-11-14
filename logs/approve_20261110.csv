@@ -1,0 +1,10 @@
+﻿ts,user,company,model,id,name,method,state_before,state_after,result,detail,dry_run
+2026-11-10T13:27:34,Veerachai Suwatvanich,"SLC Inter Lab Co.,Ltd.",purchase.order,20043,PO2611-0035,action_sign_prepare,draft,draft,skipped,ไม่มีสิทธิ์: ['is_manager_approval'] เป็น false,False
+2026-11-10T13:27:34,Veerachai Suwatvanich,"SLC Inter Lab Co.,Ltd.",purchase.order,20044,PO2611-0036,action_sign_prepare,draft,draft,skipped,ไม่มีสิทธิ์: ['is_manager_approval'] เป็น false,False
+2026-11-10T13:27:34,Veerachai Suwatvanich,"SLC Inter Lab Co.,Ltd.",purchase.order,20042,PO2611-0034,action_sign_prepare,draft,draft,skipped,ไม่มีสิทธิ์: ['is_manager_approval'] เป็น false,False
+2026-11-10T13:27:34,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.order,20017,PO2611-0174,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-11-10T13:27:35,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13581,PR2611-0061,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-11-10T13:27:35,Veerachai Suwatvanich,"Aesthetic Answer Co., Ltd.",purchase.request,13581,PR2611-0061,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False
+2026-11-10T14:36:48,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,20055,PO2611-0060,action_sign_prepare,draft,to verify,ok,draft → to verify,False
+2026-11-10T14:36:49,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13585,PR2611-0041,action_approve_dept_manager,department_approve,head_of_approve,ok,department_approve → head_of_approve,False
+2026-11-10T14:36:49,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.request,13585,PR2611-0041,action_approve_head_manager,head_of_approve,approved,ok,head_of_approve → approved,False

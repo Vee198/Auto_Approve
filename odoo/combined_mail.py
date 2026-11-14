@@ -10,8 +10,8 @@ from __future__ import annotations
 import html
 from datetime import datetime
 
-FOOTERS = ("<p style='color:#6b7280;font-size:12px'>อีเมลนี้สร้างอัตโนมัติจากระบบ Auto Approve Odoo — ตอบกลับได้ที่ผู้ส่ง</p>",
-           "<p style='color:#6b7280;font-size:12px'>อีเมลนี้สร้างอัตโนมัติจากระบบ Auto Approve Odoo (อ่านข้อมูลอย่างเดียว) — ตอบกลับได้ที่ผู้ส่ง</p>")
+FOOTERS = ("<p style='color:#6b7280;font-size:12px'>This email was generated automatically by the Auto Approve Odoo system — reply to the sender.</p>",
+           "<p style='color:#6b7280;font-size:12px'>This email was generated automatically by the Auto Approve Odoo system (read-only) — reply to the sender.</p>")
 SECTION = ("<div style='margin:{top}px 0 6px;padding:8px 12px;background:#1f4e78;color:#fff;font-size:15px;font-weight:700;"
            "border-radius:6px'>{title}</div>")
 
@@ -22,7 +22,7 @@ def _strip_footer(h: str) -> str:
     return h
 
 
-KIND_LABEL = {"warehouse": "คลังกลาง", "branch": "สาขา/ห้องทรีตเมนต์", "quarantine": "พักรอคืน/ทำลาย"}
+KIND_LABEL = {"warehouse": "Central warehouse", "branch": "Branches / treatment rooms", "quarantine": "Return / destroy holding area"}
 
 
 def fefo_html(ff: dict | None) -> str:
@@ -30,9 +30,9 @@ def fefo_html(ff: dict | None) -> str:
     if not ff:
         return ""
     if ff.get("error"):
-        return f"<p style='color:#6b7280'>อ่านข้อมูลการหยิบจาก Odoo ไม่ได้รอบนี้ ({html.escape(str(ff['error'])[:200])})</p>"
+        return f"<p style='color:#6b7280'>Could not read pick data from Odoo this time ({html.escape(str(ff['error'])[:200])})</p>"
     if not ff.get("n"):
-        return f"<p>ไม่มีการหยิบ lot ที่มีวันหมดอายุในช่วง {ff.get('days', 90)} วัน</p>"
+        return f"<p>No picks of lots with an expiry date in the last {ff.get('days', 90)} days</p>"
     rate = ff.get("rate") or 0
     col = "#16a34a" if rate >= 95 else "#d97706" if rate >= 80 else "#dc2626"
     td = "style='padding:5px 8px;border:1px solid #e5e7eb'"
@@ -41,28 +41,28 @@ def fefo_html(ff: dict | None) -> str:
     top = [l for l in ff.get("locs", []) if l.get("wrong")][:10]
     rows = "".join(f"<tr><td {td}>{html.escape(l['location'])}</td><td {td}>{KIND_LABEL.get(l['kind'], l['kind'])}</td><td {tdn}>{l['picks']:,}</td>"
                    f"<td {tdn}><b style='color:#dc2626'>{l['wrong']:,}</b></td><td {tdn}>{l['rate']}%</td></tr>" for l in top)
-    return (f"<p>ย้อนหลัง {ff['days']} วัน · หยิบ lot ที่มีวันหมดอายุ {ff['n']:,} ครั้ง · <b style='color:{col};font-size:16px'>หยิบถูกตาม FEFO {rate}%</b>"
-            f" · หยิบผิด <b style='color:#dc2626'>{ff['wrong']:,}</b> ครั้ง"
-            + (f" · lot เก่าที่ถูกข้ามแล้วหมดอายุคาที่ <b>{ff.get('expired_due', 0):,}</b> lot" if ff.get("expired_due") else "") + "</p>"
-            + (f"<table cellpadding='0' cellspacing='0' style='border-collapse:collapse;font-size:12px'><tr><th {th}>Location ที่หยิบผิดมากสุด</th><th {th}>ที่เก็บ</th>"
-               f"<th {th}>หยิบ</th><th {th}>ผิด</th><th {th}>% ถูก</th></tr>{rows}</table>" if rows else "")
-            + "<p style='color:#6b7280;font-size:12px'>ไม่นับการเคลื่อนไหวไป Virtual Location (ปรับยอดตรวจนับ/Scrap ฯลฯ) · หยิบผิด = ตอนหยิบมี lot ของสินค้าเดียวกันที่หมดอายุก่อน (และยังไม่หมด) อยู่ที่เดียวกัน · "
-              "นับจาก lot ที่ยังค้างอยู่ตอนนี้ จึงอาจต่ำกว่าจริง · รายการเต็มดูแท็บ 🔄 FIFO Analysis ใน Dashboard</p>")
+    return (f"<p>Last {ff['days']} days · {ff['n']:,} picks of lots with an expiry date · <b style='color:{col};font-size:16px'>picked correctly per FEFO: {rate}%</b>"
+            f"  · picked wrongly <b style='color:#dc2626'>{ff['wrong']:,}</b> times"
+            + (f" · older lots skipped and then left to expire: <b>{ff.get('expired_due', 0):,}</b> lots" if ff.get("expired_due") else "") + "</p>"
+            + (f"<table cellpadding='0' cellspacing='0' style='border-collapse:collapse;font-size:12px'><tr><th {th}>Locations with most wrong picks</th><th {th}>Location type</th>"
+               f"<th {th}>Picks</th><th {th}>Wrong</th><th {th}>% correct</th></tr>{rows}</table>" if rows else "")
+            + "<p style='color:#6b7280;font-size:12px'>Moves to Virtual Locations (inventory adjustments / scrap etc.) are excluded · wrong pick = an older, not-yet-expired lot of the same product was available at the same location · "
+              "Based on lots still in stock now, so the true figure may be higher · see the 🔄 FIFO Analysis tab in the Dashboard for the full list</p>")
 
 
 def build(po: dict, ex: dict, year: int | None = None, ff: dict | None = None) -> dict:
     """po = Mailer.build_po_dates_summary(...) · ex = expiry_report.build_mail(...) · ff = fefo.analyze(...) → {subject, html, stats}"""
     now = datetime.now()
     ps, xs = po.get("stats", {}), ex.get("stats", {})
-    html = (SECTION.format(top=0, title="📦 ส่วนที่ 1 — PO ค้างรับ") + _strip_footer(po.get("html", ""))
-            + SECTION.format(top=22, title="⏳ ส่วนที่ 2 — วันหมดอายุของสต็อก") + _strip_footer(ex.get("html", ""))
-            + (SECTION.format(top=22, title="🔄 ส่วนที่ 3 — FIFO Analysis (หมดอายุก่อน ใช้ก่อน)") + fefo_html(ff) if ff else "")
-            + "<p style='color:#6b7280;font-size:12px;margin-top:16px'>📎 ไฟล์แนบ: Excel PO ค้างรับ · Excel วันหมดอายุ · Dashboard (.html เปิดในเบราว์เซอร์ มี 2 แท็บ)"
-              "<br>อีเมลนี้สร้างอัตโนมัติจากระบบ Auto Approve Odoo (อ่านข้อมูลอย่างเดียว) — ตอบกลับได้ที่ผู้ส่ง</p>")
-    subject = (f"[สรุป PO ค้างรับ + วันหมดอายุ{f' ปี {year}' if year else ''}] "
-               f"PO ค้าง {ps.get('pos', 0):,} PO · {float(ps.get('value') or 0):,.0f} ฿"
-               + (f" (เกินกำหนด {ps.get('late_pos', 0):,} PO)" if ps.get("late_pos") else "")
-               + f" | หมดอายุ {xs.get('expired', 0):,} lot"
+    html = (SECTION.format(top=0, title="📦 Part 1 — Outstanding POs") + _strip_footer(po.get("html", ""))
+            + SECTION.format(top=22, title="⏳ Part 2 — Stock expiry") + _strip_footer(ex.get("html", ""))
+            + (SECTION.format(top=22, title="🔄 Part 3 — FIFO Analysis (first expired, first out)") + fefo_html(ff) if ff else "")
+            + "<p style='color:#6b7280;font-size:12px;margin-top:16px'>📎 Attachments: Excel (outstanding POs) · Excel (expiry) · Dashboard (.html, open in a browser; content is in Thai)"
+              "<br>This email was generated automatically by the Auto Approve Odoo system (read-only) — reply to the sender.</p>")
+    subject = (f"[Outstanding POs + Expiry summary{f' {year}' if year else ''}] "
+               f"Outstanding {ps.get('pos', 0):,} POs · {float(ps.get('value') or 0):,.0f} ฿"
+               + (f" ({ps.get('late_pos', 0):,} overdue)" if ps.get("late_pos") else "")
+               + f" | Expired {xs.get('expired', 0):,} lots"
                + (f" · {float(xs.get('value') or 0):,.0f} ฿" if xs.get("value") else "")
                + f" — {now:%d/%m/%Y}")
     fs = {k: ff.get(k) for k in ("n", "wrong", "rate", "expired_due")} if ff and not ff.get("error") else {}

@@ -1,0 +1,2 @@
+﻿ts,user,company,model,id,name,method,state_before,state_after,result,detail,dry_run
+2026-11-08T19:40:59,Veerachai Suwatvanich,"Lumie House Co., Ltd.",purchase.order,19949,PO2611-0048,action_sign_prepare,draft,to verify,ok,draft → to verify,False

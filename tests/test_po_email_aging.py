@@ -33,21 +33,21 @@ class FakeRPC:
 def run():
     ok = 0
     h = Mailer.po_aging_html(ROWS)
-    for label in ["ยังไม่ถึงกำหนด", "เกิน 0–30 วัน", "เกิน 31–60 วัน", "เกิน 60 วันขึ้นไป", "ไม่มีวันนัด"]:
+    for label in ["Not yet due", "Overdue 0–30 days", "Overdue 31–60 days", "Overdue 60+ days", "No due date"]:
         assert label in h, label
     ok += 1
     assert "191,000 ฿" in h and "180,000 ฿" in h, "ยอดรวม 191,000 / เกินกำหนด 180,000"; ok += 1
-    assert h.count("แยกตามช่วงอายุ") == 2 and "มูลค่า PO ค้างรับ (฿)" in h and "จำนวน PO ค้างรับ" in h; ok += 1   # 2 กราฟ
+    assert h.count("by aging") == 2 and "Outstanding PO value (฿)" in h and "Outstanding PO count" in h; ok += 1   # 2 กราฟ
     assert ">120,000<" in h and ">10,000<" in h and ">50,000<" in h; ok += 1                  # ค่าเหนือแท่ง กราฟมูลค่า
     assert "height='150' bgcolor='#dc2626'" in h and "valign='bottom'" in h; ok += 1           # แท่งสูงสุดสูงเต็ม 150px แนวตั้ง ชิดล่าง
-    assert "บรรทัด" not in h, "ไม่เอาจำนวนบรรทัด"; ok += 1
+    assert not __import__("re").search(r"\d\s*lines", h), "ไม่เอาจำนวนบรรทัด"; ok += 1
     assert "PO1" not in h and "<th>" not in h, "ไม่มีตารางรายละเอียดใน body"; ok += 1
     s = Mailer.build_po_dates_summary(ROWS, 2026)
     st = s["stats"]
     assert st["pos"] == 5 and st["late_pos"] == 3 and st["late_gt3_pos"] == 3 and st["value"] == 191000 and st["lines"] == 6, st; ok += 1
-    assert "5 PO" in s["subject"] and "บรรทัด" not in s["subject"] and "ไฟล์ Excel ที่แนบ" in s["html"]; ok += 1
+    assert "5 PO" in s["subject"] and "lines" not in s["subject"] and "Excel file attached" in s["html"]; ok += 1
     assert "<script" not in s["html"] and "<svg" not in s["html"]; ok += 1                    # อีเมลห้ามพึ่ง JS/SVG
-    assert "สรุปภาพรวม" not in Mailer.build_po_dates_summary([], 2026)["html"]; ok += 1
+    assert "Overview" not in Mailer.build_po_dates_summary([], 2026)["html"]; ok += 1
     # ส่งพร้อมไฟล์แนบ: ir.attachment ถูกสร้าง (base64) แล้วผูกกับ mail.mail ผ่าน attachment_ids
     rpc = FakeRPC()
     m = Mailer.__new__(Mailer)

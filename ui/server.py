@@ -64,7 +64,8 @@ def build_app(state: dict) -> FastAPI:
         m = state["config"].get("mail", {})
         return {"user": s.user_name, "uid": s.uid, "odoo_url": s.odoo_url, "companies": state["config"].get("companies", []),
                 "dry_run_default": bool(state["config"].get("dry_run", False)),
-                "mail": {"summary_to": m.get("summary", {}).get("to", []), "summary_cc": m.get("summary", {}).get("cc", []),
+                "mail": {"summary_to": m.get("summary", {}).get("to", []), "summary_cc": m.get("summary", {}).get("cc", []), "summary_cc_approve": _mail_cc("approve", m.get("summary", {})),
+                         "summary_cc_exec": _mail_cc("exec", m.get("summary", {})),
                          "summary_enabled": bool(m.get("summary", {}).get("enabled", True)),
                          "ask_to": m.get("ask", {}).get("to", []), "ask_templates": m.get("ask", {}).get("templates", []),
                          "my_email": s.user_email}}
@@ -101,7 +102,7 @@ def build_app(state: dict) -> FastAPI:
             summ = mailer.build_summary(results, cache["docs"])
             cache["summary"] = summ
             out["summary"] = {"subject": summ["subject"], "html": summ["html"], "stats": summ["stats"],
-                              "to": mcfg.get("to", []), "cc": mcfg.get("cc", [])}
+                              "to": mcfg.get("to", []), "cc": _mail_cc("approve", mcfg)}
         return out
 
     @app.post("/api/reject")
@@ -158,7 +159,7 @@ def build_app(state: dict) -> FastAPI:
         if body.get("to_self"):
             to, cc = [state["session"].user_email], []
         else:
-            to, cc = list(mcfg.get("to", [])), list(mcfg.get("cc", []))
+            to, cc = list(mcfg.get("to", [])), _mail_cc("approve", mcfg)
         if not to:
             return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
         async with lock:
@@ -180,7 +181,7 @@ def build_app(state: dict) -> FastAPI:
         recs = hist.load(date_from=day, date_to=day)
         summ = mailer.build_daily(recs, day, state["session"].user_name)
         mcfg = state["config"].get("mail", {}).get("summary", {})
-        return {**summ, "date": day, "to": mcfg.get("to", []), "cc": mcfg.get("cc", [])}
+        return {**summ, "date": day, "to": mcfg.get("to", []), "cc": _mail_cc("exec", mcfg)}
 
     @app.post("/api/mail/daily")
     async def mail_daily(req: Request):
@@ -195,7 +196,7 @@ def build_app(state: dict) -> FastAPI:
         if body.get("to_self"):
             to, cc = [state["session"].user_email], []
         else:
-            to, cc = list(mcfg.get("to", [])), list(mcfg.get("cc", []))
+            to, cc = list(mcfg.get("to", [])), _mail_cc("exec", mcfg)
         if not to:
             return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
         async with lock:
@@ -391,14 +392,27 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 return JSONResponse({"error": str(e)}, status_code=500)
         return {**res, "year": year}
 
-    def _po_cc(mcfg: dict) -> list[str]:
-        """CC ของอีเมล PO ค้างรับ = mail.summary.cc + mail.po_dates.cc_extra (ไม่ซ้ำ ไม่สนตัวพิมพ์) — เพิ่ม nan.aa 4/11/2026"""
-        extra = state["config"].get("mail", {}).get("po_dates", {}).get("cc_extra", []) or []
+    def _mail_cc(kind: str, mcfg: dict) -> list[str]:
+        """CC ของอีเมลสรุปแต่ละชนิด (ไม่ซ้ำ ไม่สนตัวพิมพ์) — 14/11/2026
+        approve = summary.cc + summary.cc_approve_extra (nan.aa)            ← สรุปรายครั้งหลัง Approve (ไม่ CC ผู้บริหาร เพื่อไม่ให้เมลรก)
+        exec    = summary.cc + summary.cc_exec (nisa/drsteven/fern.tt)     ← สรุปวันนี้ · วันหมดอายุ
+        po      = summary.cc + po_dates.cc_extra (nan.aa) + summary.cc_exec ← PO ค้างรับ + วันหมดอายุ (+FIFO)"""
+        mail = state["config"].get("mail", {})
+        base = list(mcfg.get("cc", []) or [])
+        if kind == "approve":
+            extra = list(mcfg.get("cc_approve_extra", []) or [])
+        elif kind == "po":
+            extra = list(mail.get("po_dates", {}).get("cc_extra", []) or []) + list(mcfg.get("cc_exec", []) or [])
+        else:
+            extra = list(mcfg.get("cc_exec", []) or [])
         out: list[str] = []
-        for a in list(mcfg.get("cc", []) or []) + list(extra):
+        for a in base + extra:
             if a and a.lower() not in [x.lower() for x in out]:
                 out.append(a)
         return out
+
+    def _po_cc(mcfg: dict) -> list[str]:
+        return _mail_cc("po", mcfg)
 
     def _po_attachments(rows: list[dict], year) -> tuple[list[tuple[str, bytes, str]], str]:
         """ไฟล์แนบอีเมล PO ค้างรับ: ① Excel รายบรรทัด (ชุดเดียวกับปุ่ม Export) ② Dashboard HTML ที่สร้างด้วย Node.js
@@ -490,7 +504,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         _keep = {id(r) for r in ex_rows}
         ex_all = [r for r in ex_all if id(r) in _keep or r.get("status") in ("watch", "ok")]   # ไม่เอาของหมดอายุปีก่อนๆ (เหมือนเดิม)
         ex_scope = _expiry_scope(xfilters, meta)
-        ex_summ = build_expiry_mail(ex_rows, meta["warn_days"], meta["watch_days"], ex_scope)
+        ex_summ = build_expiry_mail(ex_rows, meta["warn_days"], meta["watch_days"], _expiry_scope(xfilters, meta, en=True))
         ff = await _fefo_collect(company_ids)
         summ = build_combined(po_summ, ex_summ, year, ff)
         po_scope = ("PO ปี " + str(year) if year else "PO ทุกปี") + (f" · หมวด {cat}" if cat else "")
@@ -663,17 +677,21 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 out[n] = out.get(n, 0) + 1
         return out
 
-    def _expiry_scope(filters: dict, meta: dict) -> str:
-        """ข้อความบอกขอบเขตที่เลือก ใช้ในหัวอีเมล/ไฟล์ export"""
-        hz = {"expired": "หมดอายุแล้ว", "soon": f"หมดอายุแล้ว + ≤{meta['warn_days']} วัน",
-              "watch": f"หมดอายุแล้ว + ≤{meta['watch_days']} วัน", "all": "ทุกล็อต"}.get(filters["horizon"], filters["horizon"])
+    def _expiry_scope(filters: dict, meta: dict, en: bool = False) -> str:
+        """ข้อความบอกขอบเขตที่เลือก ใช้ในหัวอีเมล/ไฟล์ export — en=True = ภาษาอังกฤษ (ใช้กับเนื้อ/หัวเรื่องอีเมลเท่านั้น · Excel/Dashboard ยังเป็นไทย)"""
+        if en:
+            hz = {"expired": "Expired", "soon": f"Expired + ≤{meta['warn_days']} days",
+                  "watch": f"Expired + ≤{meta['watch_days']} days", "all": "All lots"}.get(filters["horizon"], filters["horizon"])
+        else:
+            hz = {"expired": "หมดอายุแล้ว", "soon": f"หมดอายุแล้ว + ≤{meta['warn_days']} วัน",
+                  "watch": f"หมดอายุแล้ว + ≤{meta['watch_days']} วัน", "all": "ทุกล็อต"}.get(filters["horizon"], filters["horizon"])
         bits = [hz]
         if filters["location"]:
             bits.append(filters["location"])
         if filters.get("category"):
-            bits.append("หมวด " + str(filters["category"]))
+            bits.append(("Category " if en else "หมวด ") + str(filters["category"]))
         if filters["q"]:
-            bits.append(f'ค้นหา "{filters["q"]}"')
+            bits.append(f'{"search" if en else "ค้นหา"} "{filters["q"]}"')
         return " · ".join(bits)
 
     @app.get("/api/expiry")
@@ -760,6 +778,17 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 return JSONResponse({"error": str(e)}, status_code=500)
         return {**res, "company": meta["company"]}
 
+    def _stale_months() -> int:
+        try:
+            return int(((state["config"].get("dp") or {}).get("open_po_drop_slash_months", 3)) or 0)
+        except Exception:  # noqa: BLE001
+            return 3
+
+    def _drop_stale(rows):
+        """ตัดบรรทัดที่สั่งเกิน N เดือน + ใบรับค้างทุกใบ "/" (config.yaml → dp.open_po_drop_slash_months · ค่าเริ่มต้น 3 · 0 = ปิด)"""
+        from odoo.po_dates import drop_stale_slash
+        return drop_stale_slash(rows, _stale_months())
+
     @app.post("/api/dp/push_po_dates")
     async def dp_push_po_dates(req: Request):
         """ดึง PO ค้างรับ (ตัวกรองเดียวกับแท็บ) แล้ว POST วันที่ต่อรหัสเข้า dp  body: {year, include_ex, company}"""
@@ -777,6 +806,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 all_rows = await fetch_outstanding_po_lines(state["session"].rpc, year)
                 in_co, _hc = filter_companies(all_rows, company_ids)
                 rows, _hidden = filter_ex(in_co, include_ex)
+                rows, _stale = _drop_stale(rows)                     # 6/11/2026: ตัด "/" ค้าง >3 เดือน ก่อนส่ง dp
                 res = await asyncio.to_thread(push_po_dates, rows, state["config"], "Auto_Approve_Odoo · ปุ่มส่งขึ้น dp")
             except DpSyncError as e:
                 return JSONResponse({"error": str(e)}, status_code=400)
@@ -882,11 +912,11 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             await _expiry_costs(rows)
         from odoo.expiry_report import build_mail
         from odoo.po_dashboard import find_node
-        summ = build_mail(rows, meta["warn_days"], meta["watch_days"], _expiry_scope(filters, meta))
+        summ = build_mail(rows, meta["warn_days"], meta["watch_days"], _expiry_scope(filters, meta, en=True))
         mcfg = state["config"].get("mail", {}).get("summary", {})
         att = (f"expiry_{datetime.now():%Y%m%d}.xlsx ({len(rows)} แถว) · expiry_dashboard_{datetime.now():%Y%m%d}.html (Dashboard)"
                + ("" if find_node() else " — ⚠ ไม่พบ Node.js จะแนบเฉพาะ Excel") if rows else "")
-        return {**summ, "to": mcfg.get("to", []), "cc": mcfg.get("cc", []), "attachment": att}
+        return {**summ, "to": mcfg.get("to", []), "cc": _mail_cc("exec", mcfg), "attachment": att}
 
     async def _expiry_costs(rows: list[dict]) -> None:
         """เติมต้นทุน/มูลค่าให้แถว (ใช้ในกราฟมูลค่า) — อ่านไม่ได้ = ไม่มีมูลค่า แต่อีเมลยังไปได้ · ต้องเรียกใต้ lock"""
@@ -928,7 +958,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         if body.get("to_self"):
             to, cc = [state["session"].user_email], []
         else:
-            to, cc = list(mcfg.get("to", [])), list(mcfg.get("cc", []))
+            to, cc = list(mcfg.get("to", [])), _mail_cc("exec", mcfg)
         if not to:
             return JSONResponse({"error": "ไม่มีผู้รับ (ตั้งใน config.yaml → mail.summary.to)"}, status_code=400)
         from odoo.expiry_report import build_mail
@@ -937,7 +967,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 rows, meta = await _expiry_fetch(filters)
                 await _expiry_costs(rows)
                 scope = _expiry_scope(filters, meta)
-                summ = build_mail(rows, meta["warn_days"], meta["watch_days"], scope)   # body = สรุป + กราฟ · รายการเต็มอยู่ในไฟล์แนบ
+                summ = build_mail(rows, meta["warn_days"], meta["watch_days"], _expiry_scope(filters, meta, en=True))   # body = สรุป + กราฟ · รายการเต็มอยู่ในไฟล์แนบ
                 atts, dash_why = await asyncio.to_thread(_expiry_attachments, rows, scope, meta)
                 res = await mailer.send_mail(summ["subject"], summ["html"], to, cc, attachments=atts)
             except Exception as e:  # noqa: BLE001
@@ -963,6 +993,8 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         from odoo.dp_sync import DpSyncError, push_lots, push_po_dates
         from odoo.master_sync import fetch_master, push_master
         from odoo.po_dates import fetch_outstanding_po_lines, filter_companies, filter_ex
+        from odoo.master_sync import configure_usage_exclusion
+        configure_usage_exclusion(state["config"].get("master_sync"))      # 6/11/2026: ตัดซื้อขายระหว่างกัน (SO แนบ / คู่ค้าในเครือ) ออกจากยอดใช้
 
         st = state["dp_auto"]
         st.update(status="running", step="master", error="", ts=_now_hm())
@@ -1042,6 +1074,9 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 in_co, _hc = filter_companies(all_rows, _companies(None))
                 po_rows, _hidden = filter_ex(in_co, False)
             async with dp_lock:
+                po_rows, _st1 = _drop_stale(po_rows)
+                if _st1:
+                    _dplog(f"[dp] ตัด PO ค้างเก่า (สั่งเกิน {_stale_months()} เดือน + ใบรับ \"/\") ออก {_st1:,} บรรทัด — ไม่ส่งวันที่ PO ให้ dp")
                 st["po"] = await asyncio.to_thread(push_po_dates, po_rows, state["config"], note)
             _dplog(f"[dp] วันที่ PO: {st['po'].get('reason')}" if st["po"].get("skipped")
                   else f"[dp] ส่งวันที่ PO ขึ้น dp แล้ว {st['po']['codes']:,} รหัส (แก้ {st['po']['rowsUpdated']:,} แถว)")
@@ -1049,6 +1084,9 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             try:
                 from odoo.dp_sync import push_open_pos
                 _open_rows, _ = filter_ex(all_rows, False)
+                _open_rows, _st2 = _drop_stale(_open_rows)
+                if _st2:
+                    _dplog(f"[dp] ตัด PO ค้างเก่า (สั่งเกิน {_stale_months()} เดือน + ใบรับ \"/\") ออก {_st2:,} บรรทัด — ไม่นับเป็น PO ค้างใน dp")
                 _cos = list((st["master"] or {}).get("companies", {}).keys()) if st.get("master") else []
                 async with dp_lock:
                     st["open_pos"] = await asyncio.to_thread(push_open_pos, _open_rows, _cos, state["config"], note,

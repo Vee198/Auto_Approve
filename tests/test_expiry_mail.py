@@ -37,12 +37,12 @@ def run():
     assert a["locs"][0]["location"] == "EKW-CNI" and a["locs"][0]["v"] == 50000; ok += 1
     m = build_mail(ROWS, 90, 180, "ทดสอบ")
     h = m["html"]
-    assert "หมดมา 0–30 วัน" in h and "หมดมา 31–60 วัน" in h and "หมดมา 61 วันขึ้นไป" in h; ok += 1
-    assert "จำนวน lot ที่หมดอายุ" in h and "มูลค่าของหมดอายุ (฿)" in h and "#8b5cf6" in h; ok += 1        # 2 กราฟ + สีหมวด FGP
-    assert "ส่งคืนคลังกลาง" in h and "บดทำลาย" in h and "SKV/Stock" in h; ok += 1                            # อยู่ที่ไหน → Action
-    assert "Ulthera Tip" not in h and "หมดประกัน (Warranty Expire) 1 lot" in h and "1 lot ไม่มีต้นทุน" in h; ok += 1
-    assert "<script" not in h and "<svg" not in h and "หมดอายุ 4 lot" in m["subject"] and "82,000 ฿" in m["subject"]; ok += 1
-    assert "ไม่มีของหมดอายุ" in build_mail([], 90, 180)["html"]; ok += 1
+    assert "Expired 0–30 days ago" in h and "Expired 31–60 days ago" in h and "Expired 61+ days ago" in h; ok += 1
+    assert "Expired lots by category" in h and "Expired stock value (฿)" in h and "#8b5cf6" in h; ok += 1        # 2 กราฟ + สีหมวด FGP
+    assert "Return to the central warehouse" in h and "destroy" in h and "SKV/Stock" in h; ok += 1                            # อยู่ที่ไหน → Action
+    assert "Ulthera Tip" not in h and "past Warranty Expire" in h and "1 lots have no cost" in h; ok += 1
+    assert "<script" not in h and "<svg" not in h and "4 lots expired" in m["subject"] and "82,000 ฿" in m["subject"]; ok += 1
+    assert "No expired stock" in build_mail([], 90, 180)["html"]; ok += 1
     if len(sys.argv) > 1:
         Path(sys.argv[1]).write_text(h, encoding="utf-8")
     if pd.find_node():
