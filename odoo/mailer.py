@@ -253,6 +253,7 @@ class Mailer:
             parts.append("<p>— No outstanding POs right now —</p>")
         else:
             parts.append(Mailer.po_aging_html(rows))
+            parts.append(Mailer.PO_STALE_NOTE)   # 14/11/2026: remark ให้ผู้บริหารเห็นปัญหา PO ยกเลิกแล้วแต่ไม่ลบในระบบ
         parts.append("<p style='color:#6b7280;font-size:12px'>This email was generated automatically by the Auto Approve Odoo system — reply to the sender.</p>")
 
         subject = (f"[Outstanding POs{f' {year}' if year else ''}] {pos} POs"
@@ -262,6 +263,16 @@ class Mailer:
         return {"subject": subject, "html": "".join(parts),
                 "stats": {"lines": len(rows), "late": len(late_rows), "late_gt3": n_late_gt3, "value": value,
                           "pos": pos, "late_pos": late_pos, "late_gt3_pos": gt3_pos}}
+
+    # Remark ท้ายสรุป PO ค้างรับ (เจ้าของสั่ง 14/11/2026: สั้น สุภาพ ไม่จิก แต่ให้ผู้บริหารรู้ปัญหา) — แก้ข้อความที่นี่ที่เดียว
+    PO_STALE_NOTE = (
+        "<table cellpadding='0' cellspacing='0' width='100%' style='margin:14px 0 4px'><tr>"
+        "<td bgcolor='#fef3c7' style='background:#fef3c7;border:1px solid #fde68a;padding:10px 12px;font-size:13px;color:#78350f'>"
+        "<b>Remark:</b> Some POs that have been outstanding for a long time may actually have been cancelled but not removed "
+        "(cancelled / deleted) in the system. These stale records inflate the outstanding figures above and may lead to "
+        "inaccurate planning decisions. We kindly ask the teams concerned to review and clear them in the system. "
+        "If you have any questions, please contact <b>DPM Team &ndash; Veerachai</b>."
+        "</td></tr></table>")
 
     # ช่วงอายุสำหรับอีเมล (4/11/2026 — เจ้าของ: "ส่งสรุปว่า PO ค้างเท่าไร เป็น Bar chart แยก Aging 0-30, 31-60, 60+")
     # นับจากวันนัดส่ง (eta) เทียบวันนี้ · หยาบกว่ากล่องในแท็บ (7 ช่วง) ตั้งใจให้อ่านในอีเมลง่าย

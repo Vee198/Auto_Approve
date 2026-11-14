@@ -64,7 +64,10 @@ def run():
     assert "attachment_ids" not in [c for c in rpc2.calls if c[1] == "create"][0][2][0]; ok += 1
     if len(sys.argv) > 1:
         Path(sys.argv[1]).write_text(s["html"], encoding="utf-8")
-    print(f"test_po_email_aging: ผ่าน {ok}/13")
+    s2 = Mailer.build_po_dates_summary(ROWS, 2026)
+    assert "Remark:" in s2["html"] and "cancelled but not removed" in s2["html"] and "DPM Team" in s2["html"]; ok += 1
+    assert "Remark:" not in Mailer.build_po_dates_summary([], 2026)["html"]; ok += 1      # ไม่มีรายการ = ไม่ต้องมี remark
+    print(f"test_po_email_aging: ผ่าน {ok}/15")
 
 
 if __name__ == "__main__":
