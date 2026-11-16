@@ -513,9 +513,30 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         ex_scope = _expiry_scope(xfilters, meta)
         ex_summ = build_expiry_mail(ex_rows, meta["warn_days"], meta["watch_days"], _expiry_scope(xfilters, meta, en=True))
         ff = await _fefo_collect(company_ids)
-        summ = build_combined(po_summ, ex_summ, year, ff)
+        kp = await _prpo_collect(company_ids, year)
+        summ = build_combined(po_summ, ex_summ, year, ff, kp)
         po_scope = ("PO ปี " + str(year) if year else "PO ทุกปี") + (f" · หมวด {cat}" if cat else "")
-        return {"summ": summ, "po_rows": po_rows, "ex_rows": ex_rows, "meta": meta, "po_scope": po_scope, "ex_scope": ex_scope, "ff": ff, "ex_all": ex_all}
+        return {"summ": summ, "po_rows": po_rows, "ex_rows": ex_rows, "meta": meta, "po_scope": po_scope, "ex_scope": ex_scope, "ff": ff, "kp": kp, "ex_all": ex_all}
+
+    async def _prpo_collect(company_ids, year) -> dict:
+        """KPI PR → PO (16/11/2026 รอบ 19) — อ่านไม่ได้ = {"error"} อีเมล/Dashboard ยังไปต่อ · ต้องเรียกใต้ lock · ตั้งค่าใน config.yaml → pr_po"""
+        from odoo.pr_po import fetch_pr_po
+        cfg = state["config"].get("pr_po") or {}
+        try:
+            return await fetch_pr_po(state["session"].rpc, year, company_ids, cfg)
+        except Exception as e:  # noqa: BLE001
+            print(f"[pr_po] ! คำนวณ KPI PR→PO ไม่ได้: {e}")
+            return {"error": (str(e).splitlines() or [repr(e)])[0], "sla": int(cfg.get("sla_days") or 7), "year": year}
+
+    @app.get("/api/pr_po_diag")
+    async def pr_po_diag():
+        """ตรวจฟิลด์เชื่อม PR↔PO / วัน approved ที่โมดูล KPI เจอ (read-only) — เปิดใน browser ได้เลย"""
+        from odoo.pr_po import diagnose
+        async with lock:
+            try:
+                return await diagnose(state["session"].rpc, state["config"].get("pr_po") or {})
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": str(e)}, status_code=500)
 
     async def _fefo_collect(company_ids) -> dict:
         """FIFO Analysis (FEFO) 90 วัน — อ่านไม่ได้ = {"error"} อีเมล/Dashboard ยังไปต่อ (4/11/2026 รอบ 9) · ต้องเรียกใต้ lock"""
@@ -549,7 +570,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 p = Path(res["path"])
                 atts.append((f"expiry_{day}{p.suffix.lower()}", p.read_bytes(), xlsx if p.suffix.lower() == ".xlsx" else "text/csv"))
         html_bytes, why = build_combined_dashboard(c["po_rows"], c.get("ex_all") or c["ex_rows"], c["po_scope"], c["ex_scope"],
-                                                   c["meta"]["warn_days"], save_dir=HERE.parent / "exports", ff=c.get("ff"))
+                                                   c["meta"]["warn_days"], save_dir=HERE.parent / "exports", ff=c.get("ff"), kp=c.get("kp"))
         if html_bytes:
             atts.append((f"dashboard_{day}.html", html_bytes, "text/html"))
         return atts, why
@@ -572,7 +593,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         day = f"{datetime.now():%Y%m%d}"
         files = ([f"po_outstanding_{day}.xlsx ({len(c['po_rows'])} บรรทัด)"] if c["po_rows"] else []) + \
                 ([f"expiry_{day}.xlsx ({len(c['ex_rows'])} แถว)"] if c["ex_rows"] else []) + \
-                ([f"dashboard_{day}.html (Dashboard 2 แท็บ)" + ("" if find_node() else " — ⚠ ไม่พบ Node.js จะไม่แนบ")]
+                ([f"dashboard_{day}.html (Dashboard 4 แท็บ)" + ("" if find_node() else " — ⚠ ไม่พบ Node.js จะไม่แนบ")]
                  if (c["po_rows"] or c["ex_rows"]) else [])
         return {**c["summ"], "year": year, "to": mcfg.get("to", []), "cc": _po_cc(mcfg), "attachment": " · ".join(files)}
 
@@ -587,7 +608,7 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                                             body.get("cat") or None, _ghost(body.get("hide_ghost")), _ghost(body.get("hide_marked")))
                 from odoo.po_dashboard import build_combined_dashboard
                 html_bytes, why = build_combined_dashboard(c["po_rows"], c.get("ex_all") or c["ex_rows"], c["po_scope"], c["ex_scope"],
-                                                           c["meta"]["warn_days"], save_dir=HERE.parent / "exports", ff=c.get("ff"))
+                                                           c["meta"]["warn_days"], save_dir=HERE.parent / "exports", ff=c.get("ff"), kp=c.get("kp"))
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
         path = HERE.parent / "exports" / "dashboard.html"

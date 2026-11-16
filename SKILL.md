@@ -455,3 +455,6 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 
 ## Dashboard SLC theme + Thai/English (รอบ 18 · 14/11/2026)
 `dashboard_combined/build_dashboard.js` + `slc_logo.png` (ข้างสคริปต์) · ปุ่ม ไทย/English (localStorage `slc_dash_lang`, default ตาม browser) · ข้อความไทยใหม่ใน JS ต้อง `TT('…')` + เพิ่มใน dict `EN` · ห้ามแปลข้อมูลจริง · regex ในเทมเพลตใช้ `\\s` · มุมขวาบนมีบรรทัด "ดึงจาก Odoo ด้วย Python Scraping" · ห้ามเปลี่ยนชื่อ class ที่ JS ใช้
+
+## KPI PR → PO (รอบ 19 · 16/11/2026)
+`odoo/pr_po.py` (read-only) · ตัวหลัก = PR approved ครบ → PO ใบแรกสร้าง (B) วัดกับ `pr_po.sla_days` (7) · อ้างอิง = PR สร้าง → PO (A) · ค้าง = PR approved ไม่มี PO · Buyer = `purchase.order.user_id` · ตัวเชื่อม `purchase.order.purchase_request_ids` (หาเองถ้าไม่มี) · วัน approved หาจากฟิลด์ approv* แล้ว chatter · ตรวจที่ `/api/pr_po_diag` · เมลส่วน 4 `combined_mail.kp_html` · แท็บ `kp` ใน `build_dashboard.js` (แก้ไฟล์นี้ตรงๆ — `mk_dash.py` เลิกใช้) · ข้อความไทยใหม่ต้อง `TT()` + `Object.assign(EN,…)`

@@ -19,6 +19,11 @@ po_dates:              # แท็บ "📦 PO ค้างรับ" + ปุ�
                        # เปลี่ยนชั่วคราวได้ที่ dropdown "บริษัท" ในหน้าจอโดยไม่ต้องแก้ไฟล์นี้
   stale_days: 90       # PO ที่เกินวันนัดส่งมาแล้วเกินกี่วัน = "ผู้สมัคร PO ที่ยกเลิกแล้วแต่ไม่ลบในระบบ" → ตัวเลขในเมล + ชีต "Stale candidates" ใน Excel (14/11/2026)
 
+pr_po:                 # KPI ระยะเวลาเปิด PO หลังมี PR (แท็บ ⏱ PR → PO + ส่วนที่ 4 ในเมล) — 16/11/2026 รอบ 19
+  sla_days: 7          # เป้า: PR approved ครบ → PO ถูกสร้าง ภายในกี่วัน (เกิน = นับเป็น "เกินเป้า")
+  # link_field: purchase_request_ids   # (ไม่ต้องตั้ง) ชื่อฟิลด์ใน purchase.order ที่ชี้ PR — ไม่ตั้ง = หาเอง · ตรวจที่ http://127.0.0.1:8765/api/pr_po_diag
+  # approved_field: approved_date      # (ไม่ต้องตั้ง) ฟิลด์วันที่ approve ของ PR — ไม่ตั้ง = หาจากชื่อ/ป้ายที่มีคำว่า approv แล้วค่อยอ่านจากประวัติ chatter
+
 dp:                    # เว็บ Demand Planning Dashboard (รันในเครื่องนี้ ตั้งแต่ 30/09/2026 — ไม่ใช้ Cloudflare แล้ว) — ส่ง lot + วันที่ PO ขึ้นไปให้เอง
   url: http://localhost:8787   # URL ของเว็บ dp (เปิด Start-Dashboard.bat ก่อนเปิด RUN.bat) · เดิม https://demand-planning.vee-vs.workers.dev
   pin: "187175"        # PIN ของทีม planner บนเว็บ dp — บอทใช้ login เพื่อส่งข้อมูล (ไม่ต้องตั้ง key อะไรเพิ่ม)

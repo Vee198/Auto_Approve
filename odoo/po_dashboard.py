@@ -101,6 +101,9 @@ def build_expiry_dashboard(rows: list[dict], scope: str = "", warn_days: int = 9
     return out, why
 
 
+from .pr_po import kp_payload  # noqa: E402  (รอบ 19)
+
+
 def fefo_payload(ff: dict | None, cap: int = 5000) -> dict | None:
     """ผล fefo.analyze → ข้อมูลแท็บ 🔄 FIFO Analysis (ไม่ฝังบรรทัดหยิบทั้งหมด — เฉพาะที่ผิด สูงสุด cap แถว + สถิติต่อ location)"""
     if not ff:
@@ -116,8 +119,8 @@ COMBINED_SCRIPT = ROOT / "dashboard_combined" / "build_dashboard.js"
 
 def build_combined_dashboard(po_rows: list[dict], exp_rows: list[dict], po_scope: str = "", exp_scope: str = "",
                              warn_days: int = 90, node: str | None = None, timeout: int = 60,
-                             save_dir: Path | None = None, ff: dict | None = None) -> tuple[bytes | None, str]:
-    """Dashboard รวมไฟล์เดียว แท็บ 📦 PO ค้างรับ | ⏳ วันหมดอายุ (4/11/2026 รอบ 8 — แทนการแนบ 2 ไฟล์แยก)
+                             save_dir: Path | None = None, ff: dict | None = None, kp: dict | None = None) -> tuple[bytes | None, str]:
+    """Dashboard รวมไฟล์เดียว (รอบ 19: kp = KPI PR→PO แท็บที่ 4) แท็บ 📦 PO ค้างรับ | ⏳ วันหมดอายุ (4/11/2026 รอบ 8 — แทนการแนบ 2 ไฟล์แยก)
     เก็บสำเนา exports\\dashboard_YYYYMMDD_HHMMSS.html"""
     if not po_rows and not exp_rows:
         return None, "ไม่มีข้อมูล"
@@ -130,7 +133,7 @@ def build_combined_dashboard(po_rows: list[dict], exp_rows: list[dict], po_scope
                    "cats": [{"key": k, "label": category_label(k), "color": CAT_COLORS[k]} for k in list(CATEGORIES) + [OTHER]],
                    "kinds": [{"key": k, "label": KIND_LABEL[k], "action": KIND_ACTION[k]} for k in ("branch", "warehouse", "quarantine")],
                    "rows": [{k: r.get(k) for k in EXPIRY_FIELDS} for r in exp_rows]},
-            "ff": fefo_payload(ff)}
+            "ff": fefo_payload(ff), "kp": kp_payload(kp)}
     out, why = run_node(COMBINED_SCRIPT, data, node, timeout)
     _save(out, save_dir, "dashboard", fixed=True)
     return out, why
