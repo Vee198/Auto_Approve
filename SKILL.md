@@ -458,3 +458,10 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 
 ## KPI PR → PO (รอบ 19 · 16/11/2026)
 `odoo/pr_po.py` (read-only) · ตัวหลัก = PR approved ครบ → PO ใบแรกสร้าง (B) วัดกับ `pr_po.sla_days` (7) · อ้างอิง = PR สร้าง → PO (A) · ค้าง = PR approved ไม่มี PO · Buyer = `purchase.order.user_id` · ตัวเชื่อม `purchase.order.purchase_request_ids` (หาเองถ้าไม่มี) · วัน approved หาจากฟิลด์ approv* แล้ว chatter · ตรวจที่ `/api/pr_po_diag` · เมลส่วน 4 `combined_mail.kp_html` · แท็บ `kp` ใน `build_dashboard.js` (แก้ไฟล์นี้ตรงๆ — `mk_dash.py` เลิกใช้) · ข้อความไทยใหม่ต้อง `TT()` + `Object.assign(EN,…)`
+
+
+## 18 พ.ย. 2569 — 🔀 Product Move (ของเข้า/ออกคลังหลัก EKW รายวัน) → dp กราฟในหน้า SKU
+- เจ้าของ (dp): "ขอกราฟ Product Move แบบ Outgoing กับ Incoming ว่าของเข้า-ออกคลังตอนไหน จำนวนเท่าไร" · ตอบคำถาม: ต้องเป็น stock.move จริงจาก Odoo.
+- `odoo/master_sync.py` ท้ายไฟล์: `MOVES_DAYS=120` · `is_main_loc(name)` = ขึ้นต้น EKW และไม่มี segment RHO/SHO (ตรงกับ dp รอบ 41) · `move_kind(src_main, dst_main, src_usage, dst_usage)` → in_po (supplier) / in_tr (internal, transit) / in_adj · out_use (customer) / out_tr / out_ret (supplier) / out_adj · ย้ายภายในคลังหลัก = ไม่นับ · `fetch_moves()` search_read stock.move.line state=done + `'|' location_id.complete_name =ilike EKW% , location_dest_id.complete_name =ilike EKW%` แบ่งเดือน keyset (MOVES_PAGE 5000) → อ่าน stock.location (complete_name, usage) → รวม (สินค้า, วันเวลาไทย, kind) → code = ref_old_id หรือ default_code · `push_moves()` → dp `POST /api/import/moves` (ก้อนแรก replace ช่วง ≥ from).
+- `ui/server.py` ขั้นส่ง dp: บล็อกใหม่หลัง "ยอดเบิกรายวัน" ก่อน forward_probe · config `master_sync.moves: {enabled: true, days: 120, prefix: EKW}` (ไม่ใส่ = ค่าตั้งต้น) · error → log `[dp] ! ส่ง Product Move ไม่สำเร็จ` ไม่กระทบขั้นอื่น · log `[dp/moves] …`.
+- ต้องใช้ dp รุ่น 18 พ.ย. 2569 (sw dp-v116) ขึ้นไป (มี endpoint) · อ่านอย่างเดียวจาก Odoo · ทดสอบ: py_compile + unit is_main_loc/move_kind เท่านั้น — รอบแรกกับ Odoo จริงให้ดู log จำนวนบรรทัด/สินค้า.

@@ -952,3 +952,123 @@ def push_daily(data: dict, cfg: dict, note: str = "Auto_Approve_Odoo", chunk: in
                                           "rows": rows[i:i + chunk], "note": note, "quiet": i > 0}, timeout=180)
         out["companies"][name] = {"codes": len(rows), "days": sum(len(r["days"]) for r in rows)}
     return out
+
+
+# ============================================================
+#  🔀 Product Move — ของเข้า/ออกคลังหลัก EKW รายวัน (17 พ.ย. 2569) → dp กราฟ Incoming/Outgoing ในหน้า SKU
+# ============================================================
+# เจ้าของ: "ขอกราฟไว้ดู Product Move แบบ Outgoing กับ Incoming ว่าของเข้า-ออกคลังตอนไหน จำนวนเท่าไร" (ตอบ: ต้องเป็น stock.move จริงจาก Odoo)
+#   อ่าน stock.move.line state=done ที่ต้นทาง "หรือ" ปลายทางเป็น location ขึ้นต้น EKW · คลังหลัก = ขึ้นต้น EKW และไม่มี segment RHO/SHO
+#   (ตรงกับ dp รอบ 41) · นับเฉพาะที่ข้ามเขตคลังหลัก (EKW→EKW ภายในไม่นับ · EKW → EKW-CNI/SHO นับเป็นออก)
+#   kind ตาม usage ของอีกฝั่ง: เข้า in_po (supplier) · in_tr (internal/transit) · in_adj (อื่นๆ) / ออก out_use (customer) · out_tr (internal/transit) · out_ret (supplier) · out_adj (อื่นๆ)
+#   ทุกรอบดึงย้อน MOVES_DAYS วัน แล้ว dp ลบช่วงนั้นแทนที่ทั้งชุด (ไม่ต้องจำสถานะ) · อ่านอย่างเดียว
+MOVES_DAYS = 120
+MOVES_PAGE = 5000
+_MAIN_PREFIX = "EKW"
+_MAIN_EXCL_SEG = ("RHO", "SHO")
+
+
+def is_main_loc(complete_name: str, prefix: str = _MAIN_PREFIX, excl: tuple = _MAIN_EXCL_SEG) -> bool:
+    import re as _re
+    n = (complete_name or "").strip().upper()
+    if not n.startswith(prefix.upper()):
+        return False
+    segs = [x for x in _re.split(r"[/\- ]+", n) if x]
+    return not any(x in excl for x in segs)
+
+
+def move_kind(src_main: bool, dst_main: bool, src_usage: str, dst_usage: str) -> str | None:
+    if src_main == dst_main:
+        return None
+    if dst_main:   # เข้า
+        return "in_po" if src_usage == "supplier" else "in_tr" if src_usage in ("internal", "transit") else "in_adj"
+    return ("out_use" if dst_usage == "customer" else "out_tr" if dst_usage in ("internal", "transit")
+            else "out_ret" if dst_usage == "supplier" else "out_adj")
+
+
+async def fetch_moves(rpc, company_ids: list[int] | None = None, days: int = MOVES_DAYS,
+                      progress: Callable[[str], None] | None = None, prefix: str = _MAIN_PREFIX) -> dict:
+    """คืน {"from", "asof", "companies": {dp_name: [{code, inv_id, days:[[d, kind, qty], …]}]}}"""
+    say = progress or (lambda _m: None)
+    now = datetime.now(TH)
+    start = (now - timedelta(days=days)).replace(hour=0, minute=0, second=0, microsecond=0)
+    comps = await rpc.search_read("res.company", [], ["name"], limit=100, order="id asc")
+    if company_ids:
+        comps = [c for c in comps if c["id"] in company_ids]
+    allowed = await allowed_company_ids(rpc)
+    if allowed:
+        comps = [c for c in comps if c["id"] in allowed]
+    out: dict = {"from": start.strftime("%Y-%m-%d"), "asof": now.strftime("%Y-%m-%d"), "companies": {}}
+    loc_cache: dict[int, tuple[str, str]] = {}
+    for c in comps:
+        name = dp_company_name(c["id"], c.get("name"))
+        prev = list(getattr(rpc, "company_ids", None) or [])
+        rpc.company_ids = [c["id"]]
+        acc: dict[tuple[int, str, str], float] = {}
+        try:
+            raw = []
+            for wa, wb in _month_windows(start, now):
+                last_id = 0
+                while True:
+                    rows = await rpc.search_read(
+                        "stock.move.line",
+                        [["state", "=", "done"], ["date", ">=", _utc_str(wa)], ["date", "<", _utc_str(wb)],
+                         ["company_id", "=", c["id"]], ["id", ">", last_id],
+                         "|", ["location_id.complete_name", "=ilike", prefix + "%"], ["location_dest_id.complete_name", "=ilike", prefix + "%"]],
+                        ["product_id", "date", "qty_done", "location_id", "location_dest_id"], limit=MOVES_PAGE, order="id asc")
+                    if not rows:
+                        break
+                    raw.extend(rows)
+                    last_id = rows[-1]["id"]
+                    if len(rows) < MOVES_PAGE:
+                        break
+                say(f"[{name}] Product Move {wa.strftime('%Y-%m')}: สะสม {len(raw):,} บรรทัด")
+            need = sorted({_gid(r.get(f)) for r in raw for f in ("location_id", "location_dest_id")} - set(loc_cache) - {None})
+            if need:
+                for l in await _read_chunked(rpc, "stock.location", need, ["complete_name", "usage"]):
+                    loc_cache[l["id"]] = (l.get("complete_name") or "", l.get("usage") or "")
+            for r in raw:
+                pid = _gid(r.get("product_id")); s = _gid(r.get("location_id")); t = _gid(r.get("location_dest_id"))
+                if not pid or not r.get("date") or s is None or t is None:
+                    continue
+                sn, su = loc_cache.get(s, ("", "")); tn, tu = loc_cache.get(t, ("", ""))
+                k = move_kind(is_main_loc(sn, prefix), is_main_loc(tn, prefix), su, tu)
+                if not k:
+                    continue
+                key = (pid, _th_day(r["date"]), k)
+                acc[key] = acc.get(key, 0) + (r.get("qty_done") or 0)
+            pids = sorted({p for p, _, _ in acc})
+            prods = await _read_chunked(rpc, "product.product", pids, ["ref_old_id", "default_code"]) if pids else []
+        except Exception as e:  # noqa: BLE001
+            say(f"[{name}] Product Move: ข้าม — {str(e).splitlines()[0][:160]}")
+            continue
+        finally:
+            rpc.company_ids = prev
+        pinfo = {p["id"]: p for p in prods}
+        by_code: dict[str, dict] = {}
+        for (pid, day, k), q in acc.items():
+            p = pinfo.get(pid)
+            if not p:
+                continue
+            inv = (p.get("default_code") or "").strip()
+            code = (p.get("ref_old_id") or "").strip() or inv
+            if not code or not round(q, 3):
+                continue
+            e = by_code.setdefault(code, {"code": code, "inv_id": inv, "_d": {}})
+            e["_d"][(day, k)] = round(e["_d"].get((day, k), 0) + q, 3)
+        rows_out = [{"code": e["code"], "inv_id": e["inv_id"], "days": sorted([d, k, q] for (d, k), q in e["_d"].items())} for e in by_code.values()]
+        out["companies"][name] = rows_out
+        say(f"[{name}] Product Move {out['from']} ถึง {out['asof']}: {len(rows_out):,} สินค้า · {sum(len(r['days']) for r in rows_out):,} รายการ-วัน")
+    return out
+
+
+def push_moves(data: dict, cfg: dict, note: str = "Auto_Approve_Odoo", chunk: int = 500) -> dict:
+    """ส่งเข้า dp (POST /api/import/moves) — ก้อนแรก replace (ลบวัน ≥ from ของบริษัทนั้น) · บริษัทที่ไม่มีแถวก็ส่ง (ล้างช่วงนั้น)"""
+    cl = _client(cfg)
+    out = {"companies": {}, "from": data["from"], "asof": data["asof"]}
+    for name, rows in data["companies"].items():
+        for i in range(0, max(len(rows), 1), chunk):
+            cl.post("/api/import/moves", {"company": name, "from": data["from"], "asof": data["asof"], "replace": i == 0,
+                                          "rows": rows[i:i + chunk], "note": note, "quiet": i > 0}, timeout=180)
+        out["companies"][name] = {"codes": len(rows), "n": sum(len(r["days"]) for r in rows)}
+    return out

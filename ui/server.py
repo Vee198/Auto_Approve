@@ -1170,6 +1170,22 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
                 except Exception as e:                # noqa: BLE001 — ไม่กระทบขั้นอื่น (กราฟรายสัปดาห์/วันแค่ไม่ขึ้น)
                     st["daily_error"] = str(e)
                     _dplog(f"[dp] ! ส่งยอดเบิกรายวันไม่สำเร็จ: {e}")
+            # --- 🔀 Product Move: ของเข้า/ออกคลังหลัก EKW รายวัน → dp กราฟในหน้า SKU (17/11/2026) ---
+            _mcfg = (state["config"].get("master_sync") or {}).get("moves") or {}
+            if _mcfg.get("enabled", True):
+                try:
+                    from odoo.master_sync import fetch_moves, push_moves
+                    async with lock:
+                        _mv = await fetch_moves(state["session"].rpc, (state["config"].get("master_sync") or {}).get("companies") or None,
+                                                days=int(_mcfg.get("days", 120)), progress=lambda m: _dplog(f"[dp/moves] {m}"),
+                                                prefix=str(_mcfg.get("prefix", "EKW")))
+                    async with dp_lock:
+                        st["moves"] = await asyncio.to_thread(push_moves, _mv, state["config"], note)
+                    _msum = " · ".join("%s %s สินค้า/%s รายการ" % (k, format(x["codes"], ","), format(x["n"], ",")) for k, x in st["moves"]["companies"].items())
+                    _dplog("[dp] ส่ง Product Move (เข้า/ออกคลัง EKW) %s ถึง %s ขึ้น dp แล้ว (%s)" % (st["moves"]["from"], st["moves"]["asof"], _msum))
+                except Exception as e:                # noqa: BLE001 — dp รุ่นเก่าไม่มี endpoint / Odoo ไม่ให้สิทธิ์ → แค่กราฟไม่ขึ้น
+                    st["moves_error"] = str(e)
+                    _dplog(f"[dp] ! ส่ง Product Move ไม่สำเร็จ: {e}")
             # --- สำรวจข้อมูลที่รู้ล่วงหน้า (อ่านอย่างเดียว ไม่ส่งขึ้น dp) → logs/forward_probe.json (22/10/2026) ---
             if (state["config"].get("forward_probe") or {}).get("enabled", True):
                 try:
