@@ -241,3 +241,140 @@ async def trace(rpc, q: str, cfg: dict | None = None, pick: str | None = None) -
     return {"q": q, "matches": found, "selected": sel, "link_field": link, "docs": docs, "events": ev, "milestones": ms, "steps": steps,
             "start_th": _th(start), "end_th": _th(end) if end else "", "finished": finished, "total_days": total_days, "stuck": stuck,
             "generated_th": (now + timedelta(hours=7)).strftime("%Y-%m-%d %H:%M")}
+
+
+# ============================================================
+#  📦 ค้นจากชื่อสินค้า: ของชิ้นนี้มี PR / PO ค้างไหม · Lot ล่าสุดเข้าครบหรือยัง (18/11/2026) · read-only
+# ============================================================
+# เจ้าของ: "อยากได้ Tab ที่ Search ชื่อ Product แล้วรู้เลยว่าของชิ้นนี้มีเปิด PR ไปไหม หรือไม่มีเลย เป็น PO ยัง
+#   เช่น Nabota 200 U แล้วรู้เลยว่า Lot ล่าสุดเข้ามาครบแล้ว จะสั่งใหม่ก็เปิดเพิ่ม"
+# ที่มา: product.product (ชื่อ/รหัส) → product.request.line (+หัว purchase.request) → purchase.order.line (+หัว PO, ยอดสั่ง/รับแล้ว)
+#   → stock.move ขาเข้า (picking type incoming, done) + stock.move.line (lot) · ย้อนหลัง days วัน (ค่าตั้งต้น 365)
+PR_LINE_MODEL = "product.request.line"
+PR_QTY_FIELDS = ("amount_required", "product_qty", "product_uom_qty", "qty", "quantity")
+PR_WAIT = ("draft", "department_approve", "head_of_approve")
+PO_WAIT = ("draft", "sent", "to approve")
+
+
+async def product_search(rpc, q: str, limit: int = 20) -> list[dict]:
+    q = (q or "").strip()
+    toks = [t for t in q.split() if t]
+    if not toks:
+        return []
+    pf = await _fields(rpc, "product.product")
+    dom_name = [["name", "ilike", t] for t in toks]
+    doms = [dom_name, [["default_code", "ilike", q]]]
+    if "ref_old_id" in pf:
+        doms.append([["ref_old_id", "ilike", q]])
+    want = _want(pf, ["display_name", "name", "default_code", "ref_old_id", "uom_id", "company_id"])
+    seen, out = set(), []
+    for d in doms:
+        for p in await _safe(rpc.search_read("product.product", d, want, limit=limit, order="id desc"), []):
+            if p["id"] in seen:
+                continue
+            seen.add(p["id"])
+            out.append({"id": p["id"], "name": p.get("display_name") or p.get("name"), "code": p.get("default_code") or "",
+                        "ref": p.get("ref_old_id") or "", "uom": _nm(p.get("uom_id")), "company": _nm(p.get("company_id"))})
+    ql = q.lower()
+    out.sort(key=lambda p: (not (p["code"].lower() == ql or p["ref"].lower() == ql), len(p["name"] or "")))
+    return out[:limit]
+
+
+async def product_trace(rpc, q: str, cfg: dict | None = None, pick: str | None = None, days: int = 365) -> dict:
+    cfg = cfg or {}
+    now = datetime.utcnow()
+    since = (now - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+    if pick:
+        prods = await _safe(rpc.read("product.product", [int(pick)], ["display_name", "default_code", "uom_id"]), [])
+        found = [{"id": p["id"], "name": p.get("display_name"), "code": p.get("default_code") or "", "uom": _nm(p.get("uom_id"))} for p in prods]
+        sel = found[0] if found else None
+    else:
+        found = await product_search(rpc, q)
+        ql = (q or "").strip().lower()
+        exact = [p for p in found if p["code"].lower() == ql or p["ref"].lower() == ql]
+        sel = exact[0] if len(exact) == 1 else (found[0] if len(found) == 1 else None)
+    if not found:
+        return {"q": q, "matches": [], "error": "ไม่พบสินค้าที่ชื่อ/รหัสตรงกับ “%s”" % q}
+    if not sel:
+        return {"q": q, "matches": found, "need_pick": True}
+    pid = sel["id"]
+    # ---- PR lines ----
+    lf = await _fields(rpc, PR_LINE_MODEL)
+    rel = next((n for n, m in lf.items() if m.get("type") == "many2one" and m.get("relation") == "purchase.request"), None)
+    qf = next((f for f in PR_QTY_FIELDS if f in lf), None)
+    prl = await _safe(rpc.search_read(PR_LINE_MODEL, [["product_id", "=", pid], ["create_date", ">=", since]],
+                                      [f for f in (rel, qf, "create_date") if f], limit=200, order="id desc"), []) if rel else []
+    pr_ids = sorted({_ids(l.get(rel))[0] for l in prl if _ids(l.get(rel))})
+    prf = await _fields(rpc, "purchase.request")
+    prs = {p["id"]: p for p in await _safe(rpc.read("purchase.request", pr_ids, _want(prf, ["name", "state", "create_date", "employee_id", "company_id"])), [])} if pr_ids else {}
+    pr_sel = _sel(prf)
+    # ---- PO lines ----
+    pol = await _safe(rpc.search_read("purchase.order.line", [["product_id", "=", pid], ["create_date", ">=", since]],
+                                      ["order_id", "product_qty", "qty_received", "date_planned", "state", "product_uom", "create_date"], limit=200, order="id desc"), [])
+    po_ids = sorted({_ids(l.get("order_id"))[0] for l in pol if _ids(l.get("order_id"))})
+    pof = await _fields(rpc, "purchase.order")
+    link = pick_link_field(pof, (cfg.get("pr_po") or {}).get("link_field"))
+    pos = {p["id"]: p for p in await _safe(rpc.read("purchase.order", po_ids, _want(pof, ["name", "state", "date_order", "date_approve", "partner_id", "user_id", "company_id"] + ([link] if link else []))), [])} if po_ids else {}
+    po_sel = _sel(pof)
+    pr2po: dict[int, list[str]] = {}
+    for p in pos.values():
+        for i in _ids(p.get(link)) if link else []:
+            pr2po.setdefault(i, []).append(p["name"])
+    # ---- receipts (incoming done) ----
+    smf = await _fields(rpc, "stock.move")
+    rdom = [["product_id", "=", pid], ["state", "=", "done"], ["date", ">=", since]]
+    rdom.append(["picking_code", "=", "incoming"] if "picking_code" in smf else ["picking_type_id.code", "=", "incoming"])
+    qty_f = "quantity" if "quantity" in smf and "quantity_done" not in smf else ("quantity_done" if "quantity_done" in smf else "product_uom_qty")
+    moves = await _safe(rpc.search_read("stock.move", rdom, _want(smf, ["date", qty_f, "product_uom_qty", "picking_id", "origin", "location_dest_id", "purchase_line_id"]),
+                                        limit=50, order="date desc"), [])
+    mlots: dict[int, list[str]] = {}
+    if moves:
+        mlf = await _fields(rpc, "stock.move.line")
+        for ml in await _safe(rpc.search_read("stock.move.line", [["move_id", "in", [m["id"] for m in moves]]], _want(mlf, ["move_id", "lot_id", "lot_name", "expiration_date"]), limit=500), []):
+            nm = _nm(ml.get("lot_id")) or ml.get("lot_name") or ""
+            if nm:
+                mlots.setdefault(_ids(ml.get("move_id"))[0], []).append(nm)
+    # ---- assemble ----
+    pr_rows = []
+    for l in prl:
+        p = prs.get(_ids(l.get(rel))[0]) if _ids(l.get(rel)) else None
+        if not p:
+            continue
+        st = p.get("state")
+        conv = pr2po.get(p["id"], [])
+        status = ("ยกเลิก" if st == "cancel" else f"มี PO แล้ว ({', '.join(conv)})" if conv else "รออนุมัติ" if st in PR_WAIT
+                  else "อนุมัติแล้ว — ยังไม่เปิด PO" if st == "approved" else pr_sel.get(st, st))
+        pr_rows.append({"name": p["name"], "state": st, "state_lbl": pr_sel.get(st, st), "qty": l.get(qf) if qf else None, "created_th": _th(p.get("create_date")),
+                        "by": _nm(p.get("employee_id")), "company": _nm(p.get("company_id")), "pos": conv, "status": status,
+                        "open": st not in ("cancel", "done", "rfq") and not conv})
+    po_rows = []
+    for l in pol:
+        p = pos.get(_ids(l.get("order_id"))[0]) if _ids(l.get("order_id")) else None
+        if not p:
+            continue
+        st, oq, rq = p.get("state"), float(l.get("product_qty") or 0), float(l.get("qty_received") or 0)
+        out = max(0.0, oq - rq)
+        status = ("ยกเลิก" if st == "cancel" else "รอยืนยัน PO" if st in PO_WAIT else "รับครบแล้ว" if out <= 1e-9 else f"ค้างรับ {round(out, 2):g}" if rq > 0 else "ยังไม่ได้รับของ")
+        po_rows.append({"name": p["name"], "state": st, "state_lbl": po_sel.get(st, st), "ordered": oq, "received": rq, "outstanding": round(out, 3),
+                        "uom": _nm(l.get("product_uom")), "vendor": _nm(p.get("partner_id")), "buyer": _nm(p.get("user_id")),
+                        "date_th": _th(p.get("date_order")), "planned_th": _th(l.get("date_planned")), "company": _nm(p.get("company_id")),
+                        "status": status, "open": st not in ("cancel",) and (st in PO_WAIT or out > 1e-9)})
+    rc_rows = [{"date_th": _th(m.get("date")), "qty": m.get(qty_f) or m.get("product_uom_qty"), "picking": _nm(m.get("picking_id")), "origin": m.get("origin") or "",
+                "dest": _nm(m.get("location_dest_id")), "lots": sorted(set(mlots.get(m["id"], [])))} for m in moves]
+    open_po = [r for r in po_rows if r["open"] and r["state"] not in PO_WAIT]
+    wait_po = [r for r in po_rows if r["open"] and r["state"] in PO_WAIT]
+    open_pr = [r for r in pr_rows if r["open"]]
+    last = rc_rows[0] if rc_rows else None
+    if open_po:
+        tot = round(sum(r["outstanding"] for r in open_po), 3)
+        verdict = {"k": "po_open", "txt": f"🚚 มี PO ค้างรับ {tot:g} {open_po[0]['uom']} ({', '.join(r['name'] for r in open_po)}) — ของกำลังมา ยังไม่ต้องเปิดใหม่ (ตามเร่งผู้ขายแทน)"}
+    elif wait_po:
+        verdict = {"k": "po_wait", "txt": f"⏳ มี PO รอยืนยัน ({', '.join(r['name'] for r in wait_po)}) — ยังไม่ต้องเปิด PR ใหม่ ตามให้ยืนยัน PO"}
+    elif open_pr:
+        verdict = {"k": "pr_open", "txt": f"📝 มี PR ค้าง ({', '.join(r['name'] + ' · ' + r['status'] for r in open_pr)}) — ยังไม่ต้องเปิดซ้ำ ตามให้อนุมัติ/เปิด PO"}
+    elif last:
+        verdict = {"k": "clear", "txt": f"✅ ไม่มี PR/PO ค้าง — ของเข้าครั้งล่าสุด {last['date_th']} จำนวน {last['qty']:g}{(' · Lot ' + ', '.join(last['lots'])) if last['lots'] else ''} → ถ้าจะสั่งใหม่ เปิด PR ได้เลย"}
+    else:
+        verdict = {"k": "none", "txt": f"⚪ ไม่มีการเปิด PR/PO และไม่มีของเข้าในรอบ {days} วัน — ถ้าต้องใช้ เปิด PR ใหม่ได้"}
+    return {"q": q, "matches": found, "product": sel, "days": days, "verdict": verdict, "prs": pr_rows, "pos": po_rows, "receipts": rc_rows,
+            "last_receipt": last, "generated_th": (now + timedelta(hours=7)).strftime("%Y-%m-%d %H:%M")}

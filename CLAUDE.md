@@ -1261,3 +1261,9 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 - ปัญหา: Note ที่พิมพ์ในกล่องเปิด PR ของ dp ไม่ขึ้นแท็บ Notes ใน Odoo — เดิม build_vals เขียนเฉพาะ `description`.
 - `odoo/pr_create.py`: `find_note_field()` (config `pr_create.note_field` → arch ฟอร์ม page Notes/หมายเหตุ → ชื่อที่พบบ่อย) + `_note_val()` (html → `<p>` ต่อบรรทัด) · `create_pr` เก็บ `desc["note_field"]` · ฟิลด์ Notes ≠ description: Notes = ข้อความคนพิมพ์ + Target date · description = เหตุผลระบบเหมือนเดิม · ผลลัพธ์ (detail) บอกช่องที่ลง/เหตุผลถ้าหาไม่เจอ.
 - `ui/server.py` `/api/pr_fields` เพิ่ม `note_field`. ถ้าเดาผิด: ตั้ง `pr_create: {note_field: <ชื่อฟิลด์>}` ใน config.yaml.
+
+
+## 18 พ.ย. 2569 (4) — 📦 /api/product_trace: ค้นชื่อสินค้า → PR / PO / ของเข้าล่าสุด (ให้แท็บ "สินค้านี้สั่งไปหรือยัง" ของ dp)
+- `odoo/doc_trace.py` เพิ่ม `product_search()` + `product_trace(rpc, q, cfg, pick, days=365)`: product.request.line (many2one → purchase.request หาจาก fields_get) · purchase.order.line (+หัว PO, PR link) · stock.move incoming done + stock.move.line lot · verdict po_open / po_wait / pr_open / clear / none. read-only.
+- `ui/server.py`: `GET /api/product_trace?q=&pick=&days=` (30–730 วัน · ใต้ lock). dp เรียกผ่าน `/api/prod-trace`.
+- ทดสอบ rpc จำลองเท่านั้น — รอบแรกกับ Odoo จริงให้ลองค้นสินค้าที่รู้ผล (เช่น Nabota 200 U).

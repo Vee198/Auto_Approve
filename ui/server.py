@@ -540,6 +540,18 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": (str(e).splitlines() or [repr(e)])[0][:300]}, status_code=500)
 
+    @app.get("/api/product_trace")
+    async def product_trace_api(q: str = "", pick: str = "", days: int = 365):
+        """📦 ค้นชื่อ/รหัสสินค้า → PR / PO / ของเข้าล่าสุด (read-only · 18/11/2026) — dp เรียกผ่าน /api/prod-trace"""
+        from odoo.doc_trace import product_trace
+        if len((q or "").strip()) < 2 and not pick:
+            return JSONResponse({"error": "พิมพ์ชื่อหรือรหัสสินค้าอย่างน้อย 2 ตัวอักษร"}, status_code=400)
+        async with lock:
+            try:
+                return await product_trace(state["session"].rpc, q, state["config"], pick or None, max(30, min(730, int(days or 365))))
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": (str(e).splitlines() or [repr(e)])[0][:300]}, status_code=500)
+
     @app.get("/api/pr_po_diag")
     async def pr_po_diag():
         """ตรวจฟิลด์เชื่อม PR↔PO / วัน approved ที่โมดูล KPI เจอ (read-only) — เปิดใน browser ได้เลย"""
