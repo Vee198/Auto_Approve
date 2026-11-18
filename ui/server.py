@@ -528,6 +528,18 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             print(f"[pr_po] ! คำนวณ KPI PR→PO ไม่ได้: {e}")
             return {"error": (str(e).splitlines() or [repr(e)])[0], "sla": int(cfg.get("sla_days") or 7), "year": year}
 
+    @app.get("/api/doc_trace")
+    async def doc_trace(q: str = "", pick: str = ""):
+        """🔎 ไล่ Timeline PR → PO → รับของ → บิล ของเลขเอกสาร q (read-only · 18/11/2026) — dp เรียกผ่าน /api/doc-trace"""
+        from odoo.doc_trace import trace
+        if len((q or "").strip()) < 3:
+            return JSONResponse({"error": "พิมพ์เลข PR/PO อย่างน้อย 3 ตัวอักษร"}, status_code=400)
+        async with lock:
+            try:
+                return await trace(state["session"].rpc, q, state["config"], pick or None)
+            except Exception as e:  # noqa: BLE001
+                return JSONResponse({"error": (str(e).splitlines() or [repr(e)])[0][:300]}, status_code=500)
+
     @app.get("/api/pr_po_diag")
     async def pr_po_diag():
         """ตรวจฟิลด์เชื่อม PR↔PO / วัน approved ที่โมดูล KPI เจอ (read-only) — เปิดใน browser ได้เลย"""
@@ -902,9 +914,11 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         async with lock:
             try:
                 d = await describe(state["session"].rpc)
+                from odoo.pr_create import find_note_field
+                nf = await find_note_field(state["session"].rpc, d["pr_fields"], (state["config"].get("pr_create") or {}).get("note_field"))
             except Exception as e:  # noqa: BLE001
                 return JSONResponse({"error": str(e)}, status_code=500)
-        return {"line_field": d["line_field"], "pr_required": d["pr_required"], "line_required": d["line_required"],
+        return {"note_field": nf, "line_field": d["line_field"], "pr_required": d["pr_required"], "line_required": d["line_required"],
                 "pr_labels": {k: (d["pr_fields"].get(k) or {}).get("string") for k in d["pr_required"]},
                 "line_labels": {k: (d["line_fields"].get(k) or {}).get("string") for k in d["line_required"]}}
 

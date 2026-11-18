@@ -1,0 +1,243 @@
+"""
+🔎 ค้นหา PR / PO แล้วไล่ Timeline ทั้งสาย PR → อนุมัติ → PO → ยืนยัน → รับของ → บิล (18/11/2026) · read-only ล้วน
+
+เจ้าของ (dp): "ขอ Tab ไว้ Search หา PO number, PR Number ดู Timeline ว่าจาก PR ถึงส่งของจนจบ ใช้เวลาตั้งแต่วันไหนถึงวันไหน
+  Approve โดยใคร รวม Process กี่วัน — อยากรู้ว่าเปิดซื้อของไปชิ้นหนึ่ง มันไปติดตรงไหน จากใคร วันไหน เวลาไหน"
+ที่มา (Odoo):
+  purchase.request  — ชื่อ/สร้างโดย/วันสร้าง/state · ประวัติเปลี่ยน state (mail.tracking.value + ผู้เขียน mail.message = คนกด)
+  purchase.order    — ผูกกับ PR ด้วย pr_po.pick_link_field (purchase_request_ids …) · buyer (user_id) · ประวัติ state (to approve → purchase …)
+  stock.picking     — ใบรับของของ PO (purchase_id หรือ origin = เลข PO) · date_done + ใครกด Validate (tracking state → done)
+  account.move      — บิลผู้ขาย (invoice_origin = เลข PO · in_invoice) ถ้ามีสิทธิ์อ่าน
+  mail.activity     — งานที่ค้างอยู่บนเอกสาร = "ตอนนี้รอใคร"
+เวลาทั้งหมดส่งเป็น UTC 'YYYY-MM-DD HH:MM:SS' + ฟิลด์ th (เวลาไทย) · ฝั่ง dp เรียกผ่าน /api/doc-trace (proxy มาที่ /api/doc_trace ของบอท)
+"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from .pr_po import _fields, _ids, pick_link_field
+
+MAX_MATCH = 15
+
+
+def _dt(v):
+    if not v:
+        return None
+    s = str(v)
+    try:
+        return datetime.strptime(s[:19], "%Y-%m-%d %H:%M:%S") if len(s) > 10 else datetime.strptime(s[:10], "%Y-%m-%d")
+    except ValueError:
+        return None
+
+
+def _th(v) -> str:
+    d = _dt(v)
+    return (d + timedelta(hours=7)).strftime("%Y-%m-%d %H:%M") if d else ""
+
+
+def _nm(v) -> str:
+    return v[1] if isinstance(v, (list, tuple)) and len(v) > 1 else (v or "") if isinstance(v, str) else ""
+
+
+def _sel(fields: dict, name: str = "state") -> dict:
+    return {k: str(l) for k, l in (fields.get(name, {}).get("selection") or [])}
+
+
+async def _safe(coro, default):
+    try:
+        return await coro
+    except Exception:  # noqa: BLE001 — โมเดล/ฟิลด์ไม่มีหรือไม่มีสิทธิ์ → ข้ามส่วนนั้น
+        return default
+
+
+async def _state_history(rpc, model: str, ids: list[int]) -> dict[int, list[dict]]:
+    """{res_id: [{ts, who, old, new}]} จาก mail.tracking.value ของฟิลด์ state (เรียงเวลา)"""
+    if not ids:
+        return {}
+    tf = await _fields(rpc, "mail.tracking.value", ("type", "relation"))
+    fld = "field_id" if "field_id" in tf else ("field" if "field" in tf else None)
+    if not fld or "mail_message_id" not in tf:
+        return {}
+    vals = await _safe(rpc.search_read("mail.tracking.value",
+                                       [["mail_message_id.model", "=", model], ["mail_message_id.res_id", "in", ids], [fld + ".name", "=", "state"]],
+                                       ["mail_message_id", "old_value_char", "new_value_char", "create_date"], limit=5000, order="id asc"), [])
+    if not vals:
+        return {}
+    mids = sorted({v["mail_message_id"][0] for v in vals if v.get("mail_message_id")})
+    msgs = {m["id"]: m for m in await _safe(rpc.read("mail.message", mids, ["res_id", "date", "author_id"]), [])}
+    out: dict[int, list[dict]] = {}
+    for v in vals:
+        m = msgs.get((v.get("mail_message_id") or [0])[0])
+        if not m:
+            continue
+        out.setdefault(m["res_id"], []).append({"ts": m.get("date") or v.get("create_date"), "who": _nm(m.get("author_id")),
+                                                "old": v.get("old_value_char") or "", "new": v.get("new_value_char") or ""})
+    for k in out:
+        out[k].sort(key=lambda e: str(e["ts"]))
+    return out
+
+
+async def _activities(rpc, model: str, ids: list[int]) -> dict[int, list[dict]]:
+    if not ids:
+        return {}
+    acts = await _safe(rpc.search_read("mail.activity", [["res_model", "=", model], ["res_id", "in", ids]],
+                                       ["res_id", "user_id", "summary", "activity_type_id", "date_deadline", "create_date"], limit=500), [])
+    out: dict[int, list[dict]] = {}
+    for a in acts:
+        out.setdefault(a["res_id"], []).append({"user": _nm(a.get("user_id")), "what": a.get("summary") or _nm(a.get("activity_type_id")),
+                                                "deadline": a.get("date_deadline") or "", "since": a.get("create_date") or "", "since_th": _th(a.get("create_date"))})
+    return out
+
+
+def _want(fields: dict, names) -> list[str]:
+    return [f for f in names if f in fields]
+
+
+async def search(rpc, q: str) -> dict:
+    """หาเอกสารที่ชื่อ (เลข) ตรง/คล้าย q · คืน {matches:[{model, id, name, state, date}]}"""
+    q = (q or "").strip()
+    if len(q) < 3:
+        return {"matches": []}
+    out = []
+    for model, kind in (("purchase.request", "PR"), ("purchase.order", "PO")):
+        rows = await _safe(rpc.search_read(model, [["name", "ilike", q]], ["name", "state", "create_date", "company_id"], limit=MAX_MATCH, order="id desc"), [])
+        out += [{"model": model, "kind": kind, "id": r["id"], "name": r["name"], "state": r.get("state"), "company": _nm(r.get("company_id")),
+                 "created_th": _th(r.get("create_date")), "exact": r["name"].strip().lower() == q.lower()} for r in rows]
+    out.sort(key=lambda m: (not m["exact"], m["kind"], m["name"]))
+    return {"matches": out[:MAX_MATCH]}
+
+
+async def trace(rpc, q: str, cfg: dict | None = None, pick: str | None = None) -> dict:
+    """q = เลข PR/PO (บางส่วนได้) · pick = 'purchase.order:123' เลือกตัวที่จะไล่ (ถ้าเจอหลายใบ)"""
+    cfg = cfg or {}
+    found = (await search(rpc, q))["matches"]
+    if not found:
+        return {"q": q, "matches": [], "error": "ไม่พบ PR/PO ที่ตรงกับ “%s”" % q}
+    sel = None
+    if pick and ":" in pick:
+        m, i = pick.split(":", 1)
+        sel = next((x for x in found if x["model"] == m and str(x["id"]) == i), None)
+    sel = sel or next((x for x in found if x["exact"]), None) or (found[0] if len(found) == 1 else None)
+    if not sel:
+        return {"q": q, "matches": found, "need_pick": True}
+    prf, pof = await _fields(rpc, "purchase.request"), await _fields(rpc, "purchase.order")
+    link = pick_link_field(pof, (cfg.get("pr_po") or {}).get("link_field"))
+    pr_ids: list[int] = []
+    po_ids: list[int] = []
+    if sel["model"] == "purchase.request":
+        pr_ids = [sel["id"]]
+        if link:
+            po_ids = [p["id"] for p in await _safe(rpc.search_read("purchase.order", [[link, "in", pr_ids]], ["id"], limit=50), [])]
+    else:
+        po_ids = [sel["id"]]
+        if link:
+            p = await _safe(rpc.read("purchase.order", po_ids, [link]), [])
+            pr_ids = sorted({i for r in p for i in _ids(r.get(link))})
+    pr_sel, po_sel = _sel(prf), _sel(pof)
+    prs = await _safe(rpc.read("purchase.request", pr_ids, _want(prf, ["name", "state", "create_date", "create_uid", "employee_id", "employee_department_id",
+                                                                       "request_date", "urgency", "company_id", "line_ids"])), []) if pr_ids else []
+    pos = await _safe(rpc.read("purchase.order", po_ids, _want(pof, ["name", "state", "create_date", "create_uid", "user_id", "partner_id", "date_order",
+                                                                     "date_approve", "date_planned", "amount_total", "currency_id", "company_id", "order_line"])), []) if po_ids else []
+    po_names = [p["name"] for p in pos]
+    spf = await _fields(rpc, "stock.picking")
+    pk_dom = [["purchase_id", "in", po_ids]] if "purchase_id" in spf else [["origin", "in", po_names]]
+    picks = await _safe(rpc.search_read("stock.picking", pk_dom, _want(spf, ["name", "state", "create_date", "scheduled_date", "date_done", "origin",
+                                                                            "purchase_id", "picking_type_id", "location_dest_id"]), limit=100, order="id asc"), []) if po_ids else []
+    pk_sel = _sel(spf)
+    bills = await _safe(rpc.search_read("account.move", [["invoice_origin", "in", po_names], ["move_type", "=", "in_invoice"]],
+                                        ["name", "state", "create_date", "invoice_date", "create_uid", "payment_state", "amount_total"], limit=50, order="id asc"), []) if po_names else []
+    h_pr, h_po, h_pk = (await _state_history(rpc, "purchase.request", pr_ids), await _state_history(rpc, "purchase.order", po_ids),
+                        await _state_history(rpc, "stock.picking", [p["id"] for p in picks]))
+    a_pr, a_po, a_pk = (await _activities(rpc, "purchase.request", pr_ids), await _activities(rpc, "purchase.order", po_ids),
+                        await _activities(rpc, "stock.picking", [p["id"] for p in picks if p.get("state") not in ("done", "cancel")]))
+    ev: list[dict] = []
+
+    def add(ts, doc, kind, step, label, who="", extra=""):
+        if ts:
+            ev.append({"ts": str(ts)[:19], "th": _th(ts), "doc": doc, "kind": kind, "step": step, "label": label, "who": who or "", "extra": extra})
+
+    docs = []
+    for p in prs:
+        add(p.get("create_date"), p["name"], "PR", "pr_create", "สร้าง PR", _nm(p.get("create_uid")) or _nm(p.get("employee_id")),
+            _nm(p.get("employee_department_id")))
+        for e in h_pr.get(p["id"], []):
+            add(e["ts"], p["name"], "PR", "pr_state", f"{e['old'] or '—'} → {e['new']}", e["who"])
+        docs.append({"kind": "PR", "name": p["name"], "state": p.get("state"), "state_lbl": pr_sel.get(p.get("state"), p.get("state")),
+                     "by": _nm(p.get("employee_id")) or _nm(p.get("create_uid")), "dept": _nm(p.get("employee_department_id")),
+                     "created_th": _th(p.get("create_date")), "lines": len(p.get("line_ids") or []), "company": _nm(p.get("company_id")),
+                     "waiting": a_pr.get(p["id"], [])})
+    for p in pos:
+        add(p.get("create_date"), p["name"], "PO", "po_create", "สร้าง PO (RFQ)", _nm(p.get("create_uid")), "ผู้ขาย " + _nm(p.get("partner_id")))
+        for e in h_po.get(p["id"], []):
+            add(e["ts"], p["name"], "PO", "po_state", f"{e['old'] or '—'} → {e['new']}", e["who"])
+        if p.get("date_approve") and not any(e["new"] and po_sel.get("purchase", "Purchase Order").lower() == e["new"].lower() for e in h_po.get(p["id"], [])):
+            add(p.get("date_approve"), p["name"], "PO", "po_confirm", "ยืนยัน PO (date_approve)", "")
+        docs.append({"kind": "PO", "name": p["name"], "state": p.get("state"), "state_lbl": po_sel.get(p.get("state"), p.get("state")),
+                     "buyer": _nm(p.get("user_id")), "vendor": _nm(p.get("partner_id")), "amount": p.get("amount_total"),
+                     "created_th": _th(p.get("create_date")), "approved_th": _th(p.get("date_approve")), "planned_th": _th(p.get("date_planned")),
+                     "lines": len(p.get("order_line") or []), "company": _nm(p.get("company_id")), "waiting": a_po.get(p["id"], [])})
+    for k in picks:
+        add(k.get("create_date"), k["name"], "GR", "gr_create", "สร้างใบรับของ", "", "นัด " + _th(k.get("scheduled_date")))
+        hk = h_pk.get(k["id"], [])
+        for e in hk:
+            add(e["ts"], k["name"], "GR", "gr_state", f"{e['old'] or '—'} → {e['new']}", e["who"])
+        if k.get("date_done") and not any(pk_sel.get("done", "Done").lower() == (e["new"] or "").lower() for e in hk):
+            add(k.get("date_done"), k["name"], "GR", "gr_done", "รับของเสร็จ (Validate)", "")
+        docs.append({"kind": "GR", "name": k["name"], "state": k.get("state"), "state_lbl": pk_sel.get(k.get("state"), k.get("state")),
+                     "po": _nm(k.get("purchase_id")) or k.get("origin") or "", "scheduled_th": _th(k.get("scheduled_date")), "done_th": _th(k.get("date_done")),
+                     "dest": _nm(k.get("location_dest_id")), "waiting": a_pk.get(k["id"], [])})
+    for b in bills:
+        add(b.get("create_date"), b["name"] or "(บิลร่าง)", "BILL", "bill_create", "สร้างบิลผู้ขาย", _nm(b.get("create_uid")), "วันที่บิล " + str(b.get("invoice_date") or "–"))
+        docs.append({"kind": "BILL", "name": b["name"] or "(ร่าง)", "state": b.get("state"), "state_lbl": b.get("state"), "pay": b.get("payment_state"),
+                     "amount": b.get("amount_total"), "created_th": _th(b.get("create_date")), "waiting": []})
+    ev.sort(key=lambda e: e["ts"])
+    for i, e in enumerate(ev):
+        prev = _dt(ev[i - 1]["ts"]) if i else None
+        e["gap_h"] = round((_dt(e["ts"]) - prev).total_seconds() / 3600, 1) if prev else None
+
+    # ---- milestones / สรุป ----
+    def first(pred):
+        return next((e for e in ev if pred(e)), None)
+
+    def last(pred):
+        return next((e for e in reversed(ev) if pred(e)), None)
+    appr_lbl = pr_sel.get("approved", "Approved").lower()
+    conf_lbl = po_sel.get("purchase", "Purchase Order").lower()
+    done_lbl = pk_sel.get("done", "Done").lower()
+    ms = {
+        "pr_create": first(lambda e: e["step"] == "pr_create"),
+        "pr_approved": last(lambda e: e["kind"] == "PR" and e["step"] == "pr_state" and e["label"].lower().endswith(appr_lbl)),
+        "po_create": first(lambda e: e["step"] == "po_create"),
+        "po_confirm": first(lambda e: e["kind"] == "PO" and (e["step"] == "po_confirm" or (e["step"] == "po_state" and e["label"].lower().endswith(conf_lbl)))),
+        "gr_first": first(lambda e: e["kind"] == "GR" and (e["step"] == "gr_done" or (e["step"] == "gr_state" and e["label"].lower().endswith(done_lbl)))),
+    }
+    open_picks = [k for k in picks if k.get("state") not in ("done", "cancel")]
+    ms["gr_last"] = None if open_picks else last(lambda e: e["kind"] == "GR" and (e["step"] == "gr_done" or (e["step"] == "gr_state" and e["label"].lower().endswith(done_lbl))))
+    ms = {k: ({"ts": v["ts"], "th": v["th"], "who": v["who"], "doc": v["doc"]} if v else None) for k, v in ms.items()}
+    start = ev[0]["ts"] if ev else None
+    finished = bool(ms["gr_last"])
+    end = ms["gr_last"]["ts"] if finished else None
+    now = datetime.utcnow()
+    total_days = round(((_dt(end) if end else now) - _dt(start)).total_seconds() / 86400, 1) if start else None
+    order = ["pr_create", "pr_approved", "po_create", "po_confirm", "gr_first", "gr_last"]
+    steps = []
+    labels = {"pr_create": "PR สร้าง → อนุมัติครบ", "pr_approved": "อนุมัติ PR → เปิด PO", "po_create": "เปิด PO → ยืนยัน PO",
+              "po_confirm": "ยืนยัน PO → รับของครั้งแรก", "gr_first": "รับของครั้งแรก → รับครบ"}
+    for a, b in zip(order, order[1:]):
+        if ms[a] or ms[b]:
+            da, db = _dt(ms[a]["ts"]) if ms[a] else None, _dt(ms[b]["ts"]) if ms[b] else None
+            steps.append({"key": a, "label": labels[a], "from_th": ms[a]["th"] if ms[a] else "", "to_th": ms[b]["th"] if ms[b] else "",
+                          "days": round((db - da).total_seconds() / 86400, 1) if da and db else None,
+                          "open_days": round((now - da).total_seconds() / 86400, 1) if da and not db else None})
+    # ---- ตอนนี้ติดที่ไหน ----
+    stuck = None
+    if not finished:
+        waits = [dict(w, doc=d["name"], kind=d["kind"]) for d in docs for w in d.get("waiting") or []]
+        lastev = ev[-1] if ev else None
+        cur = next((d for d in docs[::-1] if d["kind"] in ("GR", "PO", "PR") and d.get("state") not in ("done", "cancel")), None)
+        stuck = {"doc": cur["name"] if cur else (lastev["doc"] if lastev else ""), "state": cur["state_lbl"] if cur else "",
+                 "since_th": lastev["th"] if lastev else "", "days": round((now - _dt(lastev["ts"])).total_seconds() / 86400, 1) if lastev else None,
+                 "last": lastev["label"] if lastev else "", "last_who": lastev["who"] if lastev else "", "waiting": waits}
+    return {"q": q, "matches": found, "selected": sel, "link_field": link, "docs": docs, "events": ev, "milestones": ms, "steps": steps,
+            "start_th": _th(start), "end_th": _th(end) if end else "", "finished": finished, "total_days": total_days, "stuck": stuck,
+            "generated_th": (now + timedelta(hours=7)).strftime("%Y-%m-%d %H:%M")}

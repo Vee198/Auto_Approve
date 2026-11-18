@@ -169,6 +169,56 @@ async def draft_buttons(rpc: OdooRPC) -> dict:
     return {"buttons": sorted(seen.values(), key=lambda b: b["name"]), "view_note": view_note}
 
 
+# 18/11/2026: เจ้าของ — "ตอนเปิด PR พิมพ์ Note ใน dp แล้วไม่ขึ้นแท็บ Notes ใน Odoo" → เดิมเขียนลง `description` เท่านั้น
+#   (ถ้าโมดูลนี้ไม่มี description หรือแท็บ Notes เป็นฟิลด์อื่น ข้อความจะหายเงียบ) · หา "ฟิลด์ของแท็บ Notes" จากระบบจริง ไม่เดา:
+#   1) config.yaml → pr_create.note_field  2) arch ฟอร์ม: <page> ที่ string มี note/หมายเหตุ → <field> ตัวแรกที่เป็น text/html/char เขียนได้
+#   3) ชื่อที่พบบ่อย (description, note, notes, remark …) ที่เป็น text/html เขียนได้ · อ่านอย่างเดียว · จำผลไว้ต่อ process
+NOTE_FIELD_CANDS = ("description", "note", "notes", "remark", "remarks", "internal_note", "comment", "comments", "reason")
+_NOTE_FIELD_CACHE: dict = {}
+
+
+async def find_note_field(rpc: OdooRPC, pr_fields: dict, forced: str | None = None) -> dict:
+    """คืน {field, type, src} หรือ {field: None, src: เหตุผล}"""
+    ok = lambda n: n in pr_fields and pr_fields[n].get("type") in ("text", "html", "char") and not pr_fields[n].get("readonly")
+    if forced:
+        return {"field": forced, "type": (pr_fields.get(forced) or {}).get("type"), "src": "config pr_create.note_field"} if forced in pr_fields \
+            else {"field": None, "src": f"config pr_create.note_field = {forced} แต่ไม่มีฟิลด์นี้ใน {PR_MODEL}"}
+    if "v" in _NOTE_FIELD_CACHE:
+        return _NOTE_FIELD_CACHE["v"]
+    res = None
+    try:
+        import xml.etree.ElementTree as ET
+        try:
+            view = await rpc.call(PR_MODEL, "get_view", [], {"view_type": "form"})
+        except OdooError:
+            view = await rpc.call(PR_MODEL, "fields_view_get", [], {"view_type": "form"})
+        root = ET.fromstring((view or {}).get("arch") or "<form/>")
+        for pg in root.iter("page"):
+            lbl = (pg.get("string") or pg.get("name") or "").lower()
+            if "note" in lbl or "หมายเหตุ" in lbl or "remark" in lbl:
+                for fe in pg.iter("field"):
+                    n = fe.get("name")
+                    if n and ok(n):
+                        res = {"field": n, "type": pr_fields[n].get("type"), "src": f"แท็บ “{pg.get('string') or pg.get('name')}” ในฟอร์ม"}
+                        break
+            if res:
+                break
+    except Exception:  # noqa: BLE001 — อ่าน arch ไม่ได้ → ใช้ชื่อที่พบบ่อยแทน
+        res = None
+    if not res:
+        n = next((c for c in NOTE_FIELD_CANDS if ok(c) and pr_fields[c].get("type") in ("text", "html")), None)
+        res = {"field": n, "type": (pr_fields.get(n) or {}).get("type"), "src": "ชื่อฟิลด์ที่พบบ่อย"} if n else {"field": None, "src": "หาไม่เจอ — ตั้ง pr_create.note_field ใน config.yaml (ดู /api/pr_fields)"}
+    _NOTE_FIELD_CACHE["v"] = res
+    return res
+
+
+def _note_val(text: str, ftype: str | None) -> str:
+    if ftype == "html":
+        import html as _h
+        return "".join(f"<p>{_h.escape(line) or '<br/>'}</p>" for line in text.split("\n"))
+    return text
+
+
 async def resolve_products(rpc: OdooRPC, rows: list[dict], company_id: int) -> dict[str, dict]:
     """
     หา product.product ของแต่ละแถวในคิว · คืน {queue_id: {product_id, uom_id, name, matched_by}}
@@ -402,13 +452,19 @@ async def build_vals(rpc: OdooRPC, company_id: int, rows: list[dict], products: 
             pf = desc["pr_fields"].get(n)
             if pf and not pf.get("readonly") and pf.get("type") in ("date", "datetime"):
                 vals[n] = targets[-1] if pf.get("type") == "date" else targets[-1] + " 00:00:00"   # หัวใบ = วันที่ต้องการของ "ช้าสุด" ในชุด (บรรทัดมีของตัวเอง)
-    if "description" in desc["pr_fields"] and (detail.get("notes") or targets):
+    nf = (desc.get("note_field") or {}).get("field")
+    if (detail.get("notes") or targets) and (nf or "description" in desc["pr_fields"]):
         head = list(detail.get("notes") or [])
         if targets:
             tline = f"Target date: {targets[0]}" if len(targets) == 1 else f"Target date: {targets[0]} – {targets[-1]} (ดูรายบรรทัด)"
             if not any(targets[0] in h for h in head):     # dp ใส่วันที่ไว้ใน Note แล้ว → ไม่ซ้ำ
                 head.append(tline)
-        vals["description"] = ("\n".join(head) + "\n" + (note or "จาก Demand Planning Dashboard (DP-Forecast)"))[:1000]
+        if nf and nf != "description":
+            # 18/11/2026: แท็บ Notes เป็นคนละฟิลด์กับ description → Notes = เฉพาะที่คนพิมพ์ (+ Target date) · description = เหตุผลระบบเหมือนเดิม
+            vals[nf] = _note_val("\n".join(head)[:2000], (desc.get("note_field") or {}).get("type"))
+        else:
+            vals["description"] = _note_val(("\n".join(head) + "\n" + (note or "จาก Demand Planning Dashboard (DP-Forecast)"))[:1000],
+                                            (desc["pr_fields"].get("description") or {}).get("type"))
 
     # 19/09/2026 (รอบ 2): ลองขอ default_get แล้วยัง create() พังเรื่อง assigned_to อยู่ดี — แปลว่า default_get
     # ของ Odoo เครื่องนี้คืนค่าว่างให้ฟิลด์นี้ (ไม่ได้ไม่มีฟิลด์ แค่ไม่มี default) ต้องเติมเอง แต่ **ห้ามเดามั่ว**:
@@ -498,6 +554,7 @@ async def create_pr(rpc: OdooRPC, company_id: int, rows: list[dict], cfg: dict |
     if progress:
         progress("อ่านโครงสร้างใบขอซื้อจาก Odoo…")
     desc = await describe(rpc)
+    desc["note_field"] = await find_note_field(rpc, desc["pr_fields"], ((cfg or {}).get("pr_create") or {}).get("note_field"))
     if progress:
         progress(f"จับคู่สินค้า {len(rows)} รายการ…")
     products = await resolve_products(rpc, rows, company_id)
@@ -533,7 +590,8 @@ async def create_pr(rpc: OdooRPC, company_id: int, rows: list[dict], cfg: dict |
             t = detail["targets"]
             bits.append("Target date " + (t[0] if len(t) == 1 else f"{t[0]} – {t[-1]}") + " (Request Date ของบรรทัด)")
         if detail.get("notes"):
-            bits.append("Note: " + " | ".join(detail["notes"])[:160])
+            nfi = desc.get("note_field") or {}
+            bits.append("Note: " + " | ".join(detail["notes"])[:160] + (f" → ช่อง {nfi['field']} ({nfi.get('src')})" if nfi.get("field") else f" → ⚠ ไม่มีช่อง Note ({nfi.get('src')})"))
         detail_note = " · ".join(bits)
     if dry_run:
         return {"ok": True, "dry_run": True, "pr_id": None, "pr_name": None, "state": None,

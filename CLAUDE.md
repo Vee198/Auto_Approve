@@ -1249,3 +1249,15 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 - `odoo/master_sync.py` ท้ายไฟล์: `MOVES_DAYS=120` · `is_main_loc(name)` = ขึ้นต้น EKW และไม่มี segment RHO/SHO (ตรงกับ dp รอบ 41) · `move_kind(src_main, dst_main, src_usage, dst_usage)` → in_po (supplier) / in_tr (internal, transit) / in_adj · out_use (customer) / out_tr / out_ret (supplier) / out_adj · ย้ายภายในคลังหลัก = ไม่นับ · `fetch_moves()` search_read stock.move.line state=done + `'|' location_id.complete_name =ilike EKW% , location_dest_id.complete_name =ilike EKW%` แบ่งเดือน keyset (MOVES_PAGE 5000) → อ่าน stock.location (complete_name, usage) → รวม (สินค้า, วันเวลาไทย, kind) → code = ref_old_id หรือ default_code · `push_moves()` → dp `POST /api/import/moves` (ก้อนแรก replace ช่วง ≥ from).
 - `ui/server.py` ขั้นส่ง dp: บล็อกใหม่หลัง "ยอดเบิกรายวัน" ก่อน forward_probe · config `master_sync.moves: {enabled: true, days: 120, prefix: EKW}` (ไม่ใส่ = ค่าตั้งต้น) · error → log `[dp] ! ส่ง Product Move ไม่สำเร็จ` ไม่กระทบขั้นอื่น · log `[dp/moves] …`.
 - ต้องใช้ dp รุ่น 18 พ.ย. 2569 (sw dp-v116) ขึ้นไป (มี endpoint) · อ่านอย่างเดียวจาก Odoo · ทดสอบ: py_compile + unit is_main_loc/move_kind เท่านั้น — รอบแรกกับ Odoo จริงให้ดู log จำนวนบรรทัด/สินค้า.
+
+
+## 18 พ.ย. 2569 (2) — 🔎 /api/doc_trace: Timeline PR → อนุมัติ → PO → ยืนยัน → รับของ → บิล (ให้แท็บ "ค้นหา PR/PO" ของ dp)
+- `odoo/doc_trace.py` ใหม่ (read-only): `search(rpc, q)` (purchase.request + purchase.order name ilike ≤15 ใบ, exact มาก่อน) · `trace(rpc, q, cfg, pick)` → เลือกใบ (exact / pick 'model:id' / เจอใบเดียว · หลายใบ = need_pick) → PR↔PO ผ่าน `pr_po.pick_link_field` (config `pr_po.link_field`) → stock.picking (`purchase_id` หรือ `origin`) → account.move (in_invoice, invoice_origin) → ประวัติ state ทุกเอกสาร (`mail.tracking.value` [field_id|field].name = state + `mail.message.author_id/date`) → `mail.activity` (รอใคร) → events (เวลา UTC + th) · milestones · steps (วัน) · stuck · total_days.
+- `ui/server.py`: `GET /api/doc_trace?q=&pick=` (ใต้ lock · error = JSON 500). dp เรียกผ่าน `GET /api/doc-trace` (proxy ไป `DP_BOT_URL` ค่าตั้งต้น http://127.0.0.1:8765) — บอทต้องเปิดอยู่ + login Odoo.
+- ทดสอบ: rpc จำลองใน scratchpad เท่านั้น (ยังไม่ได้รันกับ Odoo จริง) · ส่วนที่อ่านไม่ได้ (ไม่มีสิทธิ์/ไม่มีโมเดล) ข้ามเงียบ.
+
+
+## 18 พ.ย. 2569 (3) — Note จาก dp → แท็บ Notes ของใบ PR (find_note_field)
+- ปัญหา: Note ที่พิมพ์ในกล่องเปิด PR ของ dp ไม่ขึ้นแท็บ Notes ใน Odoo — เดิม build_vals เขียนเฉพาะ `description`.
+- `odoo/pr_create.py`: `find_note_field()` (config `pr_create.note_field` → arch ฟอร์ม page Notes/หมายเหตุ → ชื่อที่พบบ่อย) + `_note_val()` (html → `<p>` ต่อบรรทัด) · `create_pr` เก็บ `desc["note_field"]` · ฟิลด์ Notes ≠ description: Notes = ข้อความคนพิมพ์ + Target date · description = เหตุผลระบบเหมือนเดิม · ผลลัพธ์ (detail) บอกช่องที่ลง/เหตุผลถ้าหาไม่เจอ.
+- `ui/server.py` `/api/pr_fields` เพิ่ม `note_field`. ถ้าเดาผิด: ตั้ง `pr_create: {note_field: <ชื่อฟิลด์>}` ใน config.yaml.
