@@ -483,3 +483,8 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 - `odoo/doc_trace.py` เพิ่ม `product_search()` + `product_trace(rpc, q, cfg, pick, days=365)`: product.request.line (many2one → purchase.request หาจาก fields_get) · purchase.order.line (+หัว PO, PR link) · stock.move incoming done + stock.move.line lot · verdict po_open / po_wait / pr_open / clear / none. read-only.
 - `ui/server.py`: `GET /api/product_trace?q=&pick=&days=` (30–730 วัน · ใต้ lock). dp เรียกผ่าน `/api/prod-trace`.
 - ทดสอบ rpc จำลองเท่านั้น — รอบแรกกับ Odoo จริงให้ลองค้นสินค้าที่รู้ผล (เช่น Nabota 200 U).
+
+
+## 19 พ.ย. 2569 — /api/doc_trace + /api/product_trace ไม่รอ lock นาน (ตอบ 503 busy)
+- ปัญหา: dp ขึ้น "ติดต่อบอทไม่ได้" ทั้งที่บอทเปิดอยู่ — เพราะคำขอค้นหารอ `lock` ขณะบอทส่งข้อมูลขึ้น dp/ดึง approve (หลายนาที) จน dp ตัดที่ 90 วิ.
+- `ui/server.py`: `_lock_or_busy(timeout=10)` (asyncio.wait_for(lock.acquire())) + `_BUSY()` → 503 `{busy, error}` · ใช้ใน 2 endpoint ค้นหา (release ใน finally). endpoint อื่นใช้ `async with lock` เหมือนเดิม.
