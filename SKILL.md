@@ -488,3 +488,8 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 ## 19 พ.ย. 2569 — /api/doc_trace + /api/product_trace ไม่รอ lock นาน (ตอบ 503 busy)
 - ปัญหา: dp ขึ้น "ติดต่อบอทไม่ได้" ทั้งที่บอทเปิดอยู่ — เพราะคำขอค้นหารอ `lock` ขณะบอทส่งข้อมูลขึ้น dp/ดึง approve (หลายนาที) จน dp ตัดที่ 90 วิ.
 - `ui/server.py`: `_lock_or_busy(timeout=10)` (asyncio.wait_for(lock.acquire())) + `_BUSY()` → 503 `{busy, error}` · ใช้ใน 2 endpoint ค้นหา (release ใน finally). endpoint อื่นใช้ `async with lock` เหมือนเดิม.
+
+
+## 20 พ.ย. 2569 — location ลงท้าย RHO/SHO → soh_rho ทุกที่ (ไม่ต้องใส่ชื่อใน config)
+- `master_sync.py`: เพิ่ม `CLAIM_TAILS=("RHO","SHO")`; `is_excluded_location()` ตรวจ segment RHO/SHO (ยกเว้น segment แรก = ชื่อคลัง · แยกด้วย `[/\- ]` ตรงกับ `is_main_loc`) ก่อนเทียบรายการใน config · `bucket_of()` เรียกเสมอ (เดิมข้ามถ้า exclude ว่าง) → ของใน EKW-CNI/RHO และ EKW-CNI/SHO ไป `soh_rho` ไม่นับ `soh_ekw` / จอง.
+- ไม่โดน: EKW-CNI/SOH, EKW-CNI/ROH, EKW-CNI/PRO, location ชื่อ "SHO" เดี่ยวๆ. ต้อง **ปิด/เปิด RUN.bat** แล้วซิงก์ Master ใหม่ถึงจะมีผล. dp รอบ 56 กันตัดซ้ำเอง.

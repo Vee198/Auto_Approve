@@ -41,9 +41,17 @@ DP_COMPANY = {1: "SLC", 2: "Claire", 3: "AAS", 4: "InterLab", 9: "Lumie", 15: "L
 EXCLUDE_LOCATIONS_DEFAULT = ["EKW-CNI/RHO"]
 
 
+# 20 พ.ย. 2569 — เจ้าของ: location ที่ "ลงท้ายด้วย RHO หรือ SHO" (EKW-CNI/RHO, EKW-CNI/SHO) = ของส่งเคลม/รอคืน ไม่นับเป็นของพร้อมใช้
+#   กฎนี้ใช้เสมอ (ไม่ต้องไล่ใส่ชื่อใน config) · EXCLUDE_LOCATIONS_DEFAULT/config ยังใช้เพิ่มชื่ออื่นได้
+CLAIM_TAILS = ("RHO", "SHO")
+
+
 def is_excluded_location(complete_name: str, exclude: list[str] | None) -> bool:
-    """ตรงชื่อเต็ม (ไม่สนตัวพิมพ์/ช่องว่างรอบ "/") หรือเป็น location ลูก เช่น "EKW-CNI/RHO/Shelf 1" """
+    """ลงท้าย/มี segment RHO หรือ SHO, ตรงชื่อเต็ม (ไม่สนตัวพิมพ์/ช่องว่างรอบ "/") หรือเป็น location ลูก เช่น "EKW-CNI/RHO/Shelf 1" """
     n = "/".join(s.strip() for s in (complete_name or "").upper().split("/"))
+    import re as _re
+    if any(x in CLAIM_TAILS for x in [y for y in _re.split(r"[/\- ]+", n) if y][1:]):   # ไม่นับ segment แรก (ชื่อคลัง) · ตัดคำเหมือน is_main_loc
+        return True
     for p in exclude or []:
         q = "/".join(s.strip() for s in str(p or "").upper().split("/")).strip("/")
         if q and (n == q or n.startswith(q + "/")):
@@ -67,7 +75,7 @@ def bucket_of(complete_name: str, exclude: list[str] | None = None) -> str:
       ที่เหลือ         → สาขา (soh_branch)     เช่น CPK-CNI, CLP-CNI, 1BK-CNI
     ถ้ามีสาขาใหม่เพิ่มใน Odoo จะตกมาเป็น "สาขา" อัตโนมัติ ไม่ต้องแก้โค้ด
     """
-    if exclude and is_excluded_location(complete_name, exclude):
+    if is_excluded_location(complete_name, exclude):
         return "soh_rho"                         # ของรอคืน Supplier — ไม่นับเป็นของพร้อมใช้
     n = (complete_name or "").upper()
     tail = n.split("/")[-1]                      # complete_name อาจเป็น "EKW-CNI/PRO"
