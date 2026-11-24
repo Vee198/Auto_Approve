@@ -572,6 +572,29 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         finally:
             lock.release()
 
+    # 🔁 24/11/2026: ซื้อขายระหว่างบริษัทในเครือ — dp (POST /api/ic) ส่งมาที่นี่ · เปิด SO ร่างฝั่งผู้ขาย + PR ส่งขออนุมัติฝั่งผู้ซื้อ
+    #   body: {seller, buyer, lines:[{code, inv_id, s_code, s_inv_id, qty, price?}], markup, vat:{co: bool}, vat_rate, cost_incl_vat,
+    #          note, target_date, user, dry_run (ค่าเริ่มต้น true)} · รอ lock ไม่เกิน 30 วิ ไม่งั้นตอบ 503 busy
+    @app.post("/api/ic_order")
+    async def ic_order_api(req: Request):
+        from odoo.ic_order import IcError, ic_order
+        from odoo.pr_create import PrCreateError
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        dry = _flag(body.get("dry_run", True))
+        if not await _lock_or_busy(30.0):
+            return _BUSY()
+        try:
+            return await ic_order(state["session"].rpc, state["config"], body, dry_run=dry, uid=state["session"].uid)
+        except (IcError, PrCreateError) as e:
+            return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": (str(e).splitlines() or [repr(e)])[0][:400]}, status_code=500)
+        finally:
+            lock.release()
+
     @app.get("/api/pr_po_diag")
     async def pr_po_diag():
         """ตรวจฟิลด์เชื่อม PR↔PO / วัน approved ที่โมดูล KPI เจอ (read-only) — เปิดใน browser ได้เลย"""

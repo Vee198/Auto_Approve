@@ -1284,3 +1284,9 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 - ขั้นตอน `ic_order()`: ①`resolve_products` ฝั่งผู้ขาย (s_code=ref_old_id / s_inv_id=default_code) + อ่าน `standard_price` ใน context บริษัทผู้ขาย ②ลูกค้าใน SO = `res.company.partner_id` ของผู้ซื้อ ③ภาษีขาย: `account.tax` type sale, percent, amount=VAT%, ไม่รวมในราคา ของบริษัทผู้ขาย (ตั้งชื่อที่ต้องการได้ `intercompany.sale_tax_name` ใน config.yaml) — ผู้ขายไม่จด VAT = ใส่ `tax_id [(6,0,[])]` ล้างภาษีตั้งต้น ④ราคา `ic_unit_price` (ตรงกับ dp calc.js icPrice) ⑤**PR dry-run ก่อนเสมอ** (create_pr ของผู้ซื้อ) จับคู่ไม่ครบ = หยุดก่อนสร้าง SO ⑥สร้าง `sale.order` (draft · origin "dp IC → ผู้ซื้อ" · note · commitment_date) → อ่านบรรทัดกลับ ราคา/ภาษีที่ Odoo ใส่ทับไม่ตรง = write แก้กลับ · ตรวจ amount_tax ⑦`create_pr(..., submit=True)` ผู้ซื้อ (Note มีเลข SO + ราคา + VAT) ⑧เขียนเลข PR ลง `client_order_ref` ของ SO.
 - กฎ: **ไม่เรียก action_confirm ของ SO** (FORBIDDEN) · PR ส่งขออนุมัติ = action_send_request เดิม (ไม่ใช่อนุมัติ) · ตั้ง `rpc.company_ids` ชั่วคราวด้วย `_Co` (OdooRPC._ctx ทับ allowed_company_ids) แล้วคืนค่าเดิม · SO สำเร็จแต่ PR ล้ม → คืน ok=false + เลข SO ให้คนลบ/เปิด PR เอง.
 - ทดสอบ mock RPC: SLC→Lumie 10×10 บาท = 10.30 + VAT 0.721 (รวม 110.21) ใส่ภาษี 7% · Lumie→SLC = 10.30 ไม่มีภาษี (ต้นทุนยังไม่รวม VAT → 11.02) · ราคา Odoo ทับ → แก้กลับ · ผู้ขาย=ผู้ซื้อ / หาสินค้าไม่เจอ → IcError. **ยังไม่ได้รันกับ Odoo จริง** — ต้องมีสิทธิ์ทั้ง 2 บริษัท + สิทธิ์ Sales ในบริษัทผู้ขาย.
+
+
+## 24 พ.ย. 2569 (2) — ic_order: Markup % รายบรรทัด + Lumie Lab จด VAT
+- บรรทัดจาก dp มี `markup` → `mk = line.markup` (ไม่ส่ง = body.markup) ใช้กับ `ic_unit_price` · out_lines มี `markup` · Note PR/SO = "ต้นทุน+X%" หรือ "Markup ตามรายการ (3%/5%)".
+- `price` ที่ dp ส่งใช้เฉพาะสินค้าที่ต้นทุนใน Odoo = 0 (มีต้นทุน = ใช้ Markup เสมอ).
+- `DEFAULT_VAT["LumieLab"] = True` (Lumie Lab จด VAT · Lumie = Lumie House ไม่จด — เจ้าของยืนยัน). เทสต์ mock: SLC→Lumie markup 5% = 10.50 + VAT 0.735.
