@@ -13,9 +13,39 @@
 """
 from __future__ import annotations
 
+import asyncio
+import time
 from datetime import datetime, timedelta
 
-from .pr_po import _fields, _ids, pick_link_field
+from .pr_po import _fields as _fields_raw, _ids, pick_link_field
+
+# 14/12/2026: เจ้าของ "ค้นหา PR/PO ชอบใช้ไม่ได้ มันบอกเกิน 1-2 นาที" → (1) แคช fields_get ต่อโมเดล 30 นาที (เดิมยิงซ้ำทุกครั้ง ~8 ครั้ง/การค้น)
+#   (2) ส่วนที่ไม่ขึ้นต่อกันยิงพร้อมกัน (asyncio.gather) (3) ส่วนเสริม (ประวัติ state / งานค้าง / บิล) มีเพดานเวลา PART_TIMEOUT — ช้าเกิน = ข้าม + บอกในผล
+_FCACHE: dict[tuple, tuple[float, dict]] = {}
+FIELDS_TTL = 1800
+PART_TIMEOUT = 25
+
+
+async def _fields(rpc, model: str, attrs=("string", "type", "relation", "selection")) -> dict:
+    k = (model, tuple(attrs))
+    hit = _FCACHE.get(k)
+    if hit and time.time() - hit[0] < FIELDS_TTL:
+        return hit[1]
+    f = await _fields_raw(rpc, model, attrs)
+    if f:
+        _FCACHE[k] = (time.time(), f)
+    return f
+
+
+async def _part(coro, default, label: str, slow: list):
+    """ส่วนเสริมของ Timeline — ช้าเกิน PART_TIMEOUT วินาที หรือ error = คืนค่าว่าง แล้วจดชื่อส่วนไว้บอกผู้ใช้"""
+    try:
+        return await asyncio.wait_for(coro, PART_TIMEOUT)
+    except asyncio.TimeoutError:
+        slow.append(label)
+        return default
+    except Exception:  # noqa: BLE001
+        return default
 
 MAX_MATCH = 15
 
@@ -99,8 +129,10 @@ async def search(rpc, q: str) -> dict:
     if len(q) < 3:
         return {"matches": []}
     out = []
-    for model, kind in (("purchase.request", "PR"), ("purchase.order", "PO")):
-        rows = await _safe(rpc.search_read(model, [["name", "ilike", q]], ["name", "state", "create_date", "company_id"], limit=MAX_MATCH, order="id desc"), [])
+    pairs = (("purchase.request", "PR"), ("purchase.order", "PO"))
+    res = await asyncio.gather(*[_safe(rpc.search_read(m, [["name", "ilike", q]], ["name", "state", "create_date", "company_id"], limit=MAX_MATCH, order="id desc"), [])
+                                 for m, _k in pairs])
+    for (model, kind), rows in zip(pairs, res):
         out += [{"model": model, "kind": kind, "id": r["id"], "name": r["name"], "state": r.get("state"), "company": _nm(r.get("company_id")),
                  "created_th": _th(r.get("create_date")), "exact": r["name"].strip().lower() == q.lower()} for r in rows]
     out.sort(key=lambda m: (not m["exact"], m["kind"], m["name"]))
@@ -120,7 +152,8 @@ async def trace(rpc, q: str, cfg: dict | None = None, pick: str | None = None) -
     sel = sel or next((x for x in found if x["exact"]), None) or (found[0] if len(found) == 1 else None)
     if not sel:
         return {"q": q, "matches": found, "need_pick": True}
-    prf, pof = await _fields(rpc, "purchase.request"), await _fields(rpc, "purchase.order")
+    slow: list[str] = []
+    prf, pof, spf = await asyncio.gather(_fields(rpc, "purchase.request"), _fields(rpc, "purchase.order"), _fields(rpc, "stock.picking"))
     link = pick_link_field(pof, (cfg.get("pr_po") or {}).get("link_field"))
     pr_ids: list[int] = []
     po_ids: list[int] = []
@@ -134,22 +167,30 @@ async def trace(rpc, q: str, cfg: dict | None = None, pick: str | None = None) -
             p = await _safe(rpc.read("purchase.order", po_ids, [link]), [])
             pr_ids = sorted({i for r in p for i in _ids(r.get(link))})
     pr_sel, po_sel = _sel(prf), _sel(pof)
-    prs = await _safe(rpc.read("purchase.request", pr_ids, _want(prf, ["name", "state", "create_date", "create_uid", "employee_id", "employee_department_id",
-                                                                       "request_date", "urgency", "company_id", "line_ids"])), []) if pr_ids else []
-    pos = await _safe(rpc.read("purchase.order", po_ids, _want(pof, ["name", "state", "create_date", "create_uid", "user_id", "partner_id", "date_order",
-                                                                     "date_approve", "date_planned", "amount_total", "currency_id", "company_id", "order_line"])), []) if po_ids else []
+    async def _none():
+        return []
+    prs, pos = await asyncio.gather(
+        _safe(rpc.read("purchase.request", pr_ids, _want(prf, ["name", "state", "create_date", "create_uid", "employee_id", "employee_department_id",
+                                                              "request_date", "urgency", "company_id", "line_ids"])), []) if pr_ids else _none(),
+        _safe(rpc.read("purchase.order", po_ids, _want(pof, ["name", "state", "create_date", "create_uid", "user_id", "partner_id", "date_order",
+                                                            "date_approve", "date_planned", "amount_total", "currency_id", "company_id", "order_line"])), []) if po_ids else _none())
     po_names = [p["name"] for p in pos]
-    spf = await _fields(rpc, "stock.picking")
     pk_dom = [["purchase_id", "in", po_ids]] if "purchase_id" in spf else [["origin", "in", po_names]]
-    picks = await _safe(rpc.search_read("stock.picking", pk_dom, _want(spf, ["name", "state", "create_date", "scheduled_date", "date_done", "origin",
-                                                                            "purchase_id", "picking_type_id", "location_dest_id"]), limit=100, order="id asc"), []) if po_ids else []
+    picks, bills = await asyncio.gather(
+        _safe(rpc.search_read("stock.picking", pk_dom, _want(spf, ["name", "state", "create_date", "scheduled_date", "date_done", "origin",
+                                                                  "purchase_id", "picking_type_id", "location_dest_id"]), limit=100, order="id asc"), []) if po_ids else _none(),
+        _part(rpc.search_read("account.move", [["invoice_origin", "in", po_names], ["move_type", "=", "in_invoice"]],
+                              ["name", "state", "create_date", "invoice_date", "create_uid", "payment_state", "amount_total"], limit=50, order="id asc"), [], "บิลผู้ขาย", slow) if po_names else _none())
     pk_sel = _sel(spf)
-    bills = await _safe(rpc.search_read("account.move", [["invoice_origin", "in", po_names], ["move_type", "=", "in_invoice"]],
-                                        ["name", "state", "create_date", "invoice_date", "create_uid", "payment_state", "amount_total"], limit=50, order="id asc"), []) if po_names else []
-    h_pr, h_po, h_pk = (await _state_history(rpc, "purchase.request", pr_ids), await _state_history(rpc, "purchase.order", po_ids),
-                        await _state_history(rpc, "stock.picking", [p["id"] for p in picks]))
-    a_pr, a_po, a_pk = (await _activities(rpc, "purchase.request", pr_ids), await _activities(rpc, "purchase.order", po_ids),
-                        await _activities(rpc, "stock.picking", [p["id"] for p in picks if p.get("state") not in ("done", "cancel")]))
+    pk_ids = [p["id"] for p in picks]
+    pk_open = [p["id"] for p in picks if p.get("state") not in ("done", "cancel")]
+    h_pr, h_po, h_pk, a_pr, a_po, a_pk = await asyncio.gather(
+        _part(_state_history(rpc, "purchase.request", pr_ids), {}, "ประวัติอนุมัติ PR", slow),
+        _part(_state_history(rpc, "purchase.order", po_ids), {}, "ประวัติอนุมัติ PO", slow),
+        _part(_state_history(rpc, "stock.picking", pk_ids), {}, "ประวัติรับของ", slow),
+        _part(_activities(rpc, "purchase.request", pr_ids), {}, "งานค้าง PR", slow),
+        _part(_activities(rpc, "purchase.order", po_ids), {}, "งานค้าง PO", slow),
+        _part(_activities(rpc, "stock.picking", pk_open), {}, "งานค้างรับของ", slow))
     ev: list[dict] = []
 
     def add(ts, doc, kind, step, label, who="", extra=""):
@@ -240,7 +281,7 @@ async def trace(rpc, q: str, cfg: dict | None = None, pick: str | None = None) -
                  "last": lastev["label"] if lastev else "", "last_who": lastev["who"] if lastev else "", "waiting": waits}
     return {"q": q, "matches": found, "selected": sel, "link_field": link, "docs": docs, "events": ev, "milestones": ms, "steps": steps,
             "start_th": _th(start), "end_th": _th(end) if end else "", "finished": finished, "total_days": total_days, "stuck": stuck,
-            "generated_th": (now + timedelta(hours=7)).strftime("%Y-%m-%d %H:%M")}
+            "generated_th": (now + timedelta(hours=7)).strftime("%Y-%m-%d %H:%M"), "partial": slow}
 
 
 # ============================================================

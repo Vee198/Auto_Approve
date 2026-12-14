@@ -1290,3 +1290,11 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 - บรรทัดจาก dp มี `markup` → `mk = line.markup` (ไม่ส่ง = body.markup) ใช้กับ `ic_unit_price` · out_lines มี `markup` · Note PR/SO = "ต้นทุน+X%" หรือ "Markup ตามรายการ (3%/5%)".
 - `price` ที่ dp ส่งใช้เฉพาะสินค้าที่ต้นทุนใน Odoo = 0 (มีต้นทุน = ใช้ Markup เสมอ).
 - `DEFAULT_VAT["LumieLab"] = True` (Lumie Lab จด VAT · Lumie = Lumie House ไม่จด — เจ้าของยืนยัน). เทสต์ mock: SLC→Lumie markup 5% = 10.50 + VAT 0.735.
+
+
+## 14 ธ.ค. 2569 — ค้นหา PR/PO ไม่ติด lock (แท็บที่ 2) · เปิดแท็บ Odoo ใหม่เองเมื่อถูกปิด · doc_trace เร็วขึ้น
+- ปัญหา (เจ้าของ): "ค้นหา PR PO ชอบใช้ไม่ได้ บอกเกิน 1-2 นาที" — `/api/doc_trace` + `/api/product_trace` ใช้ lock เดียวกับงานยาว (ส่งขึ้น dp ทุกเช้า ~5 นาที, ดึง approve) → 503 busy / dp ตัด 90 วิ · log: 27/11, 8/12, 11/12 "Page.evaluate: Target page, context or browser has been closed" (แท็บ/หน้าต่าง Odoo ของบอทถูกปิด → พังจนเปิด RUN.bat ใหม่).
+- `odoo/session.py`: `page_alive()` · **`ensure_page()`** แท็บหลักปิด → `context.new_page()` + goto /web + `rpc.page = page` (คง company_ids) + ensure_login(120) · browser ทั้งตัวปิด → stop pw + `start()` ใหม่ (profile เดิม) + ensure_login · **`ro_rpc()`** แท็บที่ 2 ใน context เดิม (goto `/web/static/img/favicon.ico` ให้ได้ origin) → OdooRPC แยก — งานอ่านอย่างเดียวไม่ชนงานบนแท็บหลัก. ทดสอบกับ Odoo จำลอง + Chromium จริง: ro แท็บค้นได้ · ปิดแท็บหลัก → เปิดใหม่ · ปิด browser → เปิดใหม่ + login.
+- `ui/server.py`: `_ro_job(key, fn)` — แคชผล 3 นาที (ไม่แคช error/need_pick/partial) · `ro_lock` ทีละคำค้น รอ ≤ 15 วิ · เพดานทั้งงาน 70 วิ (dp ตัด 90) · ช้า/คิวยาว = 503 `busy` (dp ลองใหม่ให้เอง) · เปิดแท็บที่ 2 ไม่ได้ → ถอยไปแท็บหลักแบบ `_lock_or_busy` เดิม · `_dp_run_all` เรียก `ensure_page()` ก่อนเริ่มส่ง.
+- `odoo/doc_trace.py`: `_fields` แคช fields_get 30 นาที (`_FCACHE`) · `search` ยิง PR/PO พร้อมกัน · `trace`: fields 3 โมเดลพร้อมกัน · PR/PO อ่านพร้อมกัน · ใบรับของ + บิลพร้อมกัน · ประวัติ state 3 ชุด + งานค้าง 3 ชุดพร้อมกัน · ส่วนเสริม (บิล/ประวัติ/งานค้าง) เพดาน `PART_TIMEOUT` 25 วิ ช้าเกิน = ข้าม + คืน `partial: [ชื่อส่วน]`. ทดสอบ mock (ทุก call 0.2 วิ, tracking ช้า 3 วิ): จบ ~2 วิ · partial ถูก · fields_get ครั้งที่ 2 = 0 call.
+- แท็บที่ 2 จะโผล่ในหน้าต่าง browser ของบอท (favicon Odoo) — ปิดได้ บอทเปิดใหม่ให้เองตอนค้นหาครั้งถัดไป.

@@ -27,6 +27,9 @@ class OdooSession:
         self.user_name: str = ""
         self.user_email: str = ""
         self.partner_id: int | None = None
+        # 14/12/2026: แท็บแยกสำหรับงานอ่านอย่างเดียว (ค้นหา PR/PO · สินค้านี้สั่งไปหรือยัง) — ไม่ต้องรอ lock ของงานยาว (ส่งขึ้น dp / approve)
+        self._ro_page: Page | None = None
+        self._ro_rpc: OdooRPC | None = None
 
     async def start(self) -> None:
         self.profile_dir.mkdir(parents=True, exist_ok=True)
@@ -88,6 +91,67 @@ class OdooSession:
                 return self._set_user(info)
             await asyncio.sleep(2)
         raise RuntimeError("login ไม่สำเร็จภายในเวลาที่กำหนด")
+
+    def page_alive(self) -> bool:
+        try:
+            return bool(self.page) and not self.page.is_closed()
+        except Exception:  # noqa: BLE001
+            return False
+
+    async def ensure_page(self) -> None:
+        """
+        14/12/2026 — log จริงของเจ้าของ: "Page.evaluate: Target page, context or browser has been closed" (27/11, 8/12, 11/12)
+        = หน้าต่าง/แท็บ Odoo ของบอทถูกปิด แล้วทุกอย่างพังจนกว่าจะเปิด RUN.bat ใหม่
+        แก้: แท็บหลักปิด → เปิดแท็บใหม่ใน browser เดิม (cookie login ยังอยู่) · browser ทั้งตัวปิด → เปิด browser ใหม่ด้วย profile เดิม แล้วเช็ค login
+        """
+        if self.page_alive():
+            return
+        print("[session] แท็บ Odoo ของบอทถูกปิด — เปิดใหม่ให้อัตโนมัติ")
+        page = None
+        try:
+            if self.context is not None:
+                page = await self.context.new_page()
+        except Exception as e:  # noqa: BLE001 — browser ทั้งตัวถูกปิด
+            print(f"[session] เปิดแท็บใหม่ไม่ได้ ({str(e).splitlines()[0][:100]}) — เปิด browser ใหม่")
+            page = None
+        if page is None:
+            try:
+                if self._pw:
+                    await self._pw.stop()
+            except Exception:  # noqa: BLE001
+                pass
+            self._pw = self.context = self.page = None
+            self._ro_page = self._ro_rpc = None
+            old_ids = list(self.rpc.company_ids) if self.rpc else []
+            await self.start()
+            if self.rpc is not None:
+                self.rpc.company_ids = old_ids
+            await self.ensure_login(timeout_s=120)
+            return
+        await page.goto(f"{self.odoo_url}/web", wait_until="domcontentloaded", timeout=60_000)
+        self.page = page
+        if self.rpc is None:
+            self.rpc = OdooRPC(page)
+        else:
+            self.rpc.page = page                      # คง company_ids เดิมไว้
+        await self.ensure_login(timeout_s=120)
+
+    async def ro_rpc(self) -> OdooRPC:
+        """OdooRPC บนแท็บที่ 2 (cookie เดียวกัน) — ใช้กับงานอ่านอย่างเดียวที่ต้องตอบเร็ว ไม่ชนกับงานยาวบนแท็บหลัก"""
+        await self.ensure_page()
+        dead = True
+        try:
+            dead = self._ro_page is None or self._ro_page.is_closed()
+        except Exception:  # noqa: BLE001
+            dead = True
+        if dead:
+            assert self.context is not None
+            self._ro_page = await self.context.new_page()
+            # หน้าเบาๆ ใน origin ของ Odoo (fetch ใน page.evaluate ใช้ path สัมพัทธ์ /web/dataset/call_kw)
+            await self._ro_page.goto(f"{self.odoo_url}/web/static/img/favicon.ico", wait_until="domcontentloaded", timeout=30_000)
+            self._ro_rpc = OdooRPC(self._ro_page)
+        assert self._ro_rpc is not None
+        return self._ro_rpc
 
     def _set_user(self, info: dict) -> dict:
         self.uid = int(info["uid"])

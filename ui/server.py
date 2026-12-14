@@ -534,14 +534,54 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         from odoo.doc_trace import trace
         if len((q or "").strip()) < 3:
             return JSONResponse({"error": "พิมพ์เลข PR/PO อย่างน้อย 3 ตัวอักษร"}, status_code=400)
-        if not await _lock_or_busy():
-            return _BUSY()
+        return await _ro_job(("doc", q.strip().lower(), pick or ""), lambda rpc: trace(rpc, q, state["config"], pick or None))
+
+    # 14/12/2026: เจ้าของ "ค้นหา PR/PO ชอบใช้ไม่ได้ บอกเกิน 1-2 นาที" — เดิมต้องรอ lock เดียวกับงานยาว (ส่งขึ้น dp ทุกเช้า ~5 นาที / ดึง approve)
+    #   ใหม่: งานอ่านอย่างเดียว 2 ตัวนี้ใช้ **แท็บที่ 2** ของ browser เดิม (session.ro_rpc — cookie เดียวกัน) ไม่แตะ lock หลักเลย
+    #   ro_lock = ทีละคำค้น (รอได้ 15 วิ) · เพดานเวลาทั้งงาน 70 วิ (dp ตัดที่ 90) · แคชผลเดิม 3 นาที (กดซ้ำ/สลับหน้าแล้วกลับมาไม่ต้องรอ)
+    #   แท็บหลักถูกปิด → session.ensure_page() เปิดใหม่ให้เอง (log 27/11 · 8/12 · 11/12: "Target page, context or browser has been closed")
+    ro_lock = asyncio.Lock()
+    ro_cache: dict = {}
+    RO_TTL, RO_WAIT, RO_MAX = 180, 15.0, 70.0
+
+    async def _ro_job(key, fn):
+        import time as _t
+        hit = ro_cache.get(key)
+        if hit and _t.time() - hit[0] < RO_TTL:
+            return {**hit[1], "cached": True}
         try:
-            return await trace(state["session"].rpc, q, state["config"], pick or None)
+            await asyncio.wait_for(ro_lock.acquire(), RO_WAIT)
+        except asyncio.TimeoutError:
+            return JSONResponse({"busy": True, "error": "มีคนค้นหาอยู่ก่อน (คิวยาว) — ระบบจะลองใหม่ให้อัตโนมัติ"}, status_code=503)
+        try:
+            hit = ro_cache.get(key)
+            if hit and _t.time() - hit[0] < RO_TTL:
+                return {**hit[1], "cached": True}
+            try:
+                rpc = await state["session"].ro_rpc()
+            except Exception as e:  # noqa: BLE001 — เปิดแท็บที่ 2 ไม่ได้ → ถอยไปใช้แท็บหลักแบบรอ lock สั้นๆ เหมือนเดิม
+                print(f"[ro] เปิดแท็บอ่านอย่างเดียวไม่ได้ ({str(e).splitlines()[0][:120]}) — ใช้แท็บหลัก")
+                if not await _lock_or_busy():
+                    return _BUSY()
+                try:
+                    res = await asyncio.wait_for(fn(state["session"].rpc), RO_MAX)
+                finally:
+                    lock.release()
+            else:
+                res = await asyncio.wait_for(fn(rpc), RO_MAX)
+            if isinstance(res, dict) and not res.get("error") and not res.get("need_pick") and not res.get("partial"):
+                ro_cache[key] = (_t.time(), res)
+                if len(ro_cache) > 200:
+                    for k in sorted(ro_cache, key=lambda k: ro_cache[k][0])[:50]:
+                        ro_cache.pop(k, None)
+            return res
+        except asyncio.TimeoutError:
+            return JSONResponse({"busy": True, "error": f"Odoo ตอบช้าเกิน {int(RO_MAX)} วินาที — ระบบจะลองใหม่ให้อัตโนมัติ (ถ้ายังไม่ได้ เช็คว่าเปิด Odoo ในเบราว์เซอร์เองได้เร็วไหม / VPN)"}, status_code=503)
         except Exception as e:  # noqa: BLE001
             return JSONResponse({"error": (str(e).splitlines() or [repr(e)])[0][:300]}, status_code=500)
         finally:
-            lock.release()
+            if ro_lock.locked():
+                ro_lock.release()
 
     # 19/11/2026: ค้นหา PR/PO + สินค้า (dp) ต้องใช้ session Odoo เดียวกับงานอื่น (lock) — ตอนบอทกำลังส่งข้อมูลขึ้น dp / ดึงรายการ approve
     #   lock ถูกถือไว้นานหลายนาที → เดิมคำขอค้นหารอจน dp ตัดที่ 90 วินาที แล้วขึ้น "ติดต่อบอทไม่ได้" ทั้งที่บอทเปิดอยู่
@@ -563,14 +603,8 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
         from odoo.doc_trace import product_trace
         if len((q or "").strip()) < 2 and not pick:
             return JSONResponse({"error": "พิมพ์ชื่อหรือรหัสสินค้าอย่างน้อย 2 ตัวอักษร"}, status_code=400)
-        if not await _lock_or_busy():
-            return _BUSY()
-        try:
-            return await product_trace(state["session"].rpc, q, state["config"], pick or None, max(30, min(730, int(days or 365))))
-        except Exception as e:  # noqa: BLE001
-            return JSONResponse({"error": (str(e).splitlines() or [repr(e)])[0][:300]}, status_code=500)
-        finally:
-            lock.release()
+        dd = max(30, min(730, int(days or 365)))
+        return await _ro_job(("prod", q.strip().lower(), pick or "", dd), lambda rpc: product_trace(rpc, q, state["config"], pick or None, dd))
 
     # 🔁 24/11/2026: ซื้อขายระหว่างบริษัทในเครือ — dp (POST /api/ic) ส่งมาที่นี่ · เปิด SO ร่างฝั่งผู้ขาย + PR ส่งขออนุมัติฝั่งผู้ซื้อ
     #   body: {seller, buyer, lines:[{code, inv_id, s_code, s_inv_id, qty, price?}], markup, vat:{co: bool}, vat_rate, cost_incl_vat,
@@ -1107,6 +1141,11 @@ th{{background:#eee}} td.n{{text-align:right;white-space:nowrap}} .sub{{color:#6
             st.update(status="error", step="", error=(str(e).splitlines() or [repr(e)])[0][:300], ts=_now_hm())
             _dplog(f"[dp] ! {e}")
             return
+        # 14/12/2026: แท็บ Odoo ของบอทถูกปิด (log 27/11 · 8/12 · 11/12 "Target page … has been closed") → เปิดใหม่ก่อนเริ่ม ไม่งั้นล้มทั้งรอบ
+        try:
+            await state["session"].ensure_page()
+        except Exception as e:  # noqa: BLE001
+            _dplog(f"[dp] ! เปิดแท็บ Odoo ใหม่ไม่ได้: {str(e).splitlines()[0][:200]}")
         try:
             # --- Master: SOH ทุกที่เก็บ + การใช้ 12 เดือน + PO ค้าง (ทุกบริษัทใน Odoo) ---
             mcfg = state["config"].get("master_sync") or {}
