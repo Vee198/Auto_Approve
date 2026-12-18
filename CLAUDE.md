@@ -20,7 +20,7 @@ git remote = `https://github.com/veerachai17449/Auto_Approve.git` branch `main` 
 
 ## โปรเจกต์นี้คืออะไร
 
-บอท semi-auto ช่วย approve **PR / PO ใน Odoo 16** (`odoo.slc-group.com`) ของ **6 บริษัท** (ตั้งแต่ 20/10/2026: Aesthetic Answer 1 · Claire Aesthetic 2 · Aesthetic Solution 3 · SLC Inter Lab 4 · Lumie House 9 · Lumie Lab 15 — เดิมแค่ 1, 9)
+บอท semi-auto ช่วย approve **PR / PO ใน Odoo 16** (`odoo.slc-group.com`) ของ **6 บริษัท** (⚠ ตั้งแต่ 18/12/2026 ใช้จริงเฉพาะ **Aesthetic Answer 1 + Lumie House 9 + Lumie Lab 15** — ดูหัวข้อท้ายไฟล์ · ประวัติ 20/10/2026: Aesthetic Answer 1 · Claire Aesthetic 2 · Aesthetic Solution 3 · SLC Inter Lab 4 · Lumie House 9 · Lumie Lab 15 — เดิมแค่ 1, 9)
 รวบรวมใบที่รอคุณมาหน้าเดียว → ติ๊ก → Approve ครั้งเดียว → บอทกดแทนทีละใบผ่าน RPC + ตรวจ state + log
 **คนยังเป็นผู้ approve** บอทไม่กดเองโดยไม่มีคนยืนยัน (หลักการข้อ 1 ห้ามละเมิด)
 
@@ -41,7 +41,7 @@ git remote = `https://github.com/veerachai17449/Auto_Approve.git` branch `main` 
 | PR ปุ่ม Approved ×2 | ขั้น 1 `action_approve_dept_manager` (flag `is_dept_manager`) → ขั้น 2 `action_approve_head_manager` (flag `is_head_dept_manager`) · คุณเป็นทั้ง 2 ขั้น → บอททำต่อกันในคลิกเดียว |
 | ค่าที่ปุ่ม PR ตอบกลับ | `{"type":"ir.actions.client","tag":"reload"}` = แค่สั่งรีเฟรช **ไม่ใช่ wizard** — ตัดสินผลจาก state ที่เปลี่ยนจริงเท่านั้น |
 | ใบที่ "รอคุณ" | 2 ชั้น: `mail.activity` ที่ `user_id = 2768` (= filter "Today Activities") **และ** state + flag ของ record |
-| multi-company | ส่ง `context.allowed_company_ids=[1,2,3,4,9,15]` ทุก call (ตัดบริษัทที่ account ไม่มีสิทธิ์ออกตอนเปิดโปรแกรม — ไม่งั้น Odoo ปฏิเสธทุก call) · ตอนกดปุ่มเอาบริษัทของใบนั้นขึ้นตัวแรก · ไม่ต้องสลับบริษัทบนหน้าจอ |
+| multi-company | ส่ง `context.allowed_company_ids` ทุก call (18/12/2026 = `[1,9,15]` · เดิม `[1,2,3,4,9,15]`) (ตัดบริษัทที่ account ไม่มีสิทธิ์ออกตอนเปิดโปรแกรม — ไม่งั้น Odoo ปฏิเสธทุก call) · ตอนกดปุ่มเอาบริษัทของใบนั้นขึ้นตัวแรก · ไม่ต้องสลับบริษัทบนหน้าจอ |
 | อีเมล | ส่งผ่าน mail server ของ Odoo (`OdooNoreply`) ด้วย `mail.mail` create+send · reply-to = อีเมลคุณ · **ไม่ใช้ SMTP/Outlook** |
 | ถามทีม | `message_post` ลง chatter ของใบนั้น + `partner_ids` → Odoo ส่งอีเมลแจ้ง · marker `[Auto Approve ❓]` ใช้แยกคำถามจาก comment อื่น |
 | ทีม Demand Planning | Nasreen `reen.ns` (partner 133) · Jaruwat `hongte.jb` (140667) · Patcharee `jum.ps` (174) · Nattawat `louis.ns` (139646, head approver อีกคน) |
@@ -1298,3 +1298,19 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 - `ui/server.py`: `_ro_job(key, fn)` — แคชผล 3 นาที (ไม่แคช error/need_pick/partial) · `ro_lock` ทีละคำค้น รอ ≤ 15 วิ · เพดานทั้งงาน 70 วิ (dp ตัด 90) · ช้า/คิวยาว = 503 `busy` (dp ลองใหม่ให้เอง) · เปิดแท็บที่ 2 ไม่ได้ → ถอยไปแท็บหลักแบบ `_lock_or_busy` เดิม · `_dp_run_all` เรียก `ensure_page()` ก่อนเริ่มส่ง.
 - `odoo/doc_trace.py`: `_fields` แคช fields_get 30 นาที (`_FCACHE`) · `search` ยิง PR/PO พร้อมกัน · `trace`: fields 3 โมเดลพร้อมกัน · PR/PO อ่านพร้อมกัน · ใบรับของ + บิลพร้อมกัน · ประวัติ state 3 ชุด + งานค้าง 3 ชุดพร้อมกัน · ส่วนเสริม (บิล/ประวัติ/งานค้าง) เพดาน `PART_TIMEOUT` 25 วิ ช้าเกิน = ข้าม + คืน `partial: [ชื่อส่วน]`. ทดสอบ mock (ทุก call 0.2 วิ, tracking ช้า 3 วิ): จบ ~2 วิ · partial ถูก · fields_get ครั้งที่ 2 = 0 call.
 - แท็บที่ 2 จะโผล่ในหน้าต่าง browser ของบอท (favicon Odoo) — ปิดได้ บอทเปิดใหม่ให้เองตอนค้นหาครั้งถัดไป.
+
+## 18 ธ.ค. 2569 — จำกัดบริษัท: Aesthetic Answer (1) + Lumie House (9) + Lumie Lab (15) (ดูบรรทัด "อัปเดต" ท้ายหัวข้อ)
+
+เจ้าของสั่ง: "i need only company = [Aesthetic Answer, Lumie House] only" → **ยกเลิกการขยาย 6 บริษัทของ 20/10/2569** (หัวข้อด้านบนเป็นประวัติ ไม่ใช่สถานะปัจจุบัน)
+
+**ที่แก้ (แก้ `config.yaml` ไฟล์เดียว — ไม่แตะโค้ด Python)**
+- `companies` และ `so.companies` = `[1, 9]` (เดิม `[1, 2, 3, 4, 9, 15]`) → หน้ารอ approve PR/PO/SO ดึงเฉพาะ 2 บริษัทนี้ และ `allowed_company_ids` ที่ส่งทุก call = `[1, 9]`
+- `master_sync / asset_sync / vendor_sync / price_sync / image_sync` `.companies` จาก `[]` (= ทุกบริษัท) → `[1, 9]` เพื่อไม่ให้ข้อมูลของ Claire/AAS/InterLab/LumieLab ถูกส่งขึ้น dp
+- **ไม่แตะ** `po_dates.companies: [1]` และ `expiry.companies: [1]` (เจ้าของเลือกไว้ว่าทีม Demand Planning ดูแค่ Aesthetic Answer) — ถ้าต้องการให้เป็น `[1, 9]` ด้วยให้ถามเจ้าของ
+- แมพ `DP_COMPANY` / `CO_ID` / `DEFAULT_VAT` ในโค้ด (มี Claire, AAS, InterLab, LumieLab ค้างอยู่) **ปล่อยไว้ตามเดิม** — เป็นตารางแปลง id→ชื่อ ไม่มีผลถ้า config ไม่เรียกบริษัทนั้น และจะได้เพิ่มกลับได้โดยแก้แค่ config
+- ผลกับ dp: ข้อมูลเก่าของบริษัทที่ถูกตัดออกที่เคยส่งขึ้น dp (ถ้ามี) **ไม่ถูกลบอัตโนมัติ** — ถ้าต้องการล้างต้องทำฝั่ง dp
+
+**ต้องทำหลังแก้**: รีสตาร์ท RUN.bat (config อ่านตอนเปิดโปรแกรม) แล้วดูบรรทัด `[app] บริษัท: …` ในหน้าต่างดำ ต้องเห็นแค่ 2 ชื่อ · ยังไม่ได้ทดสอบกับ Odoo จริง
+**ถ้าจะเพิ่มบริษัทกลับ**: แก้ `companies` / `so.companies` (+ sync อื่นๆ ที่ต้องการ) ใน `config.yaml` เท่านั้น: 2 Claire Aesthetic · 3 Aesthetic Solution · 4 SLC Inter Lab · 15 Lumie Lab
+
+**อัปเดต 18/12/2569 (ต่อ) — เพิ่ม Lumie Lab (15) กลับ**: เจ้าของสั่งเพิ่ม → ตอนนี้ใช้ **Aesthetic Answer 1 + Lumie House 9 + Lumie Lab 15** · `companies`, `so.companies`, `master_sync/asset_sync/vendor_sync/price_sync/image_sync.companies` = `[1, 9, 15]` · `po_dates` / `expiry` ยัง `[1]` · Claire (2) / AAS (3) / InterLab (4) ยังไม่ใช้ · บน dp ชื่อ `LumieLab` (ถ้าตัวเลือกบริษัทบน dp เป็นรายการตายตัวต้องมีชื่อนี้) · ยังไม่ทดสอบกับ Odoo จริง — รัน RUN.bat ใหม่แล้วดู `[app] บริษัท: …` ต้องเห็น 3 ชื่อ และถ้ามี `[app] ! account นี้ไม่มีสิทธิ์บริษัท id 15` = ต้องขอสิทธิ์ใน Odoo

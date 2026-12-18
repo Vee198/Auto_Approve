@@ -514,3 +514,8 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 - `ui/server.py`: `_ro_job(key, fn)` — แคชผล 3 นาที (ไม่แคช error/need_pick/partial) · `ro_lock` ทีละคำค้น รอ ≤ 15 วิ · เพดานทั้งงาน 70 วิ (dp ตัด 90) · ช้า/คิวยาว = 503 `busy` (dp ลองใหม่ให้เอง) · เปิดแท็บที่ 2 ไม่ได้ → ถอยไปแท็บหลักแบบ `_lock_or_busy` เดิม · `_dp_run_all` เรียก `ensure_page()` ก่อนเริ่มส่ง.
 - `odoo/doc_trace.py`: `_fields` แคช fields_get 30 นาที (`_FCACHE`) · `search` ยิง PR/PO พร้อมกัน · `trace`: fields 3 โมเดลพร้อมกัน · PR/PO อ่านพร้อมกัน · ใบรับของ + บิลพร้อมกัน · ประวัติ state 3 ชุด + งานค้าง 3 ชุดพร้อมกัน · ส่วนเสริม (บิล/ประวัติ/งานค้าง) เพดาน `PART_TIMEOUT` 25 วิ ช้าเกิน = ข้าม + คืน `partial: [ชื่อส่วน]`. ทดสอบ mock (ทุก call 0.2 วิ, tracking ช้า 3 วิ): จบ ~2 วิ · partial ถูก · fields_get ครั้งที่ 2 = 0 call.
 - แท็บที่ 2 จะโผล่ในหน้าต่าง browser ของบอท (favicon Odoo) — ปิดได้ บอทเปิดใหม่ให้เองตอนค้นหาครั้งถัดไป.
+
+## 18 ธ.ค. 2569 — จำกัดบริษัท: Aesthetic Answer (1) + Lumie House (9) + Lumie Lab (15) (รายละเอียดใน CLAUDE.md)
+- เจ้าของสั่งให้ใช้เฉพาะ 2 บริษัทนี้ → `config.yaml`: `companies`, `so.companies`, `master_sync/asset_sync/vendor_sync/price_sync/image_sync.companies` = `[1, 9]` · `po_dates` / `expiry` ยัง `[1]` ตามเดิม
+- **หัวข้อ "ครบ 6 บริษัท (20/10/2026)" ด้านบนเป็นประวัติ ไม่ใช่สถานะปัจจุบัน** · แก้บริษัทที่ config เท่านั้น ไม่ต้องแก้โค้ด · แก้แล้วต้องรัน RUN.bat ใหม่
+- **อัปเดต 18/12/2569 (ต่อ)**: เพิ่ม **Lumie Lab (15)** → ใช้ 3 บริษัท `[1, 9, 15]` ใน `companies`, `so.companies` และ sync ทั้ง 5 ตัว · `po_dates`/`expiry` ยัง `[1]` · รัน RUN.bat ใหม่

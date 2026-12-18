@@ -1,8 +1,7 @@
 # Auto Approve Odoo — การตั้งค่า
 odoo_url: https://odoo.slc-group.com
-companies: [1, 2, 3, 4, 9, 15]   # บริษัทที่ต้อง approve PR/PO (เพิ่มครบ 6 บริษัท 20/10/2026)
-                       #   1 = Aesthetic Answer · 2 = Claire Aesthetic · 3 = Aesthetic Solution · 4 = SLC Inter Lab
-                       #   9 = Lumie House · 15 = Lumie Lab
+companies: [1, 9, 15]   # บริษัทที่ต้อง approve PR/PO: Aesthetic Answer + Lumie House + Lumie Lab (เจ้าของสั่ง 18/12/2026)
+                       #   1 = Aesthetic Answer · 9 = Lumie House · 15 = Lumie Lab  (ถ้าจะเพิ่มกลับ: 2 = Claire Aesthetic · 3 = Aesthetic Solution · 4 = SLC Inter Lab)
                        #   บริษัทที่ account ไม่มีสิทธิ์จะถูกตัดออกเองตอนเปิดโปรแกรม (ดูบรรทัด [app] ในหน้าต่างดำ)
 ui_port: 8765
 dry_run: false         # true = ปุ่ม Dry-run ติ๊กไว้ตั้งแต่เปิด (แนะนำ true ตอนรันครั้งแรก)
@@ -11,7 +10,7 @@ browser: auto          # auto = ลอง Edge → Chrome → Chromium ของ
 
 so:                    # แท็บ "🛍️ Sale Order" — กด Confirm Sales Order (draft → sale)
   enabled: true        # true = โชว์แท็บ SO · false = ซ่อนแท็บ SO (ถ้ายังไม่อยากใช้)
-  companies: [1, 2, 3, 4, 9, 15]   # บริษัทที่ต้อง confirm SO: ปกติเป็นตัวเดียวกับ `companies` ข้างบน (PO/PR) แต่ตั้งแยกได้ถ้า SO ที่รอเจ้าของอยู่คนละบริษัท
+  companies: [1, 9, 15]   # บริษัทที่ต้อง confirm SO: ตัวเดียวกับ `companies` ข้างบน (เจ้าของสั่ง 18/12/2026)
 
 po_dates:              # แท็บ "📦 PO ค้างรับ" + ปุ่ม Export ให้ dp + อีเมลสรุป (คนละเรื่องกับการ approve ข้างบน)
   companies: [1]       # แสดงเฉพาะบริษัทนี้ — 1 = Aesthetic Answer (Lumie House id 9 ไม่เกี่ยวกับทีม Demand Planning)
@@ -46,7 +45,7 @@ master_sync:           # ดึง "ข้อมูล Master" (SOH ทุกท
                        #   แทนการอัปโหลดไฟล์ Excel รายวัน — ส่งพร้อมกับ lot/วันที่ PO ตอนเปิดโปรแกรม
   enabled: true        # false = ไม่ส่ง Master (ยังส่ง lot + วันที่ PO ตามปกติ)
   months: 12           # ดึงการใช้ย้อนหลังกี่เดือนที่ปิดแล้ว (ไม่รวมเดือนปัจจุบัน) — dp ใช้ 12 เดือนเป็นค่าเริ่มต้น
-  companies: []        # [] = ทุกบริษัทใน Odoo (เจ้าของเลือกเอง 17/09/2026) · ระบุ id ได้ เช่น [1, 9]
+  companies: [1, 9, 15]        # [] = ทุกบริษัทใน Odoo (เจ้าของเลือกเอง 17/09/2026) · ระบุ id ได้ เช่น [1, 9]
                        #   การใช้ต่อเดือน = ของที่ออกไปหาลูกค้า (ยืนยันกับไฟล์ Master จริงแล้ว ตรง 92.6% รายเดือน)
   exclude_locations:   # 6/10/2026: location ที่ไม่นับใน Stock on hand (ของไม่มีคุณภาพ รอส่งคืน Supplier) — รวม location ลูกด้วย
     - "EKW-CNI/RHO"    #   dp โชว์แยกเป็น "รอคืน Supplier" · เพิ่มชื่อ location เต็ม (complete_name) ได้อีก
@@ -55,7 +54,7 @@ master_sync:           # ดึง "ข้อมูล Master" (SOH ทุกท
 #   dp ใช้นับจำนวนเครื่องต่อสาขา แล้วคุมไม่ให้แนะนำซื้อหัวเกิน (จำนวนเครื่อง × หัวต่อเครื่อง)
 asset_sync:
   enabled: true
-  companies: []        # [] = ทุกบริษัทที่ account มีสิทธิ์
+  companies: [1, 9, 15]        # [] = ทุกบริษัทที่ account มีสิทธิ์
 
 
 # ประวัติ PR/PO รายใบ → แท็บ "🤝 ผู้ขาย" ของ dp (เพิ่ม 18 ก.ย. 2569)
@@ -65,7 +64,7 @@ asset_sync:
 vendor_sync:
   enabled: true
   months: 24
-  companies: []
+  companies: [1, 9, 15]
 pr_queue:              # คิวใบขอซื้อจากเว็บ dp (หน้าเสนอซื้อ (AI) / ปุ่ม 🛒 เปิด PR ในหน้า SKU / โปรพิเศษ / งานพิเศษ) — เพิ่ม 22/09/2026
   auto_create: true    # true = บอทเปิดใบขอซื้อ + ส่งขออนุมัติให้เองทันทีที่เห็นแถวใหม่ในคิว (เจ้าของสั่ง "ให้มันวิ่งลง Odoo เลย") · false = รอคนกดปุ่ม 🛒 เปิดใบ เอง
                        #   **ไม่ approve ให้** — เจ้าของกด Approve ในตารางรอ approve เองเหมือนเดิม · แถวหนึ่งถูกเปิดอัตโนมัติได้ครั้งเดียว (จำใน logs\prq_auto_done.json)
@@ -76,10 +75,10 @@ pr_queue:              # คิวใบขอซื้อจากเว็บ 
 price_sync:            # ราคาซื้อรายบรรทัด PO ต่อสินค้า/ผู้ขาย → แท็บ "🤝 ผู้ขาย" ของ dp (ราคาขึ้น/ลง/คงที่ · เฉลี่ย/มัธยฐาน/สูงสุด/ต่ำสุด) — เพิ่ม 22/09/2026
   enabled: true
   months: 12           # รอบแรกดึงย้อนหลังกี่เดือน (หลังจากนั้นส่งเฉพาะบรรทัดที่ใหม่/แก้ตั้งแต่รอบก่อน — ประหยัดโควตาเขียน D1)
-  companies: []        # [] = ทุกบริษัทที่ map ไว้ · [1] = เฉพาะ Aesthetic Answer
+  companies: [1, 9, 15]        # [] = ทุกบริษัทที่ map ไว้ · [1] = เฉพาะ Aesthetic Answer
 image_sync:            # รูปสินค้าจาก Odoo → กล่องรูปในหน้ารายละเอียด SKU ของ dp — เพิ่ม 23/09/2026 (เจ้าของ: "ใน odoo มันมีรูปด้วย เอามาใส่ได้ไหม")
   enabled: true        # ทำเฉพาะ SKU ที่ dp ยังไม่มีรูป · ไม่ทับรูปที่ทีมอัปโหลดเอง
-  companies: []        # [] = ทุกบริษัทที่ map ไว้ (SLC/Lumie/…) · [1] = เฉพาะ Aesthetic Answer
+  companies: [1, 9, 15]        # [] = ทุกบริษัทที่ map ไว้ (SLC/Lumie/…) · [1] = เฉพาะ Aesthetic Answer
   max_per_run: 150     # ดึงไม่เกินกี่รูปต่อรอบ (กันโควตาเขียน D1 + เวลารอบเช้า) — รอบแรกทยอยจนครบเอง
   receipts: true       # ถ้าสินค้าไม่มีรูปเอง ให้เอารูปที่แนบในใบรับของ (stock.picking) ล่าสุดมาแทน (อาจเป็นรูปเอกสาร — dp ติดป้ายบอก ทีมเปลี่ยนทับได้)
 expiry:                # แท็บ "⏳ วันหมดอายุ" (สต็อกคงเหลือรายล็อตจาก Inventory > Stock on hand) + Export Excel + อีเมลสรุป
