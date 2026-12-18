@@ -521,3 +521,4 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 - **อัปเดต 18/12/2569 (ต่อ)**: เพิ่ม **Lumie Lab (15)** → ใช้ 3 บริษัท `[1, 9, 15]` ใน `companies`, `so.companies` และ sync ทั้ง 5 ตัว · `po_dates`/`expiry` ยัง `[1]` · รัน RUN.bat ใหม่
 - **18/12/2569 (บ่าย)**: ซ่อนป้าย Flag `state=Cancelled` ของ **PO** ในตารางรอ approve (`odoo/collector.py → collect_po`: ข้าม `d.reason` เมื่อ `state == "cancel"`) · PR/SO ยังมีป้ายเดิม · รัน RUN.bat ใหม่ (รายละเอียดใน CLAUDE.md)
 - **18/12/2569 (บ่าย รอบ 2)**: ซ่อนป้ายสถานะ `Cancelled` ของ **PO** ในคอลัมน์สถานะด้วย (`ui/index.html` ~บรรทัด 403) · แก้ index.html = F5 พอ · PR/SO ยังโชว์ป้ายเดิม (รายละเอียดใน CLAUDE.md)
+- **18/12/2569 (บ่าย รอบ 3)**: ซ่อนใบ **PO ที่ Cancelled ทั้งแถว** (`collector.collect_po` → `continue` เมื่อ `state == "cancel"`) · แทนที่การซ่อนป้ายของรอบก่อน (ย้อนแล้ว) · PR/SO ไม่เปลี่ยน · รัน RUN.bat ใหม่ (รายละเอียดใน CLAUDE.md)

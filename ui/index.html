@@ -400,7 +400,7 @@ function table(kind, docs) {
     return `<tr class="${d.ready ? '' : 'notready'}"><td>${chk}</td>
       <td class="name">${esc(d.name)}<a href="${d.url}" target="_blank" title="เปิดใน Odoo">↗</a>${d.has_activity ? '' : '<div class="sub">no activity</div>'}${threadHtml(d)}</td>
       <td><span class="co">${esc(coShort(d.company))}</span></td>
-      ${mid}<td>${(d.kind === 'PO' && d.state === 'cancel') ? '' : `<span class="badge">${esc(d.state_label)}</span>`}</td><td>${flags}</td><td class="sub">${d.ready ? stepsLabel(d) : '—'}</td>
+      ${mid}<td><span class="badge">${esc(d.state_label)}</span></td><td>${flags}</td><td class="sub">${d.ready ? stepsLabel(d) : '—'}</td>
       <td><button class="ask" data-kind="${kind}" data-id="${d.id}" title="ถามทีม Demand Planning ผ่าน chatter ของใบนี้">❓ ถาม</button>
         ${d.can_reject ? `<br><button class="rej" data-kind="${kind}" data-id="${d.id}" title="ตีกลับใบนี้พร้อมเหตุผล — ต้องกรอกเหตุผล และยืนยันอีกครั้งก่อนกดจริง">✖ ตีกลับ</button>` : ''}</td></tr>`;
   }).join('');

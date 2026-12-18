@@ -122,6 +122,8 @@ class Collector:
             ready_flag = r["state"] in PO_PENDING_STATES and bool(r.get("is_manager_approval")) \
                 and bool(r.get("is_click_head_approval"))
             has_act = r["id"] in act_ids
+            if r["state"] == "cancel":
+                continue  # 18/12/2026: เจ้าของสั่งซ่อนใบ PO ที่ Cancelled ทั้งแถว (ไม่แตะ activity ใน Odoo)
             if not ready_flag and not has_act:
                 continue  # ไม่เกี่ยวกับคุณ
             d = PendingDoc(
@@ -137,7 +139,7 @@ class Collector:
                 created_at=_local(r.get("create_date")),
                 requested_at=getattr(self, "activity_created", {}).get(("purchase.order", r["id"]), ""),
             )
-            if not ready_flag and r["state"] != "cancel":   # 18/12/2026: ใบ Cancelled ไม่แปะ Flag "state=Cancelled"
+            if not ready_flag:
                 d.reason = f"state={d.state_label}" + ("" if r.get("is_click_head_approval") else ", ยังไม่ถูกส่ง Head Approval")
             elif not has_act:
                 d.flags.append("ไม่มี activity ถึงคุณ (อาจเป็นของ approver คนอื่น)")
