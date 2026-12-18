@@ -519,3 +519,4 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 - เจ้าของสั่งให้ใช้เฉพาะ 2 บริษัทนี้ → `config.yaml`: `companies`, `so.companies`, `master_sync/asset_sync/vendor_sync/price_sync/image_sync.companies` = `[1, 9]` · `po_dates` / `expiry` ยัง `[1]` ตามเดิม
 - **หัวข้อ "ครบ 6 บริษัท (20/10/2026)" ด้านบนเป็นประวัติ ไม่ใช่สถานะปัจจุบัน** · แก้บริษัทที่ config เท่านั้น ไม่ต้องแก้โค้ด · แก้แล้วต้องรัน RUN.bat ใหม่
 - **อัปเดต 18/12/2569 (ต่อ)**: เพิ่ม **Lumie Lab (15)** → ใช้ 3 บริษัท `[1, 9, 15]` ใน `companies`, `so.companies` และ sync ทั้ง 5 ตัว · `po_dates`/`expiry` ยัง `[1]` · รัน RUN.bat ใหม่
+- **18/12/2569 (บ่าย)**: ซ่อนป้าย Flag `state=Cancelled` ของ **PO** ในตารางรอ approve (`odoo/collector.py → collect_po`: ข้าม `d.reason` เมื่อ `state == "cancel"`) · PR/SO ยังมีป้ายเดิม · รัน RUN.bat ใหม่ (รายละเอียดใน CLAUDE.md)

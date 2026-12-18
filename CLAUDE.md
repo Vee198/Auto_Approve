@@ -1314,3 +1314,12 @@ FGP-83-N03001-02: Lumie House ต.ค. 7,750 + AA 1,650 = 9,400 ตรงกั�
 **ถ้าจะเพิ่มบริษัทกลับ**: แก้ `companies` / `so.companies` (+ sync อื่นๆ ที่ต้องการ) ใน `config.yaml` เท่านั้น: 2 Claire Aesthetic · 3 Aesthetic Solution · 4 SLC Inter Lab · 15 Lumie Lab
 
 **อัปเดต 18/12/2569 (ต่อ) — เพิ่ม Lumie Lab (15) กลับ**: เจ้าของสั่งเพิ่ม → ตอนนี้ใช้ **Aesthetic Answer 1 + Lumie House 9 + Lumie Lab 15** · `companies`, `so.companies`, `master_sync/asset_sync/vendor_sync/price_sync/image_sync.companies` = `[1, 9, 15]` · `po_dates` / `expiry` ยัง `[1]` · Claire (2) / AAS (3) / InterLab (4) ยังไม่ใช้ · บน dp ชื่อ `LumieLab` (ถ้าตัวเลือกบริษัทบน dp เป็นรายการตายตัวต้องมีชื่อนี้) · ยังไม่ทดสอบกับ Odoo จริง — รัน RUN.bat ใหม่แล้วดู `[app] บริษัท: …` ต้องเห็น 3 ชื่อ และถ้ามี `[app] ! account นี้ไม่มีสิทธิ์บริษัท id 15` = ต้องขอสิทธิ์ใน Odoo
+
+
+## 18 ธ.ค. 2569 (บ่าย) — ซ่อน Flag "state=Cancelled" บนใบ PO ในตารางรอ approve
+
+เจ้าของส่งภาพตาราง Purchase Order (ใบ Cancelled ขึ้นป้ายแดง `state=Cancelled` ในคอลัมน์ Flag) แล้วสั่ง "remove description Flag status = Cancelled"
+- ที่มาของป้าย: `odoo/collector.py → collect_po` ใส่ `d.reason = f"state={state_label}…"` เมื่อใบไม่ ready แล้ว `ui/index.html` (บรรทัด ~395) วาด `d.reason` เป็นป้าย `flag bad`
+- **แก้**: ใน `collect_po` เงื่อนไขเป็น `if not ready_flag and r["state"] != "cancel":` → ใบ PO ที่ state = `cancel` ไม่มี `reason` แล้ว (ป้ายหาย) · ใบยังโชว์ในกลุ่ม "ต้องดูเอง" เหมือนเดิม (เพราะยังมี activity ถึงเจ้าของ) · ป้ายเหลือง "ค้าง N วัน" ไม่แตะ · `ready` ไม่เปลี่ยน จึงติ๊ก approve ไม่ได้เหมือนเดิม
+- **ไม่แตะ** ป้ายของ PR (`state=… หรือคุณไม่ใช่ approver`) และ SO (`state=… — กด Confirm ไม่ได้ (ปิด activity ใน Odoo ได้เลย)`) — เจ้าของขอเฉพาะ PO · ถ้าจะซ่อนของ PR/SO ด้วยให้ถามเจ้าของก่อน (ข้อความของ SO มีคำแนะนำให้ปิด activity ซึ่งมีประโยชน์)
+- แก้ Python = ต้องรัน RUN.bat ใหม่ · ไม่มีเทสต์ใดอ้าง `reason` ของใบ cancel · ยังไม่ได้รันกับ Odoo จริง

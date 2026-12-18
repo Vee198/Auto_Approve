@@ -137,7 +137,7 @@ class Collector:
                 created_at=_local(r.get("create_date")),
                 requested_at=getattr(self, "activity_created", {}).get(("purchase.order", r["id"]), ""),
             )
-            if not ready_flag:
+            if not ready_flag and r["state"] != "cancel":   # 18/12/2026: ใบ Cancelled ไม่แปะ Flag "state=Cancelled"
                 d.reason = f"state={d.state_label}" + ("" if r.get("is_click_head_approval") else ", ยังไม่ถูกส่ง Head Approval")
             elif not has_act:
                 d.flags.append("ไม่มี activity ถึงคุณ (อาจเป็นของ approver คนอื่น)")
